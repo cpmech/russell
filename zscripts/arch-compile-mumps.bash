@@ -24,16 +24,17 @@ LIBDIR="$PREFIX/lib/mumps"
 PDIR="$(pwd)/zscripts/makefiles-mumps"
 
 # Install build tools and BLAS/LAPACK dependencies;
-# metis is needed for graph-partitioning-based reordering
 sudo pacman -S --noconfirm base-devel curl
 if [ "${USE_INTEL_MKL}" = "1" ]; then
     set +u  # setvars.sh references variables before setting them; suppress -u temporarily
     source /opt/intel/oneapi/setvars.sh  # sets CC, FC, and PATH for the ifx compiler
     set -u
+    export | grep -i MKLROOT
 else
     sudo pacman -S --noconfirm gcc-fortran openmp
 fi
 
+# Metis is needed for graph-partitioning-based reordering
 # yay must run as non-root; when this script is invoked as root (e.g. inside
 # Docker), delegate to the unprivileged 'user' account that has NOPASSWD sudo
 if [ $EUID = 0 ]; then

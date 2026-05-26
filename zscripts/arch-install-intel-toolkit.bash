@@ -27,5 +27,5 @@ if [ -f "$WEIRD_FILE" ]; then
 fi
 
 # Register the MKL library path with the dynamic linker
-echo "$MKLROOT/lib/intel64" | sudo tee /etc/ld.so.conf.d/mkl.conf >/dev/null
+echo "$MKLROOT/lib/intel64" | sudo tee /etc/ld.so.conf.d/intel-mkl.conf >/dev/null
 sudo ldconfig

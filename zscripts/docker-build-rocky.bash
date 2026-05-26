@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e
+set -euo pipefail
 
 # image name
 NAME="cpmech/russell_rocky"

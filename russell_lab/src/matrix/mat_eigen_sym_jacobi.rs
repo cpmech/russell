@@ -24,7 +24,7 @@ const N_MAX_ITERATIONS: usize = 20;
 ///
 /// # Input
 ///
-/// * `a` -- matrix to compute eigenvalues (SYMMETRIC and SQUARE)
+/// * `a` -- Symmetric N×N (with N ≥ 1) matrix. **Important:** Symmetry is not checked here.
 ///
 /// # Output
 ///

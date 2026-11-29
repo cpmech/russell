@@ -5,6 +5,61 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.2] - 2026-11-29
+
+### Fixed
+
+- `Config::validate` rejects `NaN` for `delta_max_allowed`: `NaN <= 0.0` is false, so the old check
+  passed it. The positive-predicate form `!(delta_max_allowed > 0.0)` rejects `NaN`, zero, and negative
+  values while keeping `+∞` valid.
+- Unit tests pin the `NaN` rejection and the trust-region branch selection on a fold with two
+  equilibria (near arm with the trust region on, far arm with both bounds infinite).
+
+### Changed
+
+- Documented the exact `+∞` semantics of `delta_max_allowed` (disables the ℓ∞ ceiling of
+  `check_large_delta` and `capture_failures`) and `delta_max_allowed_h` (disables the arclength L2
+  bound) on both fields and setters.
+
+## [5.7.1] - 2026-11-26
+
+### Fixed
+
+- Arclength target mode (`MaxLambda`): the predictor now solves the λ-imposed constraint instead of
+  taking the tangent step with `u₁ = u₀`, which overshot the target and could exhaust the trust region
+  although the target was only `h / (2 dλ/ds)` away. A target close above `h_min` now lands exactly
+  (test `max_lambda_target_near_h_min_lands_exactly`).
+
+## [5.7.0] - 2026-11-26
+
+`russell_nonlin` 5.7.0 (the other six crates remain 5.6.0).
+
+### Added
+
+- `Config`: `h_min` (minimum accepted step length) with `get_h_min`/`set_h_min`, and `record_step_summary`
+  with `get_record_step_summary`/`set_record_step_summary`.
+- `Stats`: per-status rejection counters (`n_reject_large_delta`, `n_reject_res_div`,
+  `n_reject_delta_div`, `n_reject_max_iter`, `n_reject_small_denom`, `n_reject_secondary`,
+  `n_reject_unmet_stop`, `n_reject_other`), `last_rejection_status`, `rejection_summary()`, and the
+  `step_*` fields of the last step attempt.
+- `StepSummary` and `Stats::step_summaries` (populated when step recording is enabled).
+- `Status::ReachedMaxSteps`.
+- `russell_lab`: the two `os_info` tests that build temporary sysfs fixtures are gated off WASI, where
+  `std::env::temp_dir` aborts; the topology and override tests still run there.
+
+### Changed
+
+- The arclength step-size control uses the relative difference between consecutive chord unit tangents,
+  with `tg_control_rho_for_tiny_rdiff` capping the update when the difference is near zero; the default
+  `tg_control_tol` drops from 0.5 to 0.05.
+- Divergence resets and status handling are unified across the natural and arclength solvers, and the
+  per-status rejection counts are merged into the statistics.
+
+### Removed (breaking)
+
+- `RdiffType`, `Config::get_tg_control_rdiff_type`, and `Config::set_tg_control_rdiff_type`; the type of
+  relative difference is no longer selectable.
+
 ## [5.6.0] - 2026-11-23
 
 ### Added

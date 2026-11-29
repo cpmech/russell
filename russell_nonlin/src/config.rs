@@ -94,6 +94,9 @@ pub struct Config {
     pub(crate) tol_rel_delta: f64,
 
     /// Maximum allowed ‖δu,δλ‖∞ max
+    ///
+    /// The ℓ∞ ceiling is applied by `check_large_delta` and by `capture_failures`. The value
+    /// `f64::INFINITY` is valid and disables it; `f64::NAN` is rejected by `Config::validate`.
     pub(crate) delta_max_allowed: f64,
 
     /// Maximum allowed relative step size in the arclength method
@@ -105,7 +108,7 @@ pub struct Config {
     /// mode. Exceeding the bound returns [`Status::LargeDelta`](crate::Status::LargeDelta),
     /// which automatic stepping retries with `m_failure * h`. The value `f64::INFINITY` is
     /// valid and disables the relative arclength bound, leaving `delta_max_allowed` as the
-    /// absolute ℓ∞ ceiling.
+    /// absolute ℓ∞ ceiling. `f64::NAN` is rejected by `Config::validate`.
     pub(crate) delta_max_allowed_h: f64,
 
     /// Disables the relative delta analysis
@@ -712,6 +715,10 @@ impl Config {
 
     /// Sets the allowed ‖δu,δλ‖∞ max
     ///
+    /// The ℓ∞ ceiling is applied by `check_large_delta` and by `capture_failures`. The value
+    /// `f64::INFINITY` is valid and disables the ceiling; `f64::NAN` is rejected by
+    /// `Config::validate`.
+    ///
     /// Default value: 1e8
     pub fn set_delta_max_allowed(&mut self, value: f64) -> &mut Self {
         self.delta_max_allowed = value;
@@ -734,6 +741,13 @@ impl Config {
     }
 
     /// Sets the maximum allowed relative step size in the arclength method
+    ///
+    /// In [Method::Arclength], both the single Newton update and the cumulative step chord are bounded
+    /// by `delta_max_allowed_h Δs_eff`; see [Config::get_delta_max_allowed_h] for the definitions.
+    /// The value `f64::INFINITY` is valid and disables this arclength L2 bound: `allowed_step_l2`
+    /// becomes infinite, so neither the single-update nor the cumulative-chord check in
+    /// `check_large_delta` can reject, and the ℓ∞ ceiling from [Config::set_delta_max_allowed]
+    /// stays active. `f64::NAN` is rejected by `Config::validate`.
     ///
     /// Default value: 10.0
     pub fn set_delta_max_allowed_h(&mut self, value: f64) -> &mut Self {
@@ -1141,7 +1155,7 @@ impl Config {
         if self.tol_rel_delta < CONFIG_TOL_MIN {
             return Err("requirement: tol_rel_delta ≥ 1e-12");
         }
-        if self.delta_max_allowed <= 0.0 {
+        if !(self.delta_max_allowed > 0.0) {
             return Err("requirement: allowed_delta_max > 0.0");
         }
         if !(self.delta_max_allowed_h > 1.0) {
@@ -1588,6 +1602,38 @@ mod tests {
         config.tg_control_tol = 0.1;
 
         // all good
+        assert_eq!(config.validate().is_err(), false);
+    }
+
+    /// Pins that NaN is rejected for both trust-region bounds, and that infinity remains
+    /// valid for both, which disables the corresponding bound.
+    #[test]
+    fn validate_rejects_nan_and_nonpositive_bounds() {
+        let mut config = Config::new();
+        config.set_method(Method::Arclength);
+
+        // delta_max_allowed: the absolute l-infinity ceiling
+
+        config.delta_max_allowed = f64::NAN;
+        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        config.delta_max_allowed = 0.0;
+        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        config.delta_max_allowed = -1.0;
+        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        config.delta_max_allowed = f64::NEG_INFINITY;
+        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        config.delta_max_allowed = f64::INFINITY;
+        assert_eq!(config.validate().is_err(), false);
+        config.delta_max_allowed = 1e8;
+        assert_eq!(config.validate().is_err(), false);
+
+        // delta_max_allowed_h: the relative arclength step bound
+
+        config.delta_max_allowed_h = f64::NAN;
+        assert_eq!(config.validate().err(), Some("requirement: delta_max_allowed_h > 1.0"));
+        config.delta_max_allowed_h = 1.0;
+        assert_eq!(config.validate().err(), Some("requirement: delta_max_allowed_h > 1.0"));
+        config.delta_max_allowed_h = f64::INFINITY;
         assert_eq!(config.validate().is_err(), false);
     }
 }

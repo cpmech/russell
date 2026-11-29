@@ -1169,4 +1169,67 @@ mod tests {
         assert!(f64::abs(l - l1) <= CONFIG_H_MIN, "lambda = {:.17e}, off by {:.3e}", l, f64::abs(l - l1));
         assert!(f64::abs(u[0] - slope * l1) <= 1.0e-14);
     }
+
+    /// The `δ = 1.5` B-spline sample traces a folded curve: `x(λ)` rises to ≈1.54 near `λ = 0.50`,
+    /// falls back to ≈1.09 near `λ = 0.72`, and then rises to 2.5 at `λ = 1`. An `x` in the fold
+    /// region therefore has two preimages, one on the near arm (before the fold) and one on the far
+    /// arm (after it), so a coarse arclength step that overshoots the fold can converge onto the far
+    /// arm. This test pins that the arclength trust region is what keeps the run on the branch it
+    /// started from: the same coarse run, with both trust-region bounds disabled, jumps to the far
+    /// arm.
+    ///
+    /// `Stop::Steps` counts step attempts through the loop index, rejections included, so six
+    /// attempts are requested: that is the attempt on which both runs accept and stop.
+    #[test]
+    fn large_delta_rejection_selects_the_near_branch() {
+        const DDL0: f64 = 0.3;
+        const DELTA_MAX_ALLOWED_H: f64 = 1.1;
+
+        let run = |bounds_infinite: bool| {
+            let (system, mut u, mut l, mut args) = Samples::bspline_problem_1(1.5);
+            let mut config = Config::new();
+            config.set_method(Method::Arclength).set_tg_control_enabled(false);
+            config.set_delta_max_allowed_h(if bounds_infinite { f64::INFINITY } else { DELTA_MAX_ALLOWED_H });
+            if bounds_infinite {
+                config.set_delta_max_allowed(f64::INFINITY);
+            }
+            let mut solver = Solver::new(&config, system).unwrap();
+            let start = std::time::Instant::now();
+            let status = solver
+                .solve(&mut args, &mut u, &mut l, IniDir::Pos, Stop::Steps(6), &DeltaLambda::auto(DDL0), None)
+                .unwrap();
+            let elapsed = start.elapsed();
+            let stats = solver.get_stats();
+            println!(
+                "large_delta_rejection_selects_the_near_branch: bounds_infinite={bounds_infinite} status={status:?} \
+                 n_steps={} n_accepted={} n_rejected={} n_reject_large_delta={} lambda={l:.17e} u0={:.17e} u1={:.17e} elapsed={elapsed:?}",
+                stats.n_steps, stats.n_accepted, stats.n_rejected, stats.n_reject_large_delta, u[0], u[1]
+            );
+            (status, l, u[0], u[1], stats.n_reject_large_delta)
+        };
+
+        // Trust region on: the near arm, before the fold at λ ≈ 0.50.
+        let (status_near, l_near, u0_near, u1_near, rejld_near) = run(false);
+        assert_eq!(status_near, Status::Success);
+        assert!(
+            rejld_near >= 1,
+            "the trust region must reject at least one coarse step; n_reject_large_delta = {rejld_near}"
+        );
+        assert!(f64::abs(l_near - 4.66413698739808646e-1) <= 1e-10, "near-branch lambda = {l_near:.17e}");
+        assert!(f64::abs(u0_near - 1.51816584099485063e0) <= 1e-10, "near-branch u0 = {u0_near:.17e}");
+        assert!(f64::abs(u1_near - 9.63243505164925740e-1) <= 1e-10, "near-branch u1 = {u1_near:.17e}");
+
+        // Both bounds infinite: the same coarse run lands on the far arm, after the fold.
+        let (status_far, l_far, u0_far, u1_far, _) = run(true);
+        assert_eq!(status_far, Status::Success);
+        assert!(f64::abs(l_far - 9.51588456759776546e-1) <= 1e-10, "far-arm lambda = {l_far:.17e}");
+        assert!(f64::abs(u0_far - 2.05738719032820017e0) <= 1e-10, "far-arm u0 = {u0_far:.17e}");
+        assert!(f64::abs(u1_far - 3.96060457141384825e-1) <= 1e-10, "far-arm u1 = {u1_far:.17e}");
+
+        // The two roots are on opposite sides of the fold.
+        assert!(
+            f64::abs(l_far - l_near) > 0.2,
+            "the runs must end on different arms: near lambda = {l_near:.17e}, far lambda = {l_far:.17e}"
+        );
+    }
 }

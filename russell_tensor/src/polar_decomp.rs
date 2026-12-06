@@ -16,7 +16,7 @@ use russell_lab::StrError;
 pub enum PolarAlgo {
     /// Classic: Using eigenvalues/eigenprojectors
     ///
-    /// Uses [crate::EigenProjsT2] analytical method.
+    /// Uses [crate::eigen_projectors] (Jacobi rank-one eigenprojectors).
     Eigen,
 
     /// Classic: Using singular-value-decomposition (SVD)

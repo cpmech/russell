@@ -7,12 +7,12 @@ This directory contains [Criterion](https://github.com/bheisler/criterion.rs) be
 
 `polar_decomp_benchmark` compares the speed of the polar-decomposition algorithms:
 
-| algorithm    | description                                                                     |
-| ------------ | ------------------------------------------------------------------------------- |
-| `iterative`  | `PolarAlgo::Iterative` — Brannon's iterative fixed-point (3×3)                  |
-| `quaternion` | `PolarAlgo::Quaternion` — Higham & Noferini quaternion-based, direct (3×3)      |
-| `eigen`      | `PolarAlgo::Eigen` — eigen-decomposition of `C = Fᵀ F` via `EigenProjsT2` (3×3) |
-| `svd`        | `PolarAlgo::SVD` — classic: singular value decomposition (3×3)                  |
+| algorithm    | description                                                                         |
+| ------------ | ----------------------------------------------------------------------------------- |
+| `iterative`  | `PolarAlgo::Iterative` — Brannon's iterative fixed-point (3×3)                      |
+| `quaternion` | `PolarAlgo::Quaternion` — Higham & Noferini quaternion-based, direct (3×3)          |
+| `eigen`      | `PolarAlgo::Eigen` — eigen-decomposition of `C = Fᵀ F` via `eigen_projectors` (3×3) |
+| `svd`        | `PolarAlgo::SVD` — classic: singular value decomposition (3×3)                      |
 
 > **Note:** all algorithms are benchmarked through the unified `polar_decomp_mx`
 > dispatcher, which computes the rotation `R` and the right stretch `U` together
@@ -34,11 +34,11 @@ cargo bench -p russell_tensor --features bench,intel_mkl --bench polar_decomp_be
 
 `eigen_values_benchmark` benchmarks the three eigen-evaluation stages of the crate:
 
-1. `eigenvalues_{case}` — `EigenValuesT2::calculate_mx` (values only)
-2. `eigen_projectors_{case}` — `EigenProjsT2::calculate_mx` (values + Sylvester projectors) and `eigen_projectors_rank1` / `eigen_projectors_rank1_sorted` (rank-one projectors)
-3. `eigen_proj_derivs_distinct` — the `EigenProjDerivsT2` derivative algorithms
+1. `eigenvalues_{case}` — `EigenValuesT2::calculate_mx` (values only, `N = 6`)
+2. `eigen_projectors_{case}` — `eigen_projectors` and `eigen_projectors_sorted` (`N = 6` and `N = 4`)
+3. `spectral_hessian` — `spectral_hessian_t2` fourth-order assembly (`N = 6` and `N = 4`)
 
-The four eigenvalue methods for `EigenValuesT2` and `EigenProjsT2` are:
+The four eigenvalue methods for `EigenValuesT2` are:
 
 | method            | description                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------- |
@@ -47,23 +47,24 @@ The four eigenvalue methods for `EigenValuesT2` and `EigenProjsT2` are:
 | `analytical_ha23` | `EigenValMethod::AnalyticalHA23` — seven-square discriminant (Harari & Albocher 2023) |
 | `iterative`       | `EigenValMethod::Iterative` — iterative Jacobi rotations                              |
 
-In `eigen_projectors_{case}`, two threshold-free rank-one methods are also benchmarked:
+In `eigen_projectors_{case}`, four rank-one eigenprojector configurations are benchmarked:
 
-| method           | description                                                                 |
-| ---------------- | --------------------------------------------------------------------------- |
-| `rank1_unsorted` | `eigen_projectors_rank1` — unsorted rank-one eigenprojectors (Jacobi)       |
-| `rank1_sorted`   | `eigen_projectors_rank1_sorted` — descending rank-one eigenprojectors       |
+| method        | description                                                       |
+| ------------- | ----------------------------------------------------------------- |
+| `unsorted_n6` | `eigen_projectors::<6>` — unsorted rank-one eigenprojectors (3D)  |
+| `sorted_n6`   | `eigen_projectors_sorted::<6>` — descending rank-one projectors   |
+| `unsorted_n4` | `eigen_projectors::<4>` — closed-form generalized plane (2D)      |
+| `sorted_n4`   | `eigen_projectors_sorted::<4>` — closed-form 2D, descending order |
 
-Two symmetric input tensors are used: `distinct` (well-separated eigenvalues) and
+Two symmetric input cases are used: `distinct` (well-separated eigenvalues) and
 `coalescent` (two nearly equal eigenvalues).
 
-The eigenprojector derivatives are only defined for distinct eigenvalues, so they use the
-`distinct` input and compare the two algorithms (both with Habera-Zilian eigenvalues):
+In `spectral_hessian`, `spectral_hessian_t2` fourth-order tangent assembly is benchmarked for:
 
-| algorithm   | description                                                             |
-| ----------- | ----------------------------------------------------------------------- |
-| `char_poly` | `calc_with_char_poly` — Panteghini's characteristic-polynomial approach |
-| `with_inv`  | `calc_with_inv` — Miehe's inverse-based approach                        |
+| dim  | description                                                      |
+| ---- | ---------------------------------------------------------------- |
+| `n6` | `spectral_hessian_t2::<6>` — 3D (`6×6` Kelvin-Mandel matrix)     |
+| `n4` | `spectral_hessian_t2::<4>` — generalized plane (`4×4` KM4)       |
 
 ### How to run
 

@@ -33,18 +33,16 @@ POLAR_CASES = [
 
 POLAR_ALGORITHMS = ["iterative", "quaternion", "eigen", "svd"]
 
-# Eigenvalue input cases, the four `EigenValMethod` variants, projector benchmarks, and derivative algos.
+# Eigenvalue input cases, `EigenValMethod` variants, projector configs, and spectral Hessian dims.
 EIGEN_CASES = ["distinct", "coalescent"]
 EIGEN_METHODS = ["analytical_hz", "analytical_ha22", "analytical_ha23", "iterative"]
 EIGEN_PROJ_METHODS = [
-    "analytical_hz",
-    "analytical_ha22",
-    "analytical_ha23",
-    "iterative",
-    "rank1_unsorted",
-    "rank1_sorted",
+    "unsorted_n6",
+    "sorted_n6",
+    "unsorted_n4",
+    "sorted_n4",
 ]
-EIGEN_DERIV_ALGOS = ["char_poly", "with_inv"]
+SPECTRAL_HESSIAN_DIMS = ["n6", "n4"]
 
 TIME_RE = re.compile(r"time:\s*\[([^\]]+)\]")
 
@@ -191,7 +189,7 @@ def main():
         add(f"| `{case}` | " + " | ".join(cells) + " |")
     add("")
 
-    add("### Eigenprojectors — `EigenProjsT2::calculate_mx` and `eigen_projectors_rank1*`")
+    add("### Eigenprojectors — `eigen_projectors` and `eigen_projectors_sorted`")
     add("")
     add("| case | " + " | ".join(f"`{m}`" for m in EIGEN_PROJ_METHODS) + " |")
     add("| --- | " + " | ".join("---" for _ in EIGEN_PROJ_METHODS) + " |")
@@ -200,12 +198,12 @@ def main():
         add(f"| `{case}` | " + " | ".join(cells) + " |")
     add("")
 
-    add("### Eigenprojector derivatives (distinct) — `EigenProjDerivsT2`")
+    add("### Fourth-order spectral Hessian — `spectral_hessian_t2`")
     add("")
-    add("| algorithm | time |")
+    add("| dim | time |")
     add("| --- | --- |")
-    for algo in EIGEN_DERIV_ALGOS:
-        add(f"| `{algo}` | {cell(eigen, 'eigen_proj_derivs_distinct/' + algo)} |")
+    for dim in SPECTRAL_HESSIAN_DIMS:
+        add(f"| `{dim}` | {cell(eigen, 'spectral_hessian/' + dim)} |")
     add("")
 
     output = "\n".join(lines).rstrip() + "\n"

@@ -11,13 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `russell_tensor`: `eigen_projectors_rank1<const N: usize>` and `eigen_projectors_rank1_sorted<const N: usize>`
+- `russell_tensor`: `eigen_projectors<const N: usize>` and `eigen_projectors_sorted<const N: usize>`
   computing threshold-free, zero-heap rank-one orthonormal eigenprojectors (`N = 4` via closed-form `2×2`
-  rotation plus `e₂ ⊗ e₂`; `N = 6` via Jacobi; `Err("the tensor must be symmetric")` for `N = 9`).
+  Givens rotation plus `e₂ ⊗ e₂`; `N = 6` via Jacobi; `Err("the tensor must be symmetric")` for `N = 9`).
 - `russell_tensor`: `spectral_hessian_t2<const N: usize>` supporting `SET` and `ADD`, symmetric or
   non-symmetric `dd`, and `[ϑ₀₁, ϑ₁₂, ϑ₂₀]` cross-term coefficients with the exact `1/2` scaling on `qsd_fn`.
-- `russell_tensor`: `eigenprojector_rules_rank1<const N: usize>` and `OK_EIGENPROJ_RULES_RANK1 = 71111`;
-  generalized `eigenprojector_rules<const N: usize>` to support both `N = 4` and `N = 6`.
 
 ### Fixed
 
@@ -25,15 +23,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   upper-triangular/diagonal entries (`NaN`/`±∞`), handle zero matrices directly, and apply exact power-of-two
   scaling (with `max_abs` subnormal fallback) so normal mantissas are preserved bit-for-bit across all scales
   (`1e-310..1e300`).
-- `russell_tensor`: synchronized the scale-relative coalescence tolerance (`eigen_tol_diff`) across
-  `EigenProjsT2` and `EigenProjDerivsT2`, and delegated `EigenProjsT2::calculate_mx` (`EigenValMethod::Iterative`)
-  to `eigen_projectors_rank1_sorted`.
+- `russell_tensor`: `PolarAlgo::Eigen` (`polar_decomp_eigen`) now uses `eigen_projectors::<6>` instead of
+  merged Sylvester projectors, eliminating `~1e-8` accuracy loss at axisymmetric stretches.
 
 ### Changed
 
-- `russell_tensor`: documented on `EigenProjsT2` that merged Sylvester projectors must not be used in
-  fourth-order spectral Hessians; extended `accuracy_check_eigenprojectors` and `eigen_values_benchmark`
-  (plus `benchmarks/run_all.py` and `benchmarks/README.md`) with `rank1`, `rank1_unsorted`, and `rank1_sorted`.
+- `russell_tensor`: unified `eigenprojector_rules<const N: usize>` to support both `N = 4` and `N = 6` and to
+  enforce the rank-one trace rule (`tr(P_k) = 1`) with `OK_EIGENPROJ_RULES = 71111`; updated
+  `accuracy_check_eigenprojectors` and `eigen_values_benchmark` (plus `benchmarks/run_all.py` and
+  `benchmarks/README.md`).
+
+### Removed
+
+- `russell_tensor`: retired `EigenProjsT2`, `EigenProjDerivsT2` (`eigen_proj_derivs.rs`), and the Sylvester
+  coalescent-merging projector path (preserved at git tag `v5.6.0` and `russell_tensor = "5.6.0"` on crates.io).
 
 ## [5.7.2] - 2026-11-29
 

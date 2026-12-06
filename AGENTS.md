@@ -191,7 +191,6 @@ measurements taken while the two were one crate.
 | `russell_tensor/src/polar_higham.rs` | 67 | the `dd2 == 0` branch, which needs an isotropic spectrum, and the ill-conditioned fallbacks |
 | `russell_nonlin/src/solver.rs`, `solver_arclength.rs` | 31, 27 | scenario code: the `dlambda/ds` guard needs a turning point reached while the listed step is still legal, the precise-stop redo needs `Stop::UComp`, and the failure limits need a deliberately failing system |
 | `russell_lab/src/os_info/mod.rs`, `russell_sparse/src/library_info.rs` | 31 | the `nvidia-smi` probe without a GPU, the `/proc/cpuinfo` fallback that `lscpu` pre-empts, the non-Linux and sysfs-less fallbacks, and the false arms of `cfg!(feature = ...)` in a build that has the feature |
-| `russell_tensor/src/eigen_projectors.rs` | 26 | `if VERBOSE { ... }` diagnostics |
 
 The remaining ~420 lines are spread over many files, none above 25; the largest are
 `russell_sparse/src/solver_mumps.rs` at 22 and `complex_solver_mumps.rs`,

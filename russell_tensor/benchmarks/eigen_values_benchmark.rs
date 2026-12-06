@@ -2,14 +2,21 @@
 //!
 //! 1. `eigenvalues_{case}` — `EigenValuesT2::calculate_mx` (values only)
 //! 2. `eigen_projectors_{case}` — `EigenProjsT2::calculate_mx` (values + Sylvester projectors)
+//!    and `eigen_projectors_rank1` / `eigen_projectors_rank1_sorted` (rank-one projectors)
 //! 3. `eigen_proj_derivs_distinct` — the `EigenProjDerivsT2` derivative algorithms
 //!
-//! The eigenvalue methods are:
+//! The eigenvalue methods for `EigenValuesT2` and `EigenProjsT2` are:
 //!
 //! * `EigenValMethod::AnalyticalHZ` — stable closed-form (Habera & Zilian 2025)
 //! * `EigenValMethod::AnalyticalHA22` — Box-1 discriminant (Harari & Albocher 2022)
 //! * `EigenValMethod::AnalyticalHA23` — seven-square discriminant (Harari & Albocher 2023)
 //! * `EigenValMethod::Iterative` — iterative Jacobi rotations
+//!
+//! Additionally, `eigen_projectors_{case}` benchmarks the rank-one eigenprojector
+//! functions (cyclic Jacobi rotations):
+//!
+//! * `rank1_unsorted` — `eigen_projectors_rank1` (unsorted eigenvalues and projectors)
+//! * `rank1_sorted` — `eigen_projectors_rank1_sorted` (descending eigenvalues and projectors)
 //!
 //! Two symmetric input tensors are used:
 //!
@@ -25,7 +32,9 @@
 //! * `with_inv` — `calc_with_inv` (Miehe's inverse-based approach)
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
-use russell_tensor::{EigenProjDerivsT2, EigenProjsT2, EigenValMethod, EigenValuesT2, Tensor2, Tensor4};
+use russell_tensor::{
+    EigenProjDerivsT2, EigenProjsT2, EigenValMethod, EigenValuesT2, Tensor2, Tensor4, eigen_projectors_rank1, eigen_projectors_rank1_sorted,
+};
 
 /// Symmetric tensor with well-separated eigenvalues
 const DISTINCT: [[f64; 3]; 3] = [
@@ -68,7 +77,7 @@ fn bench_eigenvalues(crit: &mut Criterion, name: &str, matrix: &[[f64; 3]; 3]) {
     group.finish();
 }
 
-/// Benchmarks `EigenProjsT2::calculate_mx` (eigenvalues + Sylvester projectors)
+/// Benchmarks `EigenProjsT2::calculate_mx` (eigenvalues + Sylvester projectors) and `eigen_projectors_rank1*`
 fn bench_projectors(crit: &mut Criterion, name: &str, matrix: &[[f64; 3]; 3]) {
     let mut group = crit.benchmark_group(format!("eigen_projectors_{}", name));
 
@@ -84,6 +93,26 @@ fn bench_projectors(crit: &mut Criterion, name: &str, matrix: &[[f64; 3]; 3]) {
             });
         });
     }
+
+    group.bench_with_input(BenchmarkId::new("rank1_unsorted", ""), &(), |b, _| {
+        let aa = Tensor2::<6>::from_std_matrix(matrix).unwrap();
+        let mut ll = [0.0; 3];
+        let mut projs = [Tensor2::<6>::new(), Tensor2::<6>::new(), Tensor2::<6>::new()];
+        b.iter(|| {
+            eigen_projectors_rank1::<6>(&mut ll, &mut projs, &aa).unwrap();
+            std::hint::black_box((&ll, &projs));
+        });
+    });
+
+    group.bench_with_input(BenchmarkId::new("rank1_sorted", ""), &(), |b, _| {
+        let aa = Tensor2::<6>::from_std_matrix(matrix).unwrap();
+        let mut ll = [0.0; 3];
+        let mut projs = [Tensor2::<6>::new(), Tensor2::<6>::new(), Tensor2::<6>::new()];
+        b.iter(|| {
+            eigen_projectors_rank1_sorted::<6>(&mut ll, &mut projs, &aa).unwrap();
+            std::hint::black_box((&ll, &projs));
+        });
+    });
 
     group.finish();
 }

@@ -25,7 +25,7 @@ benchmarked for the ill-conditioned case.
 ### How to run
 
 ```bash
-cargo bench -p russell_tensor --features intel_mkl --bench polar_decomp_benchmark
+cargo bench -p russell_tensor --features bench,intel_mkl --bench polar_decomp_benchmark
 ```
 
 ---
@@ -35,10 +35,10 @@ cargo bench -p russell_tensor --features intel_mkl --bench polar_decomp_benchmar
 `eigen_values_benchmark` benchmarks the three eigen-evaluation stages of the crate:
 
 1. `eigenvalues_{case}` — `EigenValuesT2::calculate_mx` (values only)
-2. `eigen_projectors_{case}` — `EigenProjsT2::calculate_mx` (values + Sylvester projectors)
+2. `eigen_projectors_{case}` — `EigenProjsT2::calculate_mx` (values + Sylvester projectors) and `eigen_projectors_rank1` / `eigen_projectors_rank1_sorted` (rank-one projectors)
 3. `eigen_proj_derivs_distinct` — the `EigenProjDerivsT2` derivative algorithms
 
-The four eigenvalue methods are:
+The four eigenvalue methods for `EigenValuesT2` and `EigenProjsT2` are:
 
 | method            | description                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------- |
@@ -46,6 +46,13 @@ The four eigenvalue methods are:
 | `analytical_ha22` | `EigenValMethod::AnalyticalHA22` — Box-1 discriminant (Harari & Albocher 2022)        |
 | `analytical_ha23` | `EigenValMethod::AnalyticalHA23` — seven-square discriminant (Harari & Albocher 2023) |
 | `iterative`       | `EigenValMethod::Iterative` — iterative Jacobi rotations                              |
+
+In `eigen_projectors_{case}`, two threshold-free rank-one methods are also benchmarked:
+
+| method           | description                                                                 |
+| ---------------- | --------------------------------------------------------------------------- |
+| `rank1_unsorted` | `eigen_projectors_rank1` — unsorted rank-one eigenprojectors (Jacobi)       |
+| `rank1_sorted`   | `eigen_projectors_rank1_sorted` — descending rank-one eigenprojectors       |
 
 Two symmetric input tensors are used: `distinct` (well-separated eigenvalues) and
 `coalescent` (two nearly equal eigenvalues).
@@ -61,7 +68,7 @@ The eigenprojector derivatives are only defined for distinct eigenvalues, so the
 ### How to run
 
 ```bash
-cargo bench -p russell_tensor --features intel_mkl --bench eigen_values_benchmark
+cargo bench -p russell_tensor --features bench,intel_mkl --bench eigen_values_benchmark
 ```
 
 ---

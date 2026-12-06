@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   computing threshold-free, zero-heap rank-one orthonormal eigenprojectors (`N = 4` via closed-form `2×2`
   Givens rotation plus `e₂ ⊗ e₂`; `N = 6` via Jacobi; `Err("the tensor must be symmetric")` for `N = 9`).
 - `russell_tensor`: `spectral_hessian_t2<const N: usize>` supporting `SET` and `ADD`, symmetric or
-  non-symmetric `dd`, and `[ϑ₀₁, ϑ₁₂, ϑ₂₀]` cross-term coefficients with the exact `1/2` scaling on `qsd_fn`.
+  non-symmetric `dd`, and `ee = [E₀₁, E₁₂, E₂₀]` cross-term coefficients with the exact `1/2` scaling on `qsd_fn`.
 
 ### Fixed
 

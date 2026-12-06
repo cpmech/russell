@@ -182,11 +182,11 @@ pub fn eigen_projectors_sorted<const N: usize>(ll: &mut [f64; 3], projs: &mut [T
 ///
 /// Given a triad of rank-one orthonormal eigenprojectors `projs = [P₀, P₁, P₂]`,
 /// spectral Jacobian coefficients `dd = [[D_ij]]`, and cross-term coefficients
-/// `vartheta = [ϑ₀₁, ϑ₁₂, ϑ₂₀]`, computes:
+/// `ee = [E₀₁, E₁₂, E₂₀]`, computes:
 ///
 /// ```text
 ///        2   2                     1
-/// H :=   Σ   Σ  D_ij Pᵢ ⊗ Pⱼ  +   ───  Σ       ϑ_ij qsd(Pᵢ, Pⱼ)
+/// H :=   Σ   Σ  D_ij Pᵢ ⊗ Pⱼ  +   ───  Σ       E_ij qsd(Pᵢ, Pⱼ)
 ///       i=0 j=0                    2  (i,j)∈PAIRS
 /// ```
 ///
@@ -215,8 +215,9 @@ pub fn eigen_projectors_sorted<const N: usize>(ll: &mut [f64; 3], projs: &mut [T
 /// * `op` -- operation selector: [crate::SET] or [ADD]
 /// * `projs` -- rank-one orthonormal eigenprojectors `[P₀, P₁, P₂]`
 /// * `dd` -- `3×3` spectral Jacobian matrix `D_ij = ∂f_i/∂λ_j` (symmetric or non-symmetric)
-/// * `vartheta` -- cross-term coefficients `[ϑ₀₁, ϑ₁₂, ϑ₂₀]` corresponding to pairs
-///   `(0, 1)`, `(1, 2)`, and `(2, 0)` (in both Kelvin-Mandel shear-pair and cyclic order)
+/// * `ee` -- cross-term coefficients `[E₀₁, E₁₂, E₂₀]` (`E_ij = (f_i - f_j)/(λ_i - λ_j)`, with
+///   coalescent limit `D_ii - D_ij`) corresponding to pairs `(0, 1)`, `(1, 2)`, and `(2, 0)` (in both
+///   Kelvin-Mandel shear-pair and cyclic order)
 ///
 /// # Panics
 ///
@@ -241,9 +242,9 @@ pub fn eigen_projectors_sorted<const N: usize>(ll: &mut [f64; 3], projs: &mut [T
 ///         [-1.0 / 3.0, 2.0 / 3.0, -1.0 / 3.0],
 ///         [-1.0 / 3.0, -1.0 / 3.0, 2.0 / 3.0],
 ///     ];
-///     let vartheta = [1.0, 1.0, 1.0];
+///     let ee = [1.0, 1.0, 1.0];
 ///     let mut hh = Tensor4::<6>::new();
-///     spectral_hessian_t2(&mut hh, SET, &projs, &dd, &vartheta);
+///     spectral_hessian_t2(&mut hh, SET, &projs, &dd, &ee);
 ///
 ///     for m in 0..6 {
 ///         for n in 0..6 {
@@ -253,7 +254,7 @@ pub fn eigen_projectors_sorted<const N: usize>(ll: &mut [f64; 3], projs: &mut [T
 ///     Ok(())
 /// }
 /// ```
-pub fn spectral_hessian_t2<const N: usize>(hh: &mut Tensor4<N>, op: u8, projs: &[Tensor2<N>; 3], dd: &[[f64; 3]; 3], vartheta: &[f64; 3]) {
+pub fn spectral_hessian_t2<const N: usize>(hh: &mut Tensor4<N>, op: u8, projs: &[Tensor2<N>; 3], dd: &[[f64; 3]; 3], ee: &[f64; 3]) {
     assert!(N == 4 || N == 6, "the tensor must be symmetric with N = 4 or N = 6");
     if op != ADD {
         hh.clear();
@@ -267,8 +268,8 @@ pub fn spectral_hessian_t2<const N: usize>(hh: &mut Tensor4<N>, op: u8, projs: &
     }
     const PAIRS: [(usize, usize); 3] = [(0, 1), (1, 2), (2, 0)];
     for (m, &(i, j)) in PAIRS.iter().enumerate() {
-        if vartheta[m] != 0.0 {
-            qsd_fn(hh, ADD, 0.5 * vartheta[m], &projs[i], &projs[j]);
+        if ee[m] != 0.0 {
+            qsd_fn(hh, ADD, 0.5 * ee[m], &projs[i], &projs[j]);
         }
     }
 }
@@ -522,7 +523,7 @@ mod tests {
             let mut projs = [Tensor2::<N>::new(), Tensor2::<N>::new(), Tensor2::<N>::new()];
             eigen_projectors_sorted(&mut ll, &mut projs, aa).unwrap();
 
-            // 1. SET overwrites dirty hh even when dd and vartheta are all zero
+            // 1. SET overwrites dirty hh even when dd and ee are all zero
             let mut hh = Tensor4::<N>::new();
             for m in 0..N {
                 for n in 0..N {
@@ -538,8 +539,8 @@ mod tests {
 
             // 2. Non-symmetric dd produces expected non-symmetric Tensor4
             let dd = [[1.5, -2.0, 0.75], [0.5, 3.0, -1.25], [-0.4, 2.2, 4.1]];
-            let vartheta = [0.8, -1.4, 2.3];
-            spectral_hessian_t2(&mut hh, SET, &projs, &dd, &vartheta);
+            let ee = [0.8, -1.4, 2.3];
+            spectral_hessian_t2(&mut hh, SET, &projs, &dd, &ee);
 
             // Reference computed directly from dyads + qsd
             let mut expected = Tensor4::<N>::new();
@@ -548,9 +549,9 @@ mod tests {
                     t2_dyad_t2(&mut expected, ADD, dd[i][j], &projs[i], &projs[j]);
                 }
             }
-            crate::qsd_fn(&mut expected, ADD, 0.5 * vartheta[0], &projs[0], &projs[1]);
-            crate::qsd_fn(&mut expected, ADD, 0.5 * vartheta[1], &projs[1], &projs[2]);
-            crate::qsd_fn(&mut expected, ADD, 0.5 * vartheta[2], &projs[2], &projs[0]);
+            crate::qsd_fn(&mut expected, ADD, 0.5 * ee[0], &projs[0], &projs[1]);
+            crate::qsd_fn(&mut expected, ADD, 0.5 * ee[1], &projs[1], &projs[2]);
+            crate::qsd_fn(&mut expected, ADD, 0.5 * ee[2], &projs[2], &projs[0]);
 
             let mut max_asym = 0.0;
             for m in 0..N {
@@ -563,7 +564,7 @@ mod tests {
 
             // 3. ADD accumulates onto existing hh
             let mut hh_add = expected.clone();
-            spectral_hessian_t2(&mut hh_add, ADD, &projs, &dd, &vartheta);
+            spectral_hessian_t2(&mut hh_add, ADD, &projs, &dd, &ee);
             for m in 0..N {
                 for n in 0..N {
                     approx_eq(hh_add.get(m, n), 2.0 * expected.get(m, n), 1e-14);
@@ -591,10 +592,10 @@ mod tests {
         let d11 = 2.5_f64;
         let dd_off = -0.5 * d11;
         let dd = [[d11, dd_off, dd_off], [dd_off, d11, dd_off], [dd_off, dd_off, d11]];
-        let vartheta = [1.5 * d11; 3];
+        let ee = [1.5 * d11; 3];
         let tol = 1e-14 * d11.abs();
 
-        fn verify_dim<const N: usize>(c: f64, d11: f64, dd: &[[f64; 3]; 3], vartheta: &[f64; 3], tol: f64) {
+        fn verify_dim<const N: usize>(c: f64, d11: f64, dd: &[[f64; 3]; 3], ee: &[f64; 3], tol: f64) {
             let mut aa = Tensor2::<N>::identity();
             aa.scale(c);
 
@@ -603,7 +604,7 @@ mod tests {
             eigen_projectors(&mut ll, &mut projs, &aa).unwrap();
 
             let mut hh = Tensor4::<N>::new();
-            spectral_hessian_t2(&mut hh, SET, &projs, dd, vartheta);
+            spectral_hessian_t2(&mut hh, SET, &projs, dd, ee);
             for m in 0..N {
                 for n in 0..N {
                     approx_eq(hh.get(m, n), 1.5 * d11 * P_SYMDEV[m][n], tol);
@@ -613,7 +614,7 @@ mod tests {
             // Merged [I, 0, 0] drops cross-terms and collapses to d11 * (I ⊗ I)
             let merged = [Tensor2::<N>::identity(), Tensor2::<N>::new(), Tensor2::<N>::new()];
             let mut hh_merged = Tensor4::<N>::new();
-            spectral_hessian_t2(&mut hh_merged, SET, &merged, dd, vartheta);
+            spectral_hessian_t2(&mut hh_merged, SET, &merged, dd, ee);
             let mut max_err_merged = 0.0;
             for m in 0..N {
                 for n in 0..N {
@@ -625,8 +626,8 @@ mod tests {
         }
 
         for c in [0.0, -15.0, 1e8] {
-            verify_dim::<6>(c, d11, &dd, &vartheta, tol);
-            verify_dim::<4>(c, d11, &dd, &vartheta, tol);
+            verify_dim::<6>(c, d11, &dd, &ee, tol);
+            verify_dim::<4>(c, d11, &dd, &ee, tol);
         }
     }
 }

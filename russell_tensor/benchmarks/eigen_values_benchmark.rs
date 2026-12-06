@@ -133,7 +133,7 @@ fn bench_projectors(crit: &mut Criterion, name: &str, mat6: &[[f64; 3]; 3], mat4
 fn bench_spectral_hessian(crit: &mut Criterion) {
     let mut group = crit.benchmark_group("spectral_hessian");
     let dd = [[1.5, -0.4, -0.3], [-0.4, 2.0, -0.5], [-0.3, -0.5, 2.5]];
-    let vartheta = [0.8, 1.1, 1.4];
+    let ee = [0.8, 1.1, 1.4];
 
     group.bench_with_input(BenchmarkId::new("n6", ""), &(), |b, _| {
         let aa = Tensor2::<6>::from_std_matrix(&DISTINCT).unwrap();
@@ -142,7 +142,7 @@ fn bench_spectral_hessian(crit: &mut Criterion) {
         eigen_projectors::<6>(&mut ll, &mut projs, &aa).unwrap();
         let mut hh = Tensor4::<6>::new();
         b.iter(|| {
-            spectral_hessian_t2(&mut hh, SET, &projs, &dd, &vartheta);
+            spectral_hessian_t2(&mut hh, SET, &projs, &dd, &ee);
             std::hint::black_box(&hh);
         });
     });
@@ -154,7 +154,7 @@ fn bench_spectral_hessian(crit: &mut Criterion) {
         eigen_projectors::<4>(&mut ll, &mut projs, &aa).unwrap();
         let mut hh = Tensor4::<4>::new();
         b.iter(|| {
-            spectral_hessian_t2(&mut hh, SET, &projs, &dd, &vartheta);
+            spectral_hessian_t2(&mut hh, SET, &projs, &dd, &ee);
             std::hint::black_box(&hh);
         });
     });

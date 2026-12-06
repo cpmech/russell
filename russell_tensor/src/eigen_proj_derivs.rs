@@ -156,7 +156,7 @@ impl EigenProjDerivsT2 {
         let d12 = f64::abs(ll[1] - ll[2]);
 
         // calculate a tolerance to detect coalescence
-        let tol_diff = 10.0 * f64::EPSILON.sqrt();
+        let tol_diff = crate::eigen_projectors::eigen_tol_diff(ll);
 
         // spherical case
         if d01 <= tol_diff && d12 <= tol_diff {
@@ -265,7 +265,7 @@ impl EigenProjDerivsT2 {
         let d12 = f64::abs(ll[1] - ll[2]);
 
         // calculate a tolerance to detect coalescence
-        let tol_diff = 10.0 * f64::EPSILON.sqrt();
+        let tol_diff = crate::eigen_projectors::eigen_tol_diff(ll);
 
         // spherical case
         if d01 <= tol_diff && d12 <= tol_diff {
@@ -333,7 +333,8 @@ impl EigenProjDerivsT2 {
 #[cfg(test)]
 mod tests {
     use super::EigenProjDerivsT2;
-    use crate::{EigenProjsT2, EigenValMethod, SamplesTensor2, StrError, Tensor2, Tensor4};
+    use crate::testing::similarity_transform;
+    use crate::{EigenProjsT2, EigenValMethod, SQRT_2, SQRT_3, SQRT_6, SamplesTensor2, StrError, Tensor2, Tensor4};
     use russell_lab::{deriv1_central5, mat_approx_eq};
 
     /// Holds arguments for numerical differentiation corresponding to [dP[i]/dA]ₘₙ
@@ -490,5 +491,85 @@ mod tests {
             }
             compare_with_numerical(method, aa, &ddp, tol_dpp);
         }
+    }
+
+    #[test]
+    fn calc_with_inv_and_char_poly_scale_correctly() {
+        let mut calc = EigenProjDerivsT2::new();
+        let method = EigenValMethod::AnalyticalHZ;
+        let aa_unit = Tensor2::<6>::from_std_matrix(&SamplesTensor2::TENSOR_U.matrix).unwrap();
+
+        let mut ll_unit = [0.0; 3];
+        let mut projs_unit = [Tensor2::<6>::new(), Tensor2::<6>::new(), Tensor2::<6>::new()];
+        let mut dpp_unit_inv = [Tensor4::<6>::new(), Tensor4::<6>::new(), Tensor4::<6>::new()];
+        let mut dpp_unit_poly = [Tensor4::<6>::new(), Tensor4::<6>::new(), Tensor4::<6>::new()];
+
+        calc.calc_with_inv(&mut ll_unit, &mut projs_unit, &mut dpp_unit_inv, &aa_unit, method)
+            .unwrap();
+        calc.calc_with_char_poly(&mut ll_unit, &mut projs_unit, &mut dpp_unit_poly, &aa_unit, method)
+            .unwrap();
+
+        // 1. Distinct-eigenvalue scaling homogeneity: dP(c A)/d(c A) = (1/c) dP(A)/dA
+        let mut ll = [0.0; 3];
+        let mut projs = [Tensor2::<6>::new(), Tensor2::<6>::new(), Tensor2::<6>::new()];
+        let mut dpp_inv = [Tensor4::<6>::new(), Tensor4::<6>::new(), Tensor4::<6>::new()];
+        let mut dpp_poly = [Tensor4::<6>::new(), Tensor4::<6>::new(), Tensor4::<6>::new()];
+
+        for scale in [1e-8, 1e8] {
+            let mut aa_scaled = aa_unit.clone();
+            aa_scaled.scale(scale);
+            calc.calc_with_inv(&mut ll, &mut projs, &mut dpp_inv, &aa_scaled, method).unwrap();
+            calc.calc_with_char_poly(&mut ll, &mut projs, &mut dpp_poly, &aa_scaled, method).unwrap();
+
+            for k in 0..3 {
+                let mut exp_inv = dpp_unit_inv[k].clone();
+                exp_inv.scale(1.0 / scale);
+                mat_approx_eq(&dpp_inv[k].as_std_matrix(), &exp_inv.as_std_matrix(), 1e-11 / scale);
+
+                let mut exp_poly = dpp_unit_poly[k].clone();
+                exp_poly.scale(1.0 / scale);
+                mat_approx_eq(&dpp_poly[k].as_std_matrix(), &exp_poly.as_std_matrix(), 1e-11 / scale);
+            }
+        }
+
+        // 2. Coalescent eigenvalues at 1e8 scale must be rejected consistently with EigenProjsT2
+        #[rustfmt::skip]
+        let qq = [
+            [2.0 / SQRT_6, -1.0 / SQRT_6, -1.0 / SQRT_6],
+            [1.0 / SQRT_3,  1.0 / SQRT_3,  1.0 / SQRT_3],
+            [0.0,          -1.0 / SQRT_2,  1.0 / SQRT_2],
+        ];
+        let mut aa_double_mat = [[0.0; 3]; 3];
+        similarity_transform(&mut aa_double_mat, &[[2e8, 0.0, 0.0], [0.0, 1e8 + 1.0, 0.0], [0.0, 0.0, 1e8]], &qq);
+        let aa_double = Tensor2::<6>::from_std_matrix(&aa_double_mat).unwrap();
+        assert_eq!(
+            calc.calc_with_inv(&mut ll, &mut projs, &mut dpp_inv, &aa_double, method),
+            Err("Failed due to two repeated eigenvalues")
+        );
+        assert_eq!(
+            calc.calc_with_char_poly(&mut ll, &mut projs, &mut dpp_poly, &aa_double, method),
+            Err("Failed due to two repeated eigenvalues")
+        );
+
+        // 3. Spherical (triple-coalescent) and zero-eigenvalue rejections at 1e8 scale
+        let mut aa_triple_mat = [[0.0; 3]; 3];
+        similarity_transform(&mut aa_triple_mat, &[[1e8 + 1.0, 0.0, 0.0], [0.0, 1e8, 0.0], [0.0, 0.0, 1e8 - 1.0]], &qq);
+        let aa_triple = Tensor2::<6>::from_std_matrix(&aa_triple_mat).unwrap();
+        assert_eq!(
+            calc.calc_with_inv(&mut ll, &mut projs, &mut dpp_inv, &aa_triple, method),
+            Err("Failed due to spherical state (all equal eigenvalues)")
+        );
+        assert_eq!(
+            calc.calc_with_char_poly(&mut ll, &mut projs, &mut dpp_poly, &aa_triple, method),
+            Err("Failed due to spherical state (all equal eigenvalues)")
+        );
+
+        let mut aa_zero_mat = [[0.0; 3]; 3];
+        similarity_transform(&mut aa_zero_mat, &[[2e8, 0.0, 0.0], [0.0, 1e8, 0.0], [0.0, 0.0, 0.0]], &qq);
+        let aa_zero = Tensor2::<6>::from_std_matrix(&aa_zero_mat).unwrap();
+        assert_eq!(
+            calc.calc_with_inv(&mut ll, &mut projs, &mut dpp_inv, &aa_zero, method),
+            Err("Failed due to a zero valued eigenvalue")
+        );
     }
 }

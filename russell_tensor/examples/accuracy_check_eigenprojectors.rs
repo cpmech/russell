@@ -1,5 +1,6 @@
 //! Compares the reconstruction error of the eigenprojectors returned by the four
-//! eigenvalue methods available in `EigenProjsT2::calculate_mx`.
+//! eigenvalue methods available in `EigenProjsT2::calculate_mx` and by
+//! `eigen_projectors_rank1`.
 //!
 //! The symmetric tensors are built as `A = Q ⋅ diag(d) ⋅ Qᵀ` with the orthogonal
 //! transformation `Q_sym` used in `accuracy_check_eigenvalues`, for diagonal cases
@@ -8,22 +9,32 @@
 //! * `D1 = diag(1, 1 + δ, 1 + 2δ)` — approaching a triple eigenvalue
 //! * `D2 = diag(-1, 1, 1 + δ)` — approaching a double eigenvalue (the pair `1`, `1 + δ`)
 //!
-//! The eigenvalue methods are the same as in `accuracy_check_eigenvalues`; in
-//! particular, `HZ` denotes the closed-form expressions of Habera & Zilian (2026),
-//! Equations (2) and (4).
+//! The `EigenProjsT2::calculate_mx` methods are the same as in
+//! `accuracy_check_eigenvalues`; in particular, `HZ` denotes the closed-form
+//! expressions of Habera & Zilian (2026), Equations (2) and (4), while `rank1`
+//! computes the rank-one orthonormal triad directly via cyclic Jacobi rotations
+//! (`eigen_projectors_rank1`).
 //!
 //! For each δ and method, the spectral reconstruction `A_rec = Σ_k λ_k P_k` is formed
 //! and the maximum absolute error `max_m |A_m − A_rec,m|` is reported, with all values
 //! in Kelvin-Mandel components.
 
-use russell_tensor::{EigenProjsT2, EigenValMethod, StrError, Tensor2};
+use russell_tensor::{EigenProjsT2, EigenValMethod, StrError, Tensor2, eigen_projectors_rank1};
 
-/// Eigenvalue methods, in benchmark order
-const METHODS: [(&str, EigenValMethod); 4] = [
-    ("HZ", EigenValMethod::AnalyticalHZ),
-    ("HA22", EigenValMethod::AnalyticalHA22),
-    ("HA23", EigenValMethod::AnalyticalHA23),
-    ("Jacobi", EigenValMethod::Iterative),
+/// Eigenprojector calculation methods, in table order
+#[derive(Clone, Copy)]
+enum ProjMethod {
+    Sylvester(EigenValMethod),
+    Rank1,
+}
+
+/// Methods, in benchmark order
+const METHODS: [(&str, ProjMethod); 5] = [
+    ("HZ", ProjMethod::Sylvester(EigenValMethod::AnalyticalHZ)),
+    ("HA22", ProjMethod::Sylvester(EigenValMethod::AnalyticalHA22)),
+    ("HA23", ProjMethod::Sylvester(EigenValMethod::AnalyticalHA23)),
+    ("Jacobi", ProjMethod::Sylvester(EigenValMethod::Iterative)),
+    ("rank1", ProjMethod::Rank1),
 ];
 
 fn main() -> Result<(), StrError> {
@@ -59,11 +70,18 @@ fn main() -> Result<(), StrError> {
 }
 
 /// Returns the maximum absolute reconstruction error `max_m |A_m − Σ_k λ_k P_k,m|`
-fn reconstruction_error(aa: &Tensor2<6>, method: EigenValMethod) -> Result<f64, StrError> {
-    let mut eig = EigenProjsT2::new();
+fn reconstruction_error(aa: &Tensor2<6>, method: ProjMethod) -> Result<f64, StrError> {
     let mut ll = [0.0; 3];
     let mut projs = [Tensor2::<6>::new(), Tensor2::<6>::new(), Tensor2::<6>::new()];
-    eig.calculate_mx(&mut ll, &mut projs, aa, method)?;
+    match method {
+        ProjMethod::Sylvester(val_method) => {
+            let mut eig = EigenProjsT2::new();
+            eig.calculate_mx(&mut ll, &mut projs, aa, val_method)?;
+        }
+        ProjMethod::Rank1 => {
+            eigen_projectors_rank1::<6>(&mut ll, &mut projs, aa)?;
+        }
+    }
     let mut max = 0.0;
     for m in 0..6 {
         let rec = ll[0] * projs[0].get(m) + ll[1] * projs[1].get(m) + ll[2] * projs[2].get(m);

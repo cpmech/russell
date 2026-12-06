@@ -5,6 +5,36 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.0] - 2026-12-06
+
+`russell_lab` 5.7.0 and `russell_tensor` 5.7.0 (`russell_nonlin` remains 5.7.2; the other four crates remain 5.6.0).
+
+### Added
+
+- `russell_tensor`: `eigen_projectors_rank1<const N: usize>` and `eigen_projectors_rank1_sorted<const N: usize>`
+  computing threshold-free, zero-heap rank-one orthonormal eigenprojectors (`N = 4` via closed-form `2×2`
+  rotation plus `e₂ ⊗ e₂`; `N = 6` via Jacobi; `Err("the tensor must be symmetric")` for `N = 9`).
+- `russell_tensor`: `spectral_hessian_t2<const N: usize>` supporting `SET` and `ADD`, symmetric or
+  non-symmetric `dd`, and `[ϑ₀₁, ϑ₁₂, ϑ₂₀]` cross-term coefficients with the exact `1/2` scaling on `qsd_fn`.
+- `russell_tensor`: `eigenprojector_rules_rank1<const N: usize>` and `OK_EIGENPROJ_RULES_RANK1 = 71111`;
+  generalized `eigenprojector_rules<const N: usize>` to support both `N = 4` and `N = 6`.
+
+### Fixed
+
+- `russell_lab`: `small_mat_eigen_sym_jacobi` and `mat_eigen_sym_jacobi` now reject non-finite
+  upper-triangular/diagonal entries (`NaN`/`±∞`), handle zero matrices directly, and apply exact power-of-two
+  scaling (with `max_abs` subnormal fallback) so normal mantissas are preserved bit-for-bit across all scales
+  (`1e-310..1e300`).
+- `russell_tensor`: synchronized the scale-relative coalescence tolerance (`eigen_tol_diff`) across
+  `EigenProjsT2` and `EigenProjDerivsT2`, and delegated `EigenProjsT2::calculate_mx` (`EigenValMethod::Iterative`)
+  to `eigen_projectors_rank1_sorted`.
+
+### Changed
+
+- `russell_tensor`: documented on `EigenProjsT2` that merged Sylvester projectors must not be used in
+  fourth-order spectral Hessians; extended `accuracy_check_eigenprojectors` and `eigen_values_benchmark`
+  (plus `benchmarks/run_all.py` and `benchmarks/README.md`) with `rank1`, `rank1_unsorted`, and `rank1_sorted`.
+
 ## [5.7.2] - 2026-11-29
 
 ### Fixed

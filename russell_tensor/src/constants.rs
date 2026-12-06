@@ -51,6 +51,12 @@ pub const TOL_J2: f64 = 1e-9;
 /// Therefore the value `7111` means that all eigenprojector rules are satisfied.
 pub const OK_EIGENPROJ_RULES: usize = 7111;
 
+/// Indicates that a set of three Tensor2 satisfy the rank-one eigenprojector rules
+///
+/// The set must satisfy idempotency, orthogonality, completeness, and unit trace (`tr(P_k) = 1`)
+/// for every projector slot. The value `71111` indicates that all four rules are satisfied.
+pub const OK_EIGENPROJ_RULES_RANK1: usize = 71111;
+
 /// Holds the value 1.0 (f64); used to give the following constants the f64 type
 const ONE: f64 = 1.0;
 

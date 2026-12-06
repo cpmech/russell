@@ -33,9 +33,17 @@ POLAR_CASES = [
 
 POLAR_ALGORITHMS = ["iterative", "quaternion", "eigen", "svd"]
 
-# Eigenvalue input cases, the four `EigenValMethod` variants, and the derivative algos.
+# Eigenvalue input cases, the four `EigenValMethod` variants, projector benchmarks, and derivative algos.
 EIGEN_CASES = ["distinct", "coalescent"]
 EIGEN_METHODS = ["analytical_hz", "analytical_ha22", "analytical_ha23", "iterative"]
+EIGEN_PROJ_METHODS = [
+    "analytical_hz",
+    "analytical_ha22",
+    "analytical_ha23",
+    "iterative",
+    "rank1_unsorted",
+    "rank1_sorted",
+]
 EIGEN_DERIV_ALGOS = ["char_poly", "with_inv"]
 
 TIME_RE = re.compile(r"time:\s*\[([^\]]+)\]")
@@ -128,10 +136,10 @@ def fetch_os():
 
 def main():
     polar = parse_results(
-        run("cargo bench -p russell_tensor --features intel_mkl --bench polar_decomp_benchmark")
+        run("cargo bench -p russell_tensor --features bench,intel_mkl --bench polar_decomp_benchmark")
     )
     eigen = parse_results(
-        run("cargo bench -p russell_tensor --features intel_mkl --bench eigen_values_benchmark")
+        run("cargo bench -p russell_tensor --features bench,intel_mkl --bench eigen_values_benchmark")
     )
 
     lines = []
@@ -183,12 +191,12 @@ def main():
         add(f"| `{case}` | " + " | ".join(cells) + " |")
     add("")
 
-    add("### Eigenprojectors — `EigenProjsT2::calculate_mx`")
+    add("### Eigenprojectors — `EigenProjsT2::calculate_mx` and `eigen_projectors_rank1*`")
     add("")
-    add("| case | " + " | ".join(f"`{m}`" for m in EIGEN_METHODS) + " |")
-    add("| --- | " + " | ".join("---" for _ in EIGEN_METHODS) + " |")
+    add("| case | " + " | ".join(f"`{m}`" for m in EIGEN_PROJ_METHODS) + " |")
+    add("| --- | " + " | ".join("---" for _ in EIGEN_PROJ_METHODS) + " |")
     for case in EIGEN_CASES:
-        cells = [cell(eigen, f"eigen_projectors_{case}/{m}") for m in EIGEN_METHODS]
+        cells = [cell(eigen, f"eigen_projectors_{case}/{m}") for m in EIGEN_PROJ_METHODS]
         add(f"| `{case}` | " + " | ".join(cells) + " |")
     add("")
 

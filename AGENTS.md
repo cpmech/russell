@@ -70,7 +70,7 @@ Every solver runs in three phases: `initialize` (COO → CSC/CSR, index widening
 
 **`SolverFaer` wraps one `algebra_linear::sparse::faer::SparseLu`.** The CSC arrays are widened on
 **every** `preprocess` and handed to `SparseLu::factorize`, which compares them with the
-analysed pattern. That comparison is what rejects a reordered matrix with
+analyzed pattern. That comparison is what rejects a reordered matrix with
 `StructureMismatch`; passing cached arrays would make it a no-op. Do not cache them.
 
 `StatsLinSol::blas_lib` reports the compiled accelerator (`OpenBLAS` or `Intel MKL`) or
@@ -220,6 +220,10 @@ warning-free.
 
 ## Coding conventions
 
+- **American English everywhere** — comments, doc comments, user-visible strings, Markdown, commit
+  messages. A British form is a defect; the gate is `zscripts/check-american-english.bash .` (a
+  checked-in copy of `~/01-Code/memory/tools/check-american-english.bash` with the word list embedded;
+  do not edit the copy, re-copy it), and CI runs it as its own job.
 - **Double lower-case names denote a single capital letter**, matching the symbols
   used in doc comments and the mathematical formulas: `aa` ⇔ `A`, `bb` ⇔ `B`,
   `pp` ⇔ `P`, ... For example, the scalar coefficients `A`, `B`, `C` in the

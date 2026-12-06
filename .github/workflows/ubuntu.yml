@@ -9,6 +9,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  spelling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: American English
+        run: bash zscripts/check-american-english.bash --exclude data .
   test:
     runs-on: ubuntu-latest
     env:

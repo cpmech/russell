@@ -1,4 +1,4 @@
-//! Compares solver timings across CPU-labelled result directories.
+//! Compares solver timings across CPU-labeled result directories.
 //!
 //! Usage: `cargo run --release --bin xcompare_matrix_market -- <path>`
 //!
@@ -6,7 +6,7 @@
 //! - a base name without a CPU suffix, such as `.../arch`, in which case the
 //!   sibling directories `arch-i7`, `arch-i9`, ... are discovered;
 //! - one CPU directory, such as `.../arch-i7`; its siblings are discovered;
-//! - a parent directory containing CPU-labelled result directories.
+//! - a parent directory containing CPU-labeled result directories.
 //!
 //! The CPU label is the trailing `-i<number>` in a directory name. The lowest
 //! numbered CPU is used as the baseline. Times are the median of
@@ -29,7 +29,7 @@ struct Run {
     complex: bool,
 }
 
-/// Results loaded from one CPU-labelled directory
+/// Results loaded from one CPU-labeled directory
 #[derive(Debug)]
 struct Dataset {
     label: String,
@@ -108,7 +108,7 @@ fn print_report(datasets: &[Dataset]) {
     }
 }
 
-/// Finds CPU-labelled result directories for the given path
+/// Finds CPU-labeled result directories for the given path
 fn detect_dataset_paths(input: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     let exists = input.is_dir();
     let (parent, prefix) = if exists && looks_like_dataset(input) {
@@ -160,7 +160,7 @@ fn detect_dataset_paths(input: &Path) -> Result<Vec<(String, PathBuf)>, String> 
         let bases: BTreeSet<String> = candidates.iter().map(|(base, _, _)| base.clone()).collect();
         match bases.len() {
             0 => {
-                return Err(format!("no CPU-labelled result directories found in {}", display_path(parent)));
+                return Err(format!("no CPU-labeled result directories found in {}", display_path(parent)));
             }
             1 => bases.into_iter().next().unwrap(),
             _ => {
@@ -517,7 +517,7 @@ fn format_row(cells: &[String], widths: &[usize], right_aligned: &[bool]) -> Str
 fn print_usage() {
     println!("Usage: xcompare_matrix_market <results_path>");
     println!();
-    println!("Compares solver times across CPU-labelled result directories.");
+    println!("Compares solver times across CPU-labeled result directories.");
     println!("The path may be a base name (e.g. .../arch), one CPU directory");
     println!("(e.g. .../arch-i7), or a parent containing CPU directories.");
     println!("CPU labels are detected from trailing `-i<number>` suffixes.");

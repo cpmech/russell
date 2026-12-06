@@ -376,7 +376,7 @@ With no argument it uses `$OUTPUT_DIR` when set, otherwise
 
 ### xcompare_matrix_market
 
-`xcompare_matrix_market` compares solver times across CPU-labelled result
+`xcompare_matrix_market` compares solver times across CPU-labeled result
 directories and reports speedup statistics:
 
 ```bash

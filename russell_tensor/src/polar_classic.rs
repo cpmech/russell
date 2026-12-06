@@ -1,4 +1,4 @@
-use crate::EigenProjsT2;
+use crate::eigen_projectors;
 
 use super::Tensor2;
 use russell_lab::{StrError, small_mat_inv, small_mat_mat_mul, small_mat_svd, small_mat_t_mat_mul};
@@ -44,10 +44,9 @@ pub(crate) fn polar_decomp_eigen(rr: &mut Tensor2<9>, uu: &mut Tensor2<6>, ff: &
 
     // eigen-decomposition of C: C = Σ λₖ Pₖ
     let c = Tensor2::<6>::from_std_matrix(&cc)?;
-    let mut eig = EigenProjsT2::new();
     let mut ll = [0.0; 3];
     let mut projs = [Tensor2::<6>::new(), Tensor2::<6>::new(), Tensor2::<6>::new()];
-    eig.calculate(&mut ll, &mut projs, &c)?;
+    eigen_projectors(&mut ll, &mut projs, &c)?;
 
     // U = Σ √λₖ Pₖ
     let sqrt_l0 = ll[0].sqrt();
@@ -261,5 +260,42 @@ mod tests {
             [-0.0307538585894528,  0.3438059280176936,  0.9853180623746591],
         ];
         check_ref(&ff, &r_ref, &u_ref, TOL);
+
+        // nearly-coalescent and strictly coalescent positive-definite stretches
+        let r_exact = [
+            [2.0 / 3.0, -1.0 / 3.0, 2.0 / 3.0],
+            [2.0 / 3.0, 2.0 / 3.0, -1.0 / 3.0],
+            [-1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0],
+        ];
+        let q = [
+            [1.0 / std::f64::consts::SQRT_2, -0.5, 0.5],
+            [1.0 / std::f64::consts::SQRT_2, 0.5, -0.5],
+            [0.0, 1.0 / std::f64::consts::SQRT_2, 1.0 / std::f64::consts::SQRT_2],
+        ];
+        for stretches in [[1.0, 1.0 + 1e-8, 2.0], [1.0, 1.0, 2.0], [3.0, 3.0, 3.0]] {
+            let mut u_exact = [[0.0; 3]; 3];
+            let mut f_mat = [[0.0; 3]; 3];
+            for i in 0..3 {
+                for j in 0..3 {
+                    for k in 0..3 {
+                        u_exact[i][j] += q[i][k] * stretches[k] * q[j][k];
+                    }
+                }
+            }
+            for i in 0..3 {
+                for j in 0..3 {
+                    for k in 0..3 {
+                        f_mat[i][j] += r_exact[i][k] * u_exact[k][j];
+                    }
+                }
+            }
+            let ff = Tensor2::<9>::from_std_matrix(&f_mat).unwrap();
+            let mut rr = Tensor2::<9>::new();
+            let mut uu = Tensor2::<6>::new();
+            polar_decomp_eigen(&mut rr, &mut uu, &ff).unwrap();
+            check_polar(&ff, &rr, &uu, 1e-13);
+            mat_approx_eq(&rr.as_std_matrix(), &r_exact, 1e-13);
+            mat_approx_eq(&uu.as_std_matrix(), &u_exact, 1e-13);
+        }
     }
 }

@@ -21,7 +21,7 @@
 //! * [Tensor2] — Second-order tensors in R³×R³. Allows symmetric specialization. Includes functions such as the determinant, inverse, norm, and invariants (principal, deviatoric, Lode, octahedral, ...)
 //! * [Tensor3] — Third-order tensors R³×R³×R³. Allows minor-symmetric specialization. Includes functions such as the permutation (Levi-Civita) tensor
 //! * [Tensor4] — Fourth-order tensors R³×R³×R³×R³. Allows minor-symmetric specialization. Includes functions to generate isotropic tensors.
-//! * [EigenValuesT2], [EigenProjsT2], [EigenProjDerivsT2], [eigen_projectors_rank1], [eigen_projectors_rank1_sorted], [spectral_hessian_t2] — Eigenvalues, eigenprojectors, fourth-order spectral Hessians, and the derivatives of the eigenprojectors for symmetric second-order tensors.
+//! * [EigenValuesT2], [eigen_projectors], [eigen_projectors_sorted], [spectral_hessian_t2] — Eigenvalues, rank-one orthonormal eigenprojectors, and fourth-order spectral Hessians for symmetric second-order tensors.
 //! * [LinElasticity] — The linear elasticity equations for small-strain problems (Generalized Hooke's law)
 //! * [analysis::PiezoDatabase] — A database of piezoelectric materials (dielectric permittivity, piezoelectric, and stiffness tensors) loaded from JSON.
 //! * Polar decomposition — Computes the polar decomposition `F = R U = V R` of a general [Tensor2] using the classic Eigen/SVD algorithms, the iterative Brannon algorithm, or the quaternion-based Higham & Noferini algorithm (see [PolarAlgo] and [polar_decomp_mx]).
@@ -133,7 +133,6 @@ mod constants;
 mod derivatives_t2;
 mod derivatives_t4;
 mod eigen_auxiliary;
-mod eigen_proj_derivs;
 mod eigen_projectors;
 mod eigen_values;
 mod lin_elasticity;
@@ -158,7 +157,6 @@ pub use constants::*;
 pub use derivatives_t2::*;
 pub use derivatives_t4::*;
 pub use eigen_auxiliary::*;
-pub use eigen_proj_derivs::*;
 pub use eigen_projectors::*;
 pub use eigen_values::*;
 pub use lin_elasticity::*;

@@ -181,42 +181,12 @@ pub fn generate_eigen_problem(l0: f64, l1: f64, l2: f64) -> (Tensor2<6>, [f64; 3
     indices.sort_by(|&i, &j| lam[j].partial_cmp(&lam[i]).unwrap());
     let sorted_lam = [lam[indices[0]], lam[indices[1]], lam[indices[2]]];
     let sorted_dyad = [dyads[indices[0]], dyads[indices[1]], dyads[indices[2]]];
-    // handle coalescent case
-    let d01 = f64::abs(sorted_lam[0] - sorted_lam[1]);
-    let d12 = f64::abs(sorted_lam[1] - sorted_lam[2]);
-    let mut aux = [[0.0; 3]; 3];
-    let proj = if d01 < 1e-14 {
-        // λ0 = λ1 > λ2
-        for i in 0..3 {
-            for j in 0..3 {
-                aux[i][j] = sorted_dyad[0][i][j] + sorted_dyad[1][i][j];
-            }
-        }
-        [
-            Tensor2::<6>::new(),
-            Tensor2::<6>::from_std_matrix(&aux).unwrap(),
-            Tensor2::<6>::from_std_matrix(&sorted_dyad[2]).unwrap(),
-        ]
-    } else if d12 < 1e-14 {
-        // λ0 > λ1 = λ2
-        for i in 0..3 {
-            for j in 0..3 {
-                aux[i][j] = sorted_dyad[1][i][j] + sorted_dyad[2][i][j];
-            }
-        }
-        [
-            Tensor2::<6>::from_std_matrix(&sorted_dyad[0]).unwrap(),
-            Tensor2::<6>::from_std_matrix(&aux).unwrap(),
-            Tensor2::<6>::new(),
-        ]
-    } else {
-        // λ0 ≠ λ1 ≠ λ2
-        [
-            Tensor2::<6>::from_std_matrix(&sorted_dyad[0]).unwrap(),
-            Tensor2::<6>::from_std_matrix(&sorted_dyad[1]).unwrap(),
-            Tensor2::<6>::from_std_matrix(&sorted_dyad[2]).unwrap(),
-        ]
-    };
+    // build rank-one eigenprojectors (all slots kept rank-one even for repeated eigenvalues)
+    let proj = [
+        Tensor2::<6>::from_std_matrix(&sorted_dyad[0]).unwrap(),
+        Tensor2::<6>::from_std_matrix(&sorted_dyad[1]).unwrap(),
+        Tensor2::<6>::from_std_matrix(&sorted_dyad[2]).unwrap(),
+    ];
     // results
     let aa_ten = Tensor2::<6>::from_std_matrix(&aa).unwrap();
     (aa_ten, sorted_lam, proj)
@@ -638,103 +608,6 @@ impl HaberaZilian {
                     default
                 }
             }
-            _ => panic!("unknown HZ test case: {}", name),
-        }
-    }
-
-    /// Returns ABSOLUTE tolerances to check eigenprojectors
-    ///
-    /// Returns `(tol_idempotent, tol_reconstruction)`
-    pub fn tolerances_projectors(&self, name: &str, delta: f64) -> (f64, f64) {
-        const TOL_IDEM: f64 = 1e-13;
-        const TOL_RECON: f64 = 1e-12;
-        let default = (TOL_IDEM, TOL_RECON);
-        match name {
-            "single" => default,
-            "single_lim_J3" => default,
-            "single_lim_disc_t" => {
-                if delta == 1e-10 {
-                    (TOL_IDEM, 1e-10)
-                } else if delta == 1e-8 {
-                    (TOL_IDEM, 1e-8)
-                } else if delta == 1e-6 {
-                    (1e-9, 1e-9)
-                } else if delta == 1e-4 {
-                    (1e-11, 1e-11)
-                } else {
-                    default
-                }
-            }
-            "single_lim_disc_n" => {
-                if delta == 1e-10 {
-                    (TOL_IDEM, 1e-10)
-                } else if delta == 1e-8 {
-                    (TOL_IDEM, 1e-8)
-                } else if delta == 1e-6 {
-                    (1e-9, 1e-9)
-                } else if delta == 1e-4 {
-                    (1e-11, 1e-11)
-                } else {
-                    default
-                }
-            }
-            "single_lim_J3J2" => {
-                if delta == 1e-12 {
-                    (TOL_IDEM, 1e-11)
-                } else if delta == 1e-10 {
-                    (TOL_IDEM, 1e-9)
-                } else if delta == 1e-8 {
-                    (TOL_IDEM, 1e-7)
-                } else if delta == 1e-6 {
-                    (1e-9, TOL_RECON)
-                } else if delta == 1e-4 {
-                    (1e-11, TOL_RECON)
-                } else {
-                    default
-                }
-            }
-            "single_J3" => default,
-            "single_J3_lim_J2" => {
-                if delta == 1e-12 {
-                    (TOL_IDEM, 1e-11)
-                } else if delta == 1e-10 {
-                    (TOL_IDEM, 1e-9)
-                } else if delta == 1e-8 {
-                    (TOL_IDEM, 1e-7)
-                } else if delta == 1e-6 {
-                    (1e-9, TOL_RECON)
-                } else if delta == 1e-4 {
-                    (1e-12, TOL_RECON)
-                } else {
-                    default
-                }
-            }
-            "double" => default,
-            "double_lim_J3J2" => {
-                if delta == 1e-10 {
-                    (TOL_IDEM, 1e-10)
-                } else if delta == 1e-8 {
-                    (TOL_IDEM, 1e-8)
-                } else if delta == 1e-6 {
-                    (1e-9, TOL_RECON)
-                } else if delta == 1e-4 {
-                    (1e-11, TOL_RECON)
-                } else {
-                    default
-                }
-            }
-            "triple_J3" => {
-                if delta == 1e-12 {
-                    (TOL_IDEM, 1e-11)
-                } else if delta == 1e-10 {
-                    (TOL_IDEM, 1e-9)
-                } else if delta == 1e-8 {
-                    (TOL_IDEM, 1e-7)
-                } else {
-                    default
-                }
-            }
-            "d3" => default,
             _ => panic!("unknown HZ test case: {}", name),
         }
     }

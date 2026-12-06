@@ -33,18 +33,29 @@ const N_MAX_ITERATIONS: usize = 20;
 ///
 /// * `l` -- the eigenvalues (unsorted)
 /// * `v` -- the eigenvectors, where the i-th column corresponds to the eigenvalue `l[i]` (unsorted)
-/// * `a` -- modified in place (its off-diagonal elements are annihilated but its
-///   diagonal is left unchanged); use `l` and `v` for the results
+/// * `a` -- modified in place: for nonzero matrices, the diagonal and upper triangle are scaled
+///   in place by `1 / scale`, where `scale` is an exact power-of-two factor (`2^e <= max_abs < 2^(e+1)`)
+///   for normal `max_abs = max_{p<=q} |a[p][q]|` (or `max_abs` for subnormals), keeping the scaled
+///   max-norm in `[1, 2)` without perturbing normal mantissas, and the upper off-diagonal elements
+///   are annihilated (so its diagonal holds the scaled entries, not the originals); use `l` and `v`
+///   for the results
 /// * Returns the number of Jacobi iterations performed
 ///
 /// The decomposition satisfies `A = V ⋅ L ⋅ Vᵀ`, where `L` is the diagonal matrix with the
 /// eigenvalues on its diagonal and the columns of `V` are the corresponding (unit) eigenvectors.
 /// Both the eigenvalues and the eigenvectors are returned in an arbitrary (unsorted) order.
 ///
+/// # Errors
+///
+/// * Returns an error if matrix dimensions are invalid or incompatible
+/// * Returns an error if any diagonal or upper-triangular entry of `a` is non-finite (`NaN` or `±∞`)
+/// * Returns an error if the Jacobi rotations do not converge within `20` iterations
+///
 /// # Notes
 ///
-/// 1. The tolerance is fixed at `1e-15`
-///    (for the sum of the absolute value of the upper off-diagonal elements)
+/// 1. The tolerance is fixed at `1e-15` and applies to the scaled matrix
+///    (max-norm in `[1, 2)` for normal inputs and `1` for subnormals, checking the sum
+///    of the absolute values of the scaled upper off-diagonal elements)
 /// 2. The maximum number of iterations is fixed at `20`
 /// 3. For matrices of order greater than about 10, say, the algorithm is slower,
 ///    by a significant constant factor, than the QR method.
@@ -101,6 +112,43 @@ pub fn mat_eigen_sym_jacobi(l: &mut Vector, v: &mut Matrix, a: &mut Matrix) -> R
         return Err("l vector has incompatible dimension");
     }
 
+    // validate finiteness and compute max-norm over diagonal and strict upper triangle
+    let mut max_abs = 0.0_f64;
+    for p in 0..n {
+        for q in p..n {
+            let val = a.get(p, q);
+            if !val.is_finite() {
+                return Err("matrix contains non-finite values");
+            }
+            max_abs = f64::max(max_abs, f64::abs(val));
+        }
+    }
+
+    // handle the zero matrix without division by zero
+    if max_abs == 0.0 {
+        for p in 0..n {
+            l[p] = 0.0;
+            for q in 0..n {
+                v.set(p, q, if p == q { 1.0 } else { 0.0 });
+            }
+        }
+        return Ok(1);
+    }
+
+    let scale = if max_abs >= f64::MIN_POSITIVE {
+        // Exact power-of-two scaling shifts exponents only, preserving every normal mantissa bit.
+        f64::from_bits(max_abs.to_bits() & 0x7ff0_0000_0000_0000)
+    } else {
+        max_abs
+    };
+
+    // scale diagonal and strict upper triangle in place using direct division so subnormal scales do not overflow
+    for p in 0..n {
+        for q in p..n {
+            a.set(p, q, a.get(p, q) / scale);
+        }
+    }
+
     // auxiliary arrays
     let mut b = vec![0.0; n];
     let mut z = vec![0.0; n];
@@ -141,6 +189,9 @@ pub fn mat_eigen_sym_jacobi(l: &mut Vector, v: &mut Matrix, a: &mut Matrix) -> R
 
         // exit point
         if sm < TOLERANCE {
+            for p in 0..n {
+                l[p] *= scale;
+            }
             return Ok(iteration + 1);
         }
 
@@ -647,5 +698,187 @@ mod tests {
         vec_approx_eq(&ls, l_ref, 1e-13);
         check_eigen_sym(data, &v, &l, 1e-13);
         check_eigenvec_sign(&vs, v_ref, 1e-12);
+    }
+
+    /// Checks ||V^T V - I||_max <= tol
+    fn check_orthogonality(v: &Matrix, tol: f64) {
+        let n = v.nrow();
+        for i in 0..n {
+            for j in 0..n {
+                let mut dot = 0.0;
+                for k in 0..n {
+                    dot += v.get(k, i) * v.get(k, j);
+                }
+                let expected = if i == j { 1.0 } else { 0.0 };
+                let err = (dot - expected).abs();
+                assert!(err <= tol, "orthogonality error at ({i}, {j}): {err:e}");
+            }
+        }
+    }
+
+    /// Checks ||(A / scale) V - V (L / scale)||_max <= tol without overflowing/underflowing A V
+    fn check_scaled_residual<const N: usize>(a: &[[f64; N]; N], v: &Matrix, l: &Vector, scale: f64, tol: f64) {
+        let mut max_err = 0.0_f64;
+        for i in 0..N {
+            for j in 0..N {
+                let mut av_scaled = 0.0;
+                for k in 0..N {
+                    av_scaled += (a[i][k] / scale) * v.get(k, j);
+                }
+                let vl_scaled = v.get(i, j) * (l[j] / scale);
+                max_err = max_err.max((av_scaled - vl_scaled).abs());
+            }
+        }
+        assert!(
+            max_err <= tol,
+            "scaled residual {max_err:e} exceeds tolerance {tol:e} (scale = {scale:e})"
+        );
+    }
+
+    fn verify_scaled_case<const N: usize>(base: &[[f64; N]; N], l_base_ref: &[f64; N], scale: f64, res_tol: f64, eig_tol: f64) {
+        let mut a = [[0.0; N]; N];
+        let mut max_abs = 0.0_f64;
+        for i in 0..N {
+            for j in 0..N {
+                a[i][j] = base[i][j] * scale;
+                if j >= i {
+                    max_abs = max_abs.max(a[i][j].abs());
+                }
+            }
+        }
+        let mut a_work = Matrix::from(&a);
+        let mut v = Matrix::new(N, N);
+        let mut l = Vector::new(N);
+        mat_eigen_sym_jacobi(&mut l, &mut v, &mut a_work).unwrap();
+
+        check_scaled_residual(&a, &v, &l, max_abs, res_tol);
+        check_orthogonality(&v, 1e-14);
+        if (1.0..=1e100).contains(&scale) {
+            check_eigen_sym(&a, &v, &l, res_tol * max_abs);
+        }
+
+        let (ls, _) = sort_eigen(&l, &v);
+        for k in 0..N {
+            let rel_err = ((ls[k] / scale) - l_base_ref[k]).abs();
+            assert!(
+                rel_err <= eig_tol,
+                "eigenvalue {k} mismatch at scale {scale:e}: got {:e}, expected {:e}, rel_err = {rel_err:e}",
+                ls[k],
+                l_base_ref[k] * scale
+            );
+        }
+    }
+
+    fn check_zero_case(n: usize, negative_zero: bool) {
+        let val = if negative_zero { -0.0 } else { 0.0 };
+        let mut a = Matrix::filled(n, n, val);
+        let mut v = Matrix::filled(n, n, 99.0);
+        let mut l = Vector::filled(n, 99.0);
+        let nit = mat_eigen_sym_jacobi(&mut l, &mut v, &mut a).unwrap();
+        assert_eq!(nit, 1);
+        for p in 0..n {
+            assert_eq!(l[p], 0.0);
+            for q in 0..n {
+                let expected = if p == q { 1.0 } else { 0.0 };
+                assert_eq!(v.get(p, q), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn mat_eigen_sym_jacobi_zero_works() {
+        for n in [1, 2, 3, 4] {
+            check_zero_case(n, false);
+        }
+        check_zero_case(2, true);
+    }
+
+    #[test]
+    fn mat_eigen_sym_jacobi_scaled_works() {
+        let base_2 = [[2.0, 1.0], [1.0, 2.0]];
+        let l_ref_2 = [1.0, 3.0];
+
+        let base_3 = [[2.0, 0.0, 0.0], [0.0, 3.0, 4.0], [0.0, 4.0, 9.0]];
+        let l_ref_3 = [1.0, 2.0, 11.0];
+
+        let base_4 = [
+            [6.0, -2.0, -4.0, 1.0],
+            [-2.0, 6.0, 1.0, -4.0],
+            [-4.0, 1.0, 6.0, -2.0],
+            [1.0, -4.0, -2.0, 6.0],
+        ];
+        let l_ref_4 = [1.0, 3.0, 7.0, 13.0];
+
+        let scales = [1e-300, 1e-100, 1e-16, 1.0, 1e8, 1e100, 1e300];
+        for &scale in &scales {
+            verify_scaled_case(&base_2, &l_ref_2, scale, 1e-13, 1e-13);
+            verify_scaled_case(&base_3, &l_ref_3, scale, 1e-13, 1e-13);
+            verify_scaled_case(&base_4, &l_ref_4, scale, 1e-13, 1e-13);
+        }
+
+        // subnormal scale (< f64::MIN_POSITIVE) verifies direct division by scale without overflow
+        verify_scaled_case(&base_2, &l_ref_2, 1e-310, 1e-13, 1e-12);
+        verify_scaled_case(&base_3, &l_ref_3, 1e-310, 1e-13, 1e-12);
+        verify_scaled_case(&base_4, &l_ref_4, 1e-310, 1e-13, 1e-12);
+    }
+
+    #[test]
+    fn mat_eigen_sym_jacobi_repeated_and_nearly_repeated_works() {
+        let rep_3_rot = [[2.0, 1.0, 1.0], [1.0, 2.0, 1.0], [1.0, 1.0, 2.0]];
+        let l_rep_3_rot = [1.0, 1.0, 4.0];
+
+        let rep_3_diag = [[3.0, 0.0, 0.0], [0.0, 3.0, 0.0], [0.0, 0.0, 3.0]];
+        let l_rep_3_diag = [3.0, 3.0, 3.0];
+
+        let rep_3_rank1 = [[1.0, 2.0, 3.0], [2.0, 4.0, 6.0], [3.0, 6.0, 9.0]];
+        let l_rep_3_rank1 = [0.0, 0.0, 14.0];
+
+        let rep_4 = [[2.0, 1.0, 1.0, 1.0], [1.0, 2.0, 1.0, 1.0], [1.0, 1.0, 2.0, 1.0], [1.0, 1.0, 1.0, 2.0]];
+        let l_rep_4 = [1.0, 1.0, 1.0, 5.0];
+
+        let near_2 = [[1.0 + 1e-12, 1e-12], [1e-12, 1.0 + 1e-12]];
+        let l_near_2 = [1.0, 1.0 + 2e-12];
+
+        let near_3 = [[1.0, 1e-6, 2e-6], [1e-6, 1.0, 3e-6], [2e-6, 3e-6, 1.0]];
+        let l_near_3 = [0.9999967980882232, 0.9999990888211926, 1.0000041130905848];
+
+        let scales = [1e-16, 1.0, 1e8];
+        for &scale in &scales {
+            verify_scaled_case(&rep_3_rot, &l_rep_3_rot, scale, 1e-13, 1e-13);
+            verify_scaled_case(&rep_3_diag, &l_rep_3_diag, scale, 1e-13, 1e-13);
+            verify_scaled_case(&rep_3_rank1, &l_rep_3_rank1, scale, 1e-13, 1e-13);
+            verify_scaled_case(&rep_4, &l_rep_4, scale, 1e-13, 1e-13);
+            verify_scaled_case(&near_2, &l_near_2, scale, 1e-12, 1e-12);
+            verify_scaled_case(&near_3, &l_near_3, scale, 1e-12, 1e-12);
+        }
+    }
+
+    #[test]
+    fn mat_eigen_sym_jacobi_non_finite_fails() {
+        let cases_2x2 = [
+            [[f64::NAN, 0.0], [0.0, 0.0]],
+            [[0.0, f64::NAN], [f64::NAN, 0.0]],
+            [[1.0, f64::NAN], [f64::NAN, 2.0]],
+            [[f64::INFINITY, 0.0], [0.0, 1.0]],
+            [[f64::NEG_INFINITY, 0.0], [0.0, 1.0]],
+            [[1.0, f64::INFINITY], [f64::INFINITY, 2.0]],
+            [[1.0, f64::NEG_INFINITY], [f64::NEG_INFINITY, 2.0]],
+        ];
+        for data in cases_2x2 {
+            let mut a = Matrix::from(&data);
+            let mut l = Vector::new(2);
+            let mut v = Matrix::new(2, 2);
+            assert_eq!(mat_eigen_sym_jacobi(&mut l, &mut v, &mut a), Err("matrix contains non-finite values"));
+        }
+
+        let mut a1 = Matrix::from(&[[f64::NAN]]);
+        let mut l1 = Vector::new(1);
+        let mut v1 = Matrix::new(1, 1);
+        assert_eq!(mat_eigen_sym_jacobi(&mut l1, &mut v1, &mut a1), Err("matrix contains non-finite values"));
+
+        let mut a3 = Matrix::from(&[[1.0, 2.0, 3.0], [2.0, 4.0, f64::NAN], [3.0, f64::NAN, 5.0]]);
+        let mut l3 = Vector::new(3);
+        let mut v3 = Matrix::new(3, 3);
+        assert_eq!(mat_eigen_sym_jacobi(&mut l3, &mut v3, &mut a3), Err("matrix contains non-finite values"));
     }
 }

@@ -504,7 +504,7 @@ mod unix {
 /// the caller's thread, which is sound only because the library dispatches internally. A
 /// stock installation therefore stops the build rather than silently keeping a worker here.
 ///
-/// The failure is reported in two flavours, because they mean different things: the linker's
+/// The failure is reported in two flavors, because they mean different things: the linker's
 /// own `undefined reference to mumps_is_thread_safe` is an installation problem (the message
 /// names the fork and the script), while any other failure of the probe is a local build
 /// problem and is reported with the compiler's or the program's output.

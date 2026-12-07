@@ -273,7 +273,7 @@ mod tests {
     fn summary_works() {
         let stats = Stats::new(Method::Radau5);
         assert_eq!(
-            format!("{}", stats.summary()),
+            stats.summary(),
             "Radau5: Radau method (Radau IIA) (implicit, order 5, embedded)\n\
              Number of function evaluations   = 0\n\
              Number of Jacobian evaluations   = 0\n\
@@ -286,7 +286,7 @@ mod tests {
         );
         let stats = Stats::new(Method::FwEuler);
         assert_eq!(
-            format!("{}", stats.summary()),
+            stats.summary(),
             "FwEuler: Forward Euler method (explicit, order 1)\n\
              Number of function evaluations   = 0\n\
              Number of performed steps        = 0\n\

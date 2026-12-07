@@ -21,6 +21,13 @@
 //! Each mode sits behind `#[cfg(feature = ...)]` on both its module and its call
 //! site, so a configuration does not compile the code paths it does not use.
 
+// Cargo forbids optional build-dependencies, so keep `cc` and `pkg_config` referenced
+// when their accelerator or platform path is compiled out.
+#[cfg(not(any(feature = "open_blas", feature = "intel_mkl")))]
+use cc as _;
+#[cfg(not(all(feature = "open_blas", not(feature = "intel_mkl"), not(target_os = "windows"))))]
+use pkg_config as _;
+
 /// The C shim that exposes BLAS/LAPACK to the crate.
 #[cfg(any(feature = "open_blas", feature = "intel_mkl"))]
 const SHIM: &str = "c_code/interface_blas.c";

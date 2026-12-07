@@ -1,5 +1,5 @@
 use crate::{StrError, SupStatus, TrialPhase};
-use russell_lab::{Vector, algo::num_jacobian, mat_approx_eq};
+use russell_lab::Vector;
 use russell_sparse::{CooMatrix, Sym};
 use std::sync::Arc;
 
@@ -31,7 +31,7 @@ pub type NoArgs = u8;
 /// ```
 /// use russell_lab::Vector;
 /// use russell_sparse::Sym;
-/// use russell_nonlin::System;
+/// use russell_nonlin::{System, testing};
 ///
 /// // residual:  G(u, λ) = u - λ·exp(u)
 /// // jacobians: dG/du = 1 - λ·exp(u),  dG/dλ = -exp(u)
@@ -56,7 +56,7 @@ pub type NoArgs = u8;
 /// // verify the Jacobian at the initial state using numerical differentiation
 /// let u = Vector::from(&[0.0]);
 /// let l = 0.0;
-/// system.check_ggu(l, &u, &mut 0u8, 1e-15).unwrap();
+/// testing::check_ggu(&system, l, &u, &mut 0u8, 1e-15).unwrap();
 /// ```
 ///
 /// # References
@@ -238,22 +238,6 @@ impl<'a, A> System<'a, A> {
     /// Returns the symmetric type of the Gu matrix
     pub fn get_sym_ggu(&self) -> Sym {
         self.sym_ggu
-    }
-
-    /// Checks Gu using numerical derivative
-    pub fn check_ggu(&self, l_at: f64, u_at: &Vector, args: &mut A, tol: f64) -> Result<(), StrError> {
-        // analytical Gu
-        let mut ggu = CooMatrix::new(self.ndim, self.ndim, self.nnz_ggu, self.sym_ggu).unwrap();
-        let mut ggl = Vector::new(self.ndim);
-        (self.calc_jac)(&mut ggu, &mut ggl, l_at, u_at, args).unwrap();
-
-        // numerical Jacobian
-        let num = num_jacobian(self.ndim, 0.0, u_at, 1.0, args, self.calc_gg.as_ref()).unwrap();
-        let ana = ggu.as_dense();
-
-        // check
-        mat_approx_eq(&ana, &num, tol);
-        Ok(())
     }
 }
 

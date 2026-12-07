@@ -366,6 +366,7 @@ impl<'a, A> SolverTrait<A> for SolverNatural<'a, A> {
         // update the state
         vec_copy(u, &work.u).unwrap(); // u := u₁
         *l = work.l; // λ := λ₁
+        work.stats.record_lambda(*l);
 
         // done
         Ok(rdiff)

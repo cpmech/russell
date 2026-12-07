@@ -443,49 +443,53 @@ mod tests {
     #[test]
     fn test_samples_cubic_poly_1() {
         let (system, u, _, _, _, mut args) = Samples::cubic_poly_1();
-        system.check_ggu(0.0, &u, &mut args, 1e-11).unwrap();
+        crate::testing::check_ggu(&system, 0.0, &u, &mut args, 1e-11).unwrap();
     }
 
     #[test]
     fn test_samples_cubic_poly_2() {
         let (system, u, _, mut args) = Samples::cubic_poly_2();
-        system.check_ggu(0.0, &u, &mut args, 1e-9).unwrap();
+        crate::testing::check_ggu(&system, 0.0, &u, &mut args, 1e-9).unwrap();
     }
 
     #[test]
     fn test_samples_simple_two_equations() {
         let (system, u, _, mut args) = Samples::two_eq_ref();
-        system.check_ggu(0.0, &u, &mut args, 1e-10).unwrap();
+        crate::testing::check_ggu(&system, 0.0, &u, &mut args, 1e-10).unwrap();
     }
 
     #[test]
     fn test_samples_two_eq_nr_prob_1() {
         let (system, u, _, mut args) = Samples::two_eq_nr_prob_1();
-        system.check_ggu(0.0, &u, &mut args, 1e-15).unwrap();
+        crate::testing::check_ggu(&system, 0.0, &u, &mut args, 1e-15).unwrap();
     }
 
     #[test]
     fn test_samples_two_eq_nr_prob_2() {
         let (system, u, _, _, _, _, mut args) = Samples::two_eq_nr_prob_2();
-        system.check_ggu(0.0, &u, &mut args, 1e-12).unwrap();
+        crate::testing::check_ggu(&system, 0.0, &u, &mut args, 1e-12).unwrap();
     }
 
     #[test]
     fn test_samples_one_eq_with_fold_point() {
         let (system, u, l, _, mut args) = Samples::one_eq_with_fold_point();
-        system.check_ggu(l, &u, &mut args, 1e-15).unwrap();
+        crate::testing::check_ggu(&system, l, &u, &mut args, 1e-15).unwrap();
+        crate::testing::check_ggl(&system, l, &u, &mut args, 1e-10).unwrap();
     }
 
     #[test]
     fn test_samples_arc_singular_initial_state() {
         let (system, u, l, _, mut args) = Samples::singular_initial_state(2.0, 1e-2);
-        system.check_ggu(l, &u, &mut args, 1e-15).unwrap();
+        crate::testing::check_ggu(&system, l, &u, &mut args, 1e-15).unwrap();
+        crate::testing::check_ggl(&system, l, &u, &mut args, 1e-10).unwrap();
     }
 
     #[test]
     fn test_samples_bspline_problem_1() {
         let (system, u, l, mut args) = Samples::bspline_problem_1(0.5);
-        system.check_ggu(l, &u, &mut args, 1e-15).unwrap();
+        crate::testing::check_ggu(&system, l, &u, &mut args, 1e-15).unwrap();
+        // l = 0.0 sits on the boundary of l.clamp(0.0, 1.0); check Gλ at an interior parameter
+        crate::testing::check_ggl(&system, 0.25, &u, &mut args, 1e-10).unwrap();
     }
 
     #[test]
@@ -493,7 +497,8 @@ mod tests {
         // system
         let radius = SQRT_2;
         let (system, u, l, mut args) = Samples::circle_ul(radius);
-        system.check_ggu(l, &u, &mut args, 1e-12).unwrap();
+        crate::testing::check_ggu(&system, l, &u, &mut args, 1e-12).unwrap();
+        crate::testing::check_ggl(&system, l, &u, &mut args, 1e-10).unwrap();
 
         // check initial G(u, λ) = 0
         let ndim = system.get_ndim();

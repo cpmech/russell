@@ -102,6 +102,12 @@ pub struct Stats {
     /// Next suggested stepsize h_next
     pub h_next: f64,
 
+    /// Minimum continuation parameter `λ` observed across the initial state and all accepted steps
+    pub lambda_min: f64,
+
+    /// Maximum continuation parameter `λ` observed across the initial state and all accepted steps
+    pub lambda_max: f64,
+
     /// Number of step attempts failing with `Status::LargeDelta`
     pub n_reject_large_delta: usize,
 
@@ -203,6 +209,8 @@ impl Stats {
             iterations_residuals: None,
             h_accepted: 0.0,
             h_next: 0.0,
+            lambda_min: f64::INFINITY,
+            lambda_max: f64::NEG_INFINITY,
             n_reject_large_delta: 0,
             n_reject_res_div: 0,
             n_reject_delta_div: 0,
@@ -308,6 +316,8 @@ impl Stats {
         self.iterations_residuals = None;
         self.h_accepted = 0.0;
         self.h_next = 0.0;
+        self.lambda_min = f64::INFINITY;
+        self.lambda_max = f64::NEG_INFINITY;
         self.n_reject_large_delta = 0;
         self.n_reject_res_div = 0;
         self.n_reject_delta_div = 0;
@@ -329,6 +339,17 @@ impl Stats {
         self.nanos_factor_max = 0;
         self.nanos_lin_sol_max = 0;
         self.nanos_total = 0;
+    }
+
+    /// Records the continuation parameter `λ` at an accepted equilibrium station
+    #[inline]
+    pub(crate) fn record_lambda(&mut self, l: f64) {
+        if l < self.lambda_min {
+            self.lambda_min = l;
+        }
+        if l > self.lambda_max {
+            self.lambda_max = l;
+        }
     }
 
     /// Starts the recording of iterations residuals
@@ -814,5 +835,13 @@ mod tests {
         assert_eq!(stats.last_rejection_status, None);
         assert!(stats.step_summaries.is_none());
         assert_eq!(stats.h_next, 0.0);
+        assert_eq!(stats.lambda_min, f64::INFINITY);
+        assert_eq!(stats.lambda_max, f64::NEG_INFINITY);
+
+        stats.record_lambda(-1.0);
+        stats.record_lambda(0.35);
+        stats.record_lambda(0.28);
+        assert_eq!(stats.lambda_min, -1.0);
+        assert_eq!(stats.lambda_max, 0.35);
     }
 }

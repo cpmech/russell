@@ -5,7 +5,6 @@ edition = "2024"
 rust-version = "1.85"
 license = "MIT"
 description = "Scientific laboratory for linear algebra and numerical mathematics"
-homepage = "https://github.com/cpmech/russell"
 repository = "https://github.com/cpmech/russell"
 documentation = "https://docs.rs/russell_lab"
 readme = "README.md"
@@ -14,10 +13,10 @@ keywords = ["matrix", "vector", "linspace"]
 exclude = ["AGENTS.md", ".github/", ".gitignore", "rustfmt.toml"]
 
 [features]
-# Benchmark harness only. Optional so that `cargo test` on a wasm target does not
-# build it: criterion pulls rayon, which cannot compile for wasi or wasm32.
+# Benchmark harness only. `criterion` lives in non-wasm dev-dependencies so
+# `cargo test` on wasm targets does not pull `rayon`.
 # Benches therefore need `cargo bench --features bench`.
-bench = ["dep:criterion"]
+bench = []
 # Link the C shim against OpenBLAS.
 open_blas = []
 # Link the C shim against Intel oneAPI MKL.
@@ -26,10 +25,6 @@ intel_mkl = []
 [dependencies]
 # The BLAS/LAPACK kernels: pure Rust, no external library.
 algebra_linear = "4.0"
-# Optional, feature-gated: only the benches use it. It lives here rather than in
-# [dev-dependencies] because cargo forbids optional dev-dependencies, and an
-# unconditional dev-dependency drags rayon into every wasm test build.
-criterion = { version = "0.8", optional = true }
 num-complex = { version = "0.4", features = ["serde"] }
 num-traits = "0.2"
 serde = { version = "1.0", features = ["derive"] }
@@ -38,6 +33,9 @@ serde = { version = "1.0", features = ["derive"] }
 plotpy = "1.24"
 serde_json = "1.0"
 serial_test = "4.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+criterion = "0.8"
 
 [build-dependencies]
 cc = "1.4"

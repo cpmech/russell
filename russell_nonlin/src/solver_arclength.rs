@@ -450,11 +450,10 @@ impl<'a, A> SolverArclength<'a, A> {
             }
         }
 
-        // check that the tangent vector is not zero
+        // A zero du/ds₀ with |dλ/ds₀| = 1 is a valid pure-parameter unit tangent (for example,
+        // when Gλ₀ = 0 inside an elastic regime prior to yielding); only dλ/ds₀ = 0 is singular.
         if f64::abs(work.dlds) < CONFIG_H_MIN {
             Err("Initial dλ/ds is zero")
-        } else if vec_norm(&work.duds, Norm::Max) < CONFIG_H_MIN {
-            Err("Initial du/ds vector is zero")
         } else {
             Ok(())
         }
@@ -788,10 +787,11 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
         if let Some((i, u1, is_min)) = stop.u_comp() {
             if (work.u[i] < u1 && is_min) || (work.u[i] > u1 && !is_min) {
                 if f64::abs(work.duds[i]) > CONFIG_H_MIN {
-                    work.h = (u1 - u[i]) / work.duds[i];
-                    self.predictor(work, u, l);
-                } else {
-                    return Err("INTERNAL ERROR: duds[i] is too small");
+                    let h_trunc = (u1 - u[i]) / work.duds[i];
+                    if h_trunc > CONFIG_H_MIN {
+                        work.h = h_trunc;
+                        self.predictor(work, u, l);
+                    }
                 }
             }
         }
@@ -916,6 +916,7 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
         // update the state
         vec_copy(u, &work.u).unwrap(); // u := u₁
         *l = work.l; // λ := λ₁
+        work.stats.record_lambda(*l);
         if self.target_mode {
             let adv = f64::abs(self.dlds_prev);
             if adv > CONFIG_H_MIN {

@@ -157,6 +157,7 @@ impl<'a, A> Solver<'a, A> {
 
         // reset stats, flags, and stepsize history
         self.work.reset_stats_and_flags(ddl.auto);
+        self.work.stats.record_lambda(*l);
         self.rerr_prev = 0.0;
         self.rerr_anc = 0.0;
         self.h_prev = 0.0;

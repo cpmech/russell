@@ -98,6 +98,7 @@ mod solver_natural;
 mod solver_trait;
 mod stats;
 mod system;
+pub mod testing;
 mod workspace;
 
 pub use config::*;

@@ -41,6 +41,11 @@
 //! caller's thread, and the library is what serializes and dispatches the calls.
 //! A successful build prints a warning saying so.
 
+// Cargo forbids optional build-dependencies, so keep `pkg_config` referenced when
+// `umfpack` is disabled or on Windows.
+#[cfg(not(all(feature = "umfpack", not(target_os = "windows"))))]
+use pkg_config as _;
+
 #[cfg(any(feature = "umfpack", feature = "mumps"))]
 use std::path::PathBuf;
 

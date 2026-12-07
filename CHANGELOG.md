@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.8.0] - 2026-12-08
+
+### Added
+
+- `russell_nonlin`: `Stats::{lambda_min, lambda_max}` tracking continuation parameter bounds across the
+  initial state and all accepted steps (`solver`, `solver_arclength`, `solver_natural`).
+- `russell_nonlin`: standalone `russell_nonlin::testing` module (`check_ggu`, `check_ggl`,
+  `check_ggl_step`) for non-intrusive finite-difference verification of `Gu` and path-consistent `Gλ`.
+- `russell_nonlin`: strength-reduction fold traversal integration tests
+  (`tests/test_arc_strength_reduction.rs`).
+
+### Changed
+
+- `russell_nonlin`: `SolverArclength` accepts a pure-parameter initial tangent (`du/ds₀ = 0`,
+  `|dλ/ds₀| = 1`) when `Gλ₀ = 0`, and guards `Stop::*CompU` step truncation with `h_trunc > CONFIG_H_MIN`.
+- `russell_lab` and `russell_tensor`: moved `criterion = "0.8"` to
+  `[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]`, keeping `bench = []` and
+  `required-features = ["bench"]` so `wasm32` builds stay free of `rayon` while clearing
+  `cargo::unused_dependencies`.
+- `russell_lab` and `russell_sparse`: kept `cc` and `pkg_config` referenced in `build.rs` under negated
+  feature/platform `#[cfg(...)]` gates so `cargo::unused_dependencies` stays clean across all feature sets.
+- Removed redundant `package.homepage` across all seven crate manifests and resolved Rust/Clippy 1.100
+  lints (`needless_late_init`, `useless_format`, `single_element_loop`).
+- Bumped all seven workspace crates (`russell_lab`, `russell_sparse`, `russell_stat`, `russell_tensor`,
+  `russell_pde`, `russell_ode`, `russell_nonlin`) to `5.8.0` and raised internal dependency floors to `5.8`.
+
+### Fixed
+
+- `russell_nonlin::testing::check_ggu` evaluates numerical `Gu` at `l_at` instead of hardcoded `0.0`.
+
+### Removed (breaking)
+
+- `russell_nonlin`: removed `System::check_ggu` in favor of `russell_nonlin::testing::check_ggu`.
+
 ## [5.7.0] - 2026-12-06
 
 `russell_lab` 5.7.0 and `russell_tensor` 5.7.0 (`russell_nonlin` remains 5.7.2; the other four crates remain 5.6.0).

@@ -673,7 +673,7 @@ mod tests {
         stats.n_rejected = 2;
         stats.n_steps = 10;
         assert_eq!(
-            format!("{}", stats.summary()),
+            stats.summary(),
             "Pseudo-arclength continuation; solves G(u(s), λ(s)) = 0 (fixed)\n\
              Using numerical Jacobian         = false\n\
              Number of function evaluations   = 0\n\
@@ -701,7 +701,7 @@ mod tests {
         stats.record_iterations_residuals_stop(true);
         println!("{}", stats.summary());
         assert_eq!(
-            format!("{}", stats.summary()),
+            stats.summary(),
             "Pseudo-arclength continuation; solves G(u(s), λ(s)) = 0 (fixed)\n\
              Using numerical Jacobian         = false\n\
              Number of function evaluations   = 0\n\

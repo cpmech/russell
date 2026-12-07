@@ -388,23 +388,20 @@ fn test_bratu_2d_fdm_fix_step() -> Result<(), StrError> {
     let ddl = DeltaLambda::constant(1.0);
     let genie = Genie::Faer;
     let symmetric = false;
-    for alpha in [0.0] {
-        {
-            let (npt, tol1, tol2, tol3) = (8, 0.23, 0.0, 0.0);
-            let combo = Combo {
-                spc,
-                one_dim,
-                npt,
-                alpha,
-                lmm,
-                bordering,
-                genie,
-                symmetric,
-                ddl: ddl.clone(),
-            };
-            run_test(combo, tol1, tol2, tol3)?;
-        }
-    }
+    let alpha = 0.0;
+    let (npt, tol1, tol2, tol3) = (8, 0.23, 0.0, 0.0);
+    let combo = Combo {
+        spc,
+        one_dim,
+        npt,
+        alpha,
+        lmm,
+        bordering,
+        genie,
+        symmetric,
+        ddl: ddl.clone(),
+    };
+    run_test(combo, tol1, tol2, tol3)?;
     Ok(())
 }
 

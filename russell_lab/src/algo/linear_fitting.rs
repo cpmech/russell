@@ -71,23 +71,19 @@ where
     let sum_xx: f64 = cast(t_sum_xx).unwrap();
 
     // calculate parameters
-    let c;
-    let m;
     let n = nn as f64;
-    if pass_through_zero {
+    let (c, m) = if pass_through_zero {
         if sum_xx == 0.0 {
             return Ok((0.0, f64::INFINITY));
         }
-        c = 0.0;
-        m = sum_xy / sum_xx;
+        (0.0, sum_xy / sum_xx)
     } else {
         let den = sum_x * sum_x - n * sum_xx;
         if den == 0.0 {
             return Ok((0.0, f64::INFINITY));
         }
-        c = (sum_x * sum_xy - sum_xx * sum_y) / den;
-        m = (sum_x * sum_y - n * sum_xy) / den;
-    }
+        ((sum_x * sum_xy - sum_xx * sum_y) / den, (sum_x * sum_y - n * sum_xy) / den)
+    };
 
     // results
     Ok((c, m))

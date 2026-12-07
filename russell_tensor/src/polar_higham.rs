@@ -275,14 +275,13 @@ fn polar_quaternion_raw(aa_in: &[[f64; 3]; 3]) -> ([[f64; 3]; 3], [[f64; 3]; 3])
     b4[3][2] = b4[2][3];
 
     // Largest eigenvalue x of B
-    let x: f64;
-    if b >= -0.3332 {
+    let x: f64 = if b >= -0.3332 {
         let delta0 = 1.0 + 3.0 * b;
         let delta1 = -1.0 + (27.0 / 16.0) * dd * dd + 9.0 * b;
         let phi = ((delta1 / delta0) / delta0.sqrt()).clamp(-1.0, 1.0);
         let ss = (4.0 / 3.0) * (1.0 + (phi.acos() / 3.0).cos() * delta0.sqrt());
         let s = ss.sqrt() / 2.0;
-        x = s + 0.5 * (0.0f64.max(-ss + 4.0 + dd / s)).sqrt();
+        s + 0.5 * (0.0f64.max(-ss + 4.0 + dd / s)).sqrt()
     } else {
         let mut xx = 3.0f64.sqrt();
         let mut xold = 3.0;
@@ -292,8 +291,8 @@ fn polar_quaternion_raw(aa_in: &[[f64; 3]; 3]) -> ([[f64; 3]; 3], [[f64; 3]; 3])
             let dpx = xx * (4.0 * xx * xx - 4.0) - dd;
             xx -= px / dpx;
         }
-        x = xx;
-    }
+        xx
+    };
 
     // Eigenvector v (the quaternion) via LDL^T
     let mut v: [f64; 4];

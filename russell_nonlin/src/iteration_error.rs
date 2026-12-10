@@ -296,14 +296,29 @@ impl IterationError {
     /// Returns true if NaN or Inf is found, false otherwise (success)
     pub(crate) fn analyze_chord(&mut self, u0: &Vector, l0: f64, u_cur: &Vector, l_cur: f64, x: &Vector) -> bool {
         let ndim = u0.dim();
-        let mut sum = 0.0;
+        let mut scale = 0.0;
+        let mut ssq = 0.0;
         for i in 0..ndim {
             let du = u_cur[i] + x[i] - u0[i];
-            sum += du * du;
+            let abs = f64::abs(du);
+            if abs > scale {
+                ssq = 1.0 + ssq * (scale / abs) * (scale / abs);
+                scale = abs;
+            } else if abs != 0.0 {
+                let ratio = abs / scale;
+                ssq += ratio * ratio;
+            }
         }
         let dl = l_cur + x[ndim] - l0;
-        sum += dl * dl;
-        self.chord_l2 = f64::sqrt(sum);
+        let abs_l = f64::abs(dl);
+        if abs_l > scale {
+            ssq = 1.0 + ssq * (scale / abs_l) * (scale / abs_l);
+            scale = abs_l;
+        } else if abs_l != 0.0 {
+            let ratio = abs_l / scale;
+            ssq += ratio * ratio;
+        }
+        self.chord_l2 = scale * f64::sqrt(ssq);
         !self.chord_l2.is_finite()
     }
 
@@ -424,6 +439,27 @@ mod tests {
         let nan_or_inf = err.analyze_delta(0, &x);
         assert!(!nan_or_inf);
         assert_eq!(err.delta_l2, expected);
+    }
+
+    #[test]
+    fn chord_l2_is_scaled_for_huge_and_tiny_entries() {
+        let config = Config::new();
+        let u0 = Vector::from(&[0.0]);
+        let u_cur = Vector::from(&[0.0]);
+
+        let expected_huge = f64::sqrt(2.0) * 1.0e200;
+        let x_huge = Vector::from(&[1.0e200, 1.0e200]);
+        let mut err = IterationError::new(&config, 1);
+        err.reset(&u0, 0.0);
+        assert!(!err.analyze_chord(&u0, 0.0, &u_cur, 0.0, &x_huge));
+        assert!(err.chord_l2.is_finite());
+        assert_eq!(err.chord_l2, expected_huge);
+
+        let expected_tiny = f64::sqrt(2.0) * 1.0e-200;
+        let x_tiny = Vector::from(&[1.0e-200, 1.0e-200]);
+        err.reset(&u0, 0.0);
+        assert!(!err.analyze_chord(&u0, 0.0, &u_cur, 0.0, &x_tiny));
+        assert_eq!(err.chord_l2, expected_tiny);
     }
 
     #[test]

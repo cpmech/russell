@@ -17,12 +17,7 @@ fn test_hardening_softening_model_full() -> Result<(), StrError> {
     // Settings
     // h_max bounds the step: the tangent signal alone lets the step grow until a rejection, which
     // resolves this reference path to ~0.07 in lambda; 0.02 brings it back to 0.026
-    let settings = HashMap::from([
-        ("tg_control_tol", 0.5),
-        ("nr_control_n_opt", 3.0),
-        ("nr_control_beta", 0.5),
-        ("h_max", 0.02),
-    ]);
+    let settings = HashMap::from([("tg_control_tol", 0.5), ("h_max", 0.02)]);
 
     // Input data
     let use_continuous_modulus = false;
@@ -402,8 +397,6 @@ fn run_hs_model(
     // Override the default settings
     for (&key, value) in settings.iter() {
         match key {
-            "nr_control_n_opt" => config.set_nr_control_n_opt(*value as usize),
-            "nr_control_beta" => config.set_nr_control_beta(*value),
             "tg_control_tol" => config.set_tg_control_tol(*value),
             "tg_control_beta1" => config.set_tg_control_beta1(*value),
             "tg_control_beta2" => config.set_tg_control_beta2(*value),

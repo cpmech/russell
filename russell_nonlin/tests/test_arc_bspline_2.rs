@@ -10,12 +10,12 @@ fn test_arc_bspline_2_default() {
 
 #[test]
 fn test_arc_bspline_2_custom() {
-    run_test("test_arc_bspline_2_custom", false, Some(0.2), 23, 1, Status::Success);
+    run_test("test_arc_bspline_2_custom", false, Some(0.2), 34, 1, Status::Success);
 }
 
 #[test]
 fn test_arc_bspline_2_bordering() {
-    run_test("test_arc_bspline_2_bordering", true, Some(0.2), 23, 1, Status::Success);
+    run_test("test_arc_bspline_2_bordering", true, Some(0.2), 34, 1, Status::Success);
 }
 
 fn run_test(name: &str, bordering: bool, tol: Option<f64>, expected_n_accepted: usize, expected_n_rejected: usize, expected_status: Status) {

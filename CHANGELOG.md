@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.8.2] - 2026-12-10
+
+`russell_nonlin` 5.8.2 (the other six crates remain 5.8.0).
+
+### Changed
+
+- `russell_nonlin`: synchronized unit-sphere `chord` (`2 sin(Δω / 2)`, noting `Δω` is never evaluated
+  in code), `(tau, zeta)` dynamically scaled Euclidean norm accumulators, and `theta` mode-switch
+  documentation across `solver_arclength`, `solver_natural`, `iteration_error`, `config`, and `stats`.
+
 ## [5.8.1] - 2026-12-10
 
 `russell_nonlin` 5.8.1 (the other six crates remain 5.8.0).

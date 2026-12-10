@@ -176,12 +176,15 @@ impl<'a, A> SolverNatural<'a, A> {
 
     /// Calculates the normalized unit-secant chord change in `(u, λ)` space
     ///
-    /// Computes the Euclidean norm of the difference between consecutive unit secant directions:
+    /// Computes the Euclidean chord `chord = ‖s₀ / ‖s₀‖₂ − s₋₁ / ‖s₋₁‖₂‖₂ = 2 sin(Δω / 2)`
+    /// between consecutive unit secant directions (without evaluating the turning angle `Δω`),
+    /// divided by `tg_control_tol`:
     ///
     /// ```text
     /// s₋₁ = (u₀ - u₋₁, λ₀ - λ₋₁),   s₀ = (u₁ - u₀, λ₁ - λ₀)
     ///
-    /// ‖ s₀ / ‖s₀‖₂ - s₋₁ / ‖s₋₁‖₂ ‖₂ / tg_control_tol
+    /// chord = ‖ s₀ / ‖s₀‖₂ - s₋₁ / ‖s₋₁‖₂ ‖₂
+    /// rdiff = chord / tg_control_tol
     /// ```
     fn calculate_rerr(&self, work: &Workspace, u: &Vector, l: f64) -> f64 {
         if work.stats.n_accepted <= 1 {
@@ -210,7 +213,8 @@ impl<'a, A> SolverNatural<'a, A> {
             let diff = t1 - t0;
             sum_sq += diff * diff;
         }
-        f64::sqrt(sum_sq) / self.config.tg_control_tol
+        let chord = f64::sqrt(sum_sq);
+        chord / self.config.tg_control_tol
     }
 }
 

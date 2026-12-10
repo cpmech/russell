@@ -902,11 +902,14 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
     /// Handles the accept case by updating (u, l) and calculating a new stepsize
     ///
     /// Note that:
+    /// Handles the accept case by updating (u, l) and computing the normalized unit-sphere chord
     ///
-    ///  * `work` -- contains the updated values (u₁, λ₁)
+    ///  * `work` -- contains the updated values (u₁, λ₁) and unit tangent t₁ = (du/ds|₁, dλ/ds|₁)
     ///  * `(u, l)` -- will be updated from (u₀, λ₀) to (u₁, λ₁)
     ///
-    /// Returns `rdiff` the relative difference used in stepsize adaptation
+    /// Computes the Euclidean chord `chord = ‖t₁ − t₀‖₂ = 2 sin(Δω / 2)` associated with the
+    /// subtended turning angle `Δω` between consecutive unit tangents on `Sⁿ` (note: `Δω` itself
+    /// is never evaluated in code), and returns `rdiff = chord / tg_control_tol`.
     fn accept(&mut self, work: &mut Workspace, u: &mut Vector, l: &mut f64, _args: &mut A) -> Result<f64, StrError> {
         // the step is settled: the next step must take a fresh snapshot and a failure at the
         // caller's level must not restore this accepted step
@@ -926,7 +929,8 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
         }
 
         //
-        // stepsize control --- calculate the global chord norm of the unit tangent vector change
+        // stepsize control --- unit-tangent sphere chord = ‖t₁ − t₀‖₂ = 2 sin(Δω / 2)
+        // (note: the turning angle Δω itself is never computed; only its Euclidean chord is needed)
         //
 
         let ndim = self.system.ndim;
@@ -938,7 +942,8 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
         }
         let dl = work.dlds - self.dlds_prev;
         sum_sq += dl * dl;
-        let rdiff = f64::sqrt(sum_sq) / tol;
+        let chord = f64::sqrt(sum_sq);
+        let rdiff = chord / tol;
 
         // done
         Ok(rdiff)

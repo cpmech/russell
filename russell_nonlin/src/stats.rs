@@ -21,7 +21,7 @@ pub struct StepSummary {
     /// Next stepsize after adaptation or cutback
     pub h_next: f64,
 
-    /// Tangent or secant relative change `rdiff` (`0.0` on failed attempts)
+    /// Normalized unit-tangent or unit-secant sphere chord `rdiff = chord / tg_control_tol` (`0.0` on failed attempts)
     pub rdiff: f64,
 
     /// Number of Newton-Raphson iterations evaluated in this attempt

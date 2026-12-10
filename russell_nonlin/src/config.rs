@@ -928,7 +928,9 @@ impl Config {
 
     /// Sets the tolerance for the tangent vector stepsize control
     ///
-    /// In arclength mode, this bounds the unit-tangent chord norm `‖t₁ − t₀‖₂` in radians (`0.05` rad ≈ 2.9°).
+    /// In arclength mode, this is the target turning-angle tolerance `ε_tg` in radians (`0.05` rad ≈ 2.9°)
+    /// normalizing the unit-tangent sphere chord `chord = ‖t₁ − t₀‖₂ = 2 sin(Δω / 2)` via
+    /// `rdiff = chord / tg_control_tol` (`Δω` itself is never computed in code).
     ///
     /// Default value: 0.05
     pub fn set_tg_control_tol(&mut self, value: f64) -> &mut Self {

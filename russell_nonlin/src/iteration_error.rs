@@ -21,7 +21,8 @@ pub(crate) struct IterationError {
     /// RMS error on (δu,δλ)
     pub(crate) delta_rms: f64,
 
-    /// Holds ‖(u_cand − u₀, λ_cand − λ₀)‖₂ for the cumulative step chord
+    /// Holds `c₂ᵏ = ‖(u_cand − u₀, λ_cand − λ₀)‖₂` for the cumulative state-load step chord
+    /// (arclength trust ball, distinct from the unit-tangent sphere `chord` used in stepsize control)
     pub(crate) chord_l2: f64,
 
     /// Converged on (‖G‖∞,|N|)
@@ -218,8 +219,8 @@ impl IterationError {
         // sum of squares -- hence `delta_l2` -- that carries the NaN to the check below.
         let dim = x.dim();
         let mut delta_max = 0.0;
-        let mut scale = 0.0;
-        let mut ssq = 0.0;
+        let mut tau = 0.0; // running maximum scale τ
+        let mut zeta = 0.0; // dynamically scaled sum of squares ζ (‖x‖₂ = τ √ζ)
         let mut sum_scaled = 0.0;
         for i in 0..dim {
             let xi = x[i];
@@ -230,19 +231,19 @@ impl IterationError {
             let yi = xi / self.scaling[i];
             sum_scaled += yi * yi;
 
-            // Accumulate in units of the running maximum so the squares neither overflow nor
+            // Accumulate in units of the running maximum τ so the squares neither overflow nor
             // underflow. The `abs != 0.0` guard only drops exact zeros, whose ratio would be
-            // 0/0; a NaN fails it too, so `NaN/scale` still lands in `ssq` and is not lost.
-            if abs > scale {
-                ssq = 1.0 + ssq * (scale / abs) * (scale / abs);
-                scale = abs;
+            // 0/0; a NaN fails it too, so `NaN/tau` still lands in `zeta` and is not lost.
+            if abs > tau {
+                zeta = 1.0 + zeta * (tau / abs) * (tau / abs);
+                tau = abs;
             } else if abs != 0.0 {
-                let ratio = abs / scale;
-                ssq += ratio * ratio;
+                let ratio = abs / tau;
+                zeta += ratio * ratio;
             }
         }
         self.delta_max = delta_max;
-        self.delta_l2 = scale * f64::sqrt(ssq);
+        self.delta_l2 = tau * f64::sqrt(zeta);
 
         // check for NaN or Inf
         if !self.delta_max.is_finite() || !self.delta_l2.is_finite() {
@@ -296,29 +297,29 @@ impl IterationError {
     /// Returns true if NaN or Inf is found, false otherwise (success)
     pub(crate) fn analyze_chord(&mut self, u0: &Vector, l0: f64, u_cur: &Vector, l_cur: f64, x: &Vector) -> bool {
         let ndim = u0.dim();
-        let mut scale = 0.0;
-        let mut ssq = 0.0;
+        let mut tau = 0.0;
+        let mut zeta = 0.0;
         for i in 0..ndim {
             let du = u_cur[i] + x[i] - u0[i];
             let abs = f64::abs(du);
-            if abs > scale {
-                ssq = 1.0 + ssq * (scale / abs) * (scale / abs);
-                scale = abs;
+            if abs > tau {
+                zeta = 1.0 + zeta * (tau / abs) * (tau / abs);
+                tau = abs;
             } else if abs != 0.0 {
-                let ratio = abs / scale;
-                ssq += ratio * ratio;
+                let ratio = abs / tau;
+                zeta += ratio * ratio;
             }
         }
         let dl = l_cur + x[ndim] - l0;
         let abs_l = f64::abs(dl);
-        if abs_l > scale {
-            ssq = 1.0 + ssq * (scale / abs_l) * (scale / abs_l);
-            scale = abs_l;
+        if abs_l > tau {
+            zeta = 1.0 + zeta * (tau / abs_l) * (tau / abs_l);
+            tau = abs_l;
         } else if abs_l != 0.0 {
-            let ratio = abs_l / scale;
-            ssq += ratio * ratio;
+            let ratio = abs_l / tau;
+            zeta += ratio * ratio;
         }
-        self.chord_l2 = scale * f64::sqrt(ssq);
+        self.chord_l2 = tau * f64::sqrt(zeta);
         !self.chord_l2.is_finite()
     }
 

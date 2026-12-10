@@ -24,9 +24,9 @@ pub(crate) trait SolverTrait<A>: Send {
         Ok(None)
     }
 
-    /// Handles the accept case by updating (u, l) and calculating a new stepsize
+    /// Handles the accept case by updating (u, l) and computing the normalized unit-sphere chord
     ///
-    /// Returns `rdiff` the relative difference used in stepsize adaptation
+    /// Returns `rdiff = chord / tg_control_tol` used in stepsize adaptation
     fn accept(&mut self, work: &mut Workspace, u: &mut Vector, l: &mut f64, args: &mut A) -> Result<f64, StrError>;
 
     /// Handles the reject case by calculating a new stepsize

@@ -373,10 +373,12 @@ impl<'a, A> Solver<'a, A> {
                     self.work.stats.n_rejected += 1;
                     self.work.follows_rejection = true;
 
-                    // perform the reject operations (e.g., restore external vars) and reset PID history
+                    // perform the reject operations (e.g., restore external vars) and reset filter history
                     self.actual.reject(&mut self.work, args);
                     self.rerr_prev = 0.0;
                     self.rerr_anc = 0.0;
+                    self.h_prev = 0.0;
+                    self.h_anc = 0.0;
 
                     // adapt stepsize
                     self.work.h *= self.config.m_failure;
@@ -426,12 +428,8 @@ impl<'a, A> Solver<'a, A> {
                     // adapt stepsize
                     let mut h_estimate = self.adapt_stepsize(rdiff);
                     if self.work.follows_failure || self.work.follows_rejection {
-                        // hold stepsize after fast recovery; block growth after slow recovery
-                        if self.work.n_iteration <= self.config.nr_control_n_opt {
-                            h_estimate = self.work.h;
-                        } else {
-                            h_estimate = f64::min(h_estimate, self.work.h);
-                        }
+                        // block stepsize growth immediately after a failure or rejection
+                        h_estimate = f64::min(h_estimate, self.work.h);
                     }
                     let h_next = f64::min(h_estimate, self.config.h_max);
                     self.work.h = h_next;
@@ -589,15 +587,6 @@ impl<'a, A> Solver<'a, A> {
 
     /// Adapts the stepsize
     fn adapt_stepsize(&mut self, rdiff: f64) -> f64 {
-        // calculate the relative convergence behavior of the Newton-Raphson iterations
-        let ksi = if self.config.nr_control_enabled {
-            let nn = f64::max(1.0, self.work.n_iteration as f64);
-            let nn_opt = self.config.nr_control_n_opt as f64;
-            f64::powf(nn_opt / nn, self.config.nr_control_beta)
-        } else {
-            1.0
-        };
-
         // set rdiff to zero if it is too small so that tiny differences in
         // the solver yield deterministic stepsize control behavior
         assert!(rdiff >= 0.0, "rdiff must be non-negative");
@@ -615,26 +604,27 @@ impl<'a, A> Solver<'a, A> {
                     let mut p = 1.0;
                     let mut d = 1.0;
                     let i = 1.0 / rdiff;
-                    // The previous error may have been clamped to zero by tg_control_rdiff_min. Dividing
-                    // by it would make p = 0 and turn the first error above the floor into the maximal
-                    // shrink, which keeps the stepsize in a limit cycle. With p = 1 the first real error
-                    // is judged on its own.
+                    // The previous error may have been clamped to zero by tg_control_rdiff_min or
+                    // cleared on rejection. Dividing by it (or letting rerr_prev = 0 zero out d)
+                    // would turn the first error above the floor into the maximal shrink, which
+                    // keeps the stepsize in a limit cycle. With p = d = 1 the first real error is
+                    // judged on its own.
                     if self.work.stats.n_accepted > 1 && self.rerr_prev > 0.0 {
                         p = self.rerr_prev / rdiff;
-                    }
-                    if self.work.stats.n_accepted > 2 && self.rerr_anc > 0.0 {
-                        d = self.rerr_prev * self.rerr_prev / (rdiff * self.rerr_anc);
+                        if self.work.stats.n_accepted > 2 && self.rerr_anc > 0.0 {
+                            d = self.rerr_prev * self.rerr_prev / (rdiff * self.rerr_anc);
+                        }
                     }
                     f64::powf(p, KP) * f64::powf(i, KI) * f64::powf(d, KD)
                 } else {
                     let mut rho = f64::powf(1.0 / rdiff, self.config.tg_control_beta1);
-                    if self.work.stats.n_accepted > 1 {
+                    if self.work.stats.n_accepted > 1 && self.rerr_prev > 0.0 && self.h_prev > 0.0 {
                         rho *= f64::powf(1.0 / self.rerr_prev, self.config.tg_control_beta2);
                         rho *= f64::powf(self.work.h / self.h_prev, -self.config.tg_control_alpha2);
-                    }
-                    if self.work.stats.n_accepted > 2 {
-                        rho *= f64::powf(1.0 / self.rerr_anc, self.config.tg_control_beta3);
-                        rho *= f64::powf(self.h_prev / self.h_anc, -self.config.tg_control_alpha3);
+                        if self.work.stats.n_accepted > 2 && self.rerr_anc > 0.0 && self.h_anc > 0.0 {
+                            rho *= f64::powf(1.0 / self.rerr_anc, self.config.tg_control_beta3);
+                            rho *= f64::powf(self.h_prev / self.h_anc, -self.config.tg_control_alpha3);
+                        }
                     }
                     rho
                 };
@@ -650,8 +640,8 @@ impl<'a, A> Solver<'a, A> {
         self.h_anc = self.h_prev;
         self.h_prev = self.work.h;
 
-        // calculate the new stepsize using the convergence behavior and the error in the tangent vector
-        let m = 1.0 + f64::atan(ksi * rho - 1.0); // smoothing formula by Soderlind and Wang (2006)
+        // calculate the new stepsize using the smooth limiter by Soderlind and Wang (2006)
+        let m = 1.0 + f64::atan(rho - 1.0);
         self.work.h * m
     }
 }
@@ -661,7 +651,7 @@ impl<'a, A> Solver<'a, A> {
 #[cfg(test)]
 mod tests {
     use super::Solver;
-    use crate::{Config, DeltaLambda, IniDir, Method, NoArgs, Output, Samples, Status, Stop, System};
+    use crate::{Config, DeltaLambda, IniDir, Method, NoArgs, Output, Samples, SoderlindClass, Status, Stop, System};
     use russell_lab::{Vector, approx_eq, vec_approx_eq};
     use russell_sparse::Sym;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1287,6 +1277,43 @@ mod tests {
             assert!(h_small <= h_zero + 1e-15, "pid_vcc={pid_vcc}: h_small={h_small:e} > h_zero={h_zero:e}");
             approx_eq(h_zero, 0.1 * max_growth, 1e-15);
             approx_eq(h_small, h_zero, 1e-15);
+        }
+    }
+
+    #[test]
+    fn adapt_stepsize_handles_zero_history_for_pid_and_soderlind() {
+        let modes = [
+            (true, SoderlindClass::H211PI),
+            (false, SoderlindClass::H211PI),
+            (false, SoderlindClass::Ho321),
+        ];
+        for (pid_vcc, class) in modes {
+            let mut config = Config::new();
+            config.set_tg_control_pid_vcc(pid_vcc).set_tg_control_soderlind(class);
+            let (sys, _, _, _) = Samples::simple_linear_problem(Sym::No);
+            let mut solver = Solver::new(&config, sys).unwrap();
+
+            // Step 1: curved (rdiff = 2.0)
+            solver.work.h = 0.1;
+            solver.work.stats.n_accepted = 1;
+            let h1 = solver.adapt_stepsize(2.0);
+            assert!(h1.is_finite() && h1 < 0.1);
+
+            // Step 2: straight elastic step (rdiff = 0.0 -> clamped zero history)
+            solver.work.h = h1;
+            solver.work.stats.n_accepted = 2;
+            let h2 = solver.adapt_stepsize(0.0);
+            assert!(h2.is_finite() && h2 > h1);
+
+            // Step 3: sharp curvature (rdiff = 4.0 > 1.0) immediately after zero history:
+            // must remain finite (no 1/0 = Inf or 0*Inf = NaN) and must shrink h2!
+            solver.work.h = h2;
+            solver.work.stats.n_accepted = 3;
+            let h3 = solver.adapt_stepsize(4.0);
+            assert!(
+                h3.is_finite() && h3 < h2,
+                "pid_vcc={pid_vcc}, class={class:?}: expected finite shrink below {h2:e}, got {h3:e}"
+            );
         }
     }
 }

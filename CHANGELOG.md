@@ -5,6 +5,31 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.8.1] - 2026-12-10
+
+`russell_nonlin` 5.8.1 (the other six crates remain 5.8.0).
+
+### Fixed
+
+- `russell_nonlin`: guarded `1.0 / rerr_prev` and `1.0 / rerr_anc` in `Solver::adapt_stepsize` against
+  zero error history (clamped below `tg_control_rdiff_min` or reset after step rejection) for both
+  Söderlind digital filters and VCC-PID, and cleared `h_prev`/`h_anc` alongside `rerr_prev`/`rerr_anc`
+  on rejection.
+- `russell_nonlin`: `IterationError::analyze_chord` now uses dynamically scaled `(scale, ssq)` Euclidean
+  norm accumulation matching `analyze_delta`, preventing intermediate squaring overflow on huge finite
+  corrections before `check_large_delta` runs.
+
+### Changed
+
+- `russell_nonlin`: post-rejection/failure stepsize recovery now clamps `h_estimate <= h` uniformly
+  without holding `h` across curved recovery steps.
+
+### Removed (breaking)
+
+- `russell_nonlin`: removed `Config::{get,set}_nr_control_enabled`,
+  `Config::{get,set}_nr_control_n_opt`, `Config::{get,set}_nr_control_beta`, and the Newton-Raphson
+  iteration-count factor `ksi` from `Solver::adapt_stepsize` (shipped in minor patch `5.8.1`).
+
 ## [5.8.0] - 2026-12-08
 
 ### Added

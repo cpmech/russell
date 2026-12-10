@@ -138,9 +138,6 @@ pub struct Config {
 
     // stepsize control -----------------------------------------------------------------
     //
-    /// Enables the Newton-Raphson stepsize control
-    pub(crate) nr_control_enabled: bool,
-
     /// Enables the tangent vector stepsize control
     pub(crate) tg_control_enabled: bool,
 
@@ -173,12 +170,6 @@ pub struct Config {
 
     /// Rho multiplier for when the absolute value of the relative difference is "tiny" in the tangent vector stepsize control
     pub(crate) tg_control_rho_for_tiny_rdiff: f64,
-
-    /// Optimal number of iterations for stepsize control using Newton-Raphson statistics
-    pub(crate) nr_control_n_opt: usize,
-
-    /// Beta coefficient used with the NR stepsize control
-    pub(crate) nr_control_beta: f64,
 
     /// Tolerance for the tangent vector stepsize control
     pub(crate) tg_control_tol: f64,
@@ -285,13 +276,10 @@ impl Config {
             bordering: true,
             debug_predictor: false,
             // stepsize control
-            nr_control_enabled: false,
             tg_control_enabled: true,
             tg_control_pid_vcc: true,
             tg_control_rdiff_min: 1e-6,
             tg_control_rho_for_tiny_rdiff: 1.2,
-            nr_control_n_opt: 3,
-            nr_control_beta: 0.5,
             tg_control_tol: 0.05,
             tg_control_beta1: b1,
             tg_control_beta2: b2,
@@ -856,21 +844,6 @@ impl Config {
         self
     }
 
-    /// Returns the Newton-Raphson stepsize control flag
-    pub fn get_nr_control_enabled(&self) -> bool {
-        self.nr_control_enabled
-    }
-
-    /// Sets the Newton-Raphson stepsize control flag
-    ///
-    /// Enables or disables the Newton-Raphson stepsize control
-    ///
-    /// Default value: false
-    pub fn set_nr_control_enabled(&mut self, flag: bool) -> &mut Self {
-        self.nr_control_enabled = flag;
-        self
-    }
-
     /// Returns the tangent vector stepsize control flag
     pub fn get_tg_control_enabled(&self) -> bool {
         self.tg_control_enabled
@@ -945,32 +918,6 @@ impl Config {
     /// Default value: 1.2
     pub fn set_tg_control_rho_for_tiny_rdiff(&mut self, value: f64) -> &mut Self {
         self.tg_control_rho_for_tiny_rdiff = value;
-        self
-    }
-
-    /// Returns the optimal number of iterations for stepsize control using Newton-Raphson statistics
-    pub fn get_nr_control_n_opt(&self) -> usize {
-        self.nr_control_n_opt
-    }
-
-    /// Sets the optimal number of iterations for stepsize control using Newton-Raphson statistics
-    ///
-    /// Default value: 3
-    pub fn set_nr_control_n_opt(&mut self, value: usize) -> &mut Self {
-        self.nr_control_n_opt = value;
-        self
-    }
-
-    /// Returns the beta coefficient used with the NR stepsize control
-    pub fn get_nr_control_beta(&self) -> f64 {
-        self.nr_control_beta
-    }
-
-    /// Sets the beta coefficient used with the NR stepsize control
-    ///
-    /// Default value: 0.5
-    pub fn set_nr_control_beta(&mut self, value: f64) -> &mut Self {
-        self.nr_control_beta = value;
         self
     }
 
@@ -1101,6 +1048,9 @@ impl Config {
 
     /// Sets the tangent vector stepsize control parameters using a problem class from Soderlind (2003)
     ///
+    /// Note: call [Config::set_tg_control_pid_vcc] with `false` to activate these Soderlind filter
+    /// coefficients in place of the default Valli-Carey-Coutinho PID controller.
+    ///
     /// # References
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
@@ -1173,12 +1123,6 @@ impl Config {
 
         // stepsize control
 
-        if self.nr_control_n_opt < 1 {
-            return Err("requirement: nr_control_n_opt ≥ 1");
-        }
-        if self.nr_control_beta <= 0.0 {
-            return Err("requirement: nr_control_beta > 0.0");
-        }
         if self.tg_control_tol < CONFIG_TOL_MIN {
             return Err("requirement: tg_control_tol ≥ 1e-12");
         }
@@ -1253,13 +1197,10 @@ mod tests {
         assert_eq!(config.get_debug_predictor(), false);
 
         // stepsize control
-        assert_eq!(config.get_nr_control_enabled(), false);
         assert_eq!(config.get_tg_control_enabled(), true);
         assert_eq!(config.get_tg_control_pid_vcc(), true);
         assert_eq!(config.get_tg_control_rdiff_min(), 1e-6);
         assert_eq!(config.get_tg_control_rho_for_tiny_rdiff(), 1.2);
-        assert_eq!(config.get_nr_control_n_opt(), 3);
-        assert_eq!(config.get_nr_control_beta(), 0.5);
         assert_eq!(config.get_tg_control_tol(), 0.05);
         assert_eq!(config.get_tg_control_beta1(), b1);
         assert_eq!(config.get_tg_control_beta2(), b2);
@@ -1408,11 +1349,6 @@ mod tests {
         assert_eq!(config.get_debug_predictor(), false);
 
         // stepsize control
-        config.set_nr_control_enabled(true);
-        assert_eq!(config.get_nr_control_enabled(), true);
-        config.set_nr_control_enabled(false);
-        assert_eq!(config.get_nr_control_enabled(), false);
-
         config.set_tg_control_enabled(false);
         assert_eq!(config.get_tg_control_enabled(), false);
         config.set_tg_control_enabled(true);
@@ -1428,12 +1364,6 @@ mod tests {
 
         config.set_tg_control_rho_for_tiny_rdiff(1.5);
         assert_eq!(config.get_tg_control_rho_for_tiny_rdiff(), 1.5);
-
-        config.set_nr_control_n_opt(10);
-        assert_eq!(config.get_nr_control_n_opt(), 10);
-
-        config.set_nr_control_beta(0.75);
-        assert_eq!(config.get_nr_control_beta(), 0.75);
 
         config.set_tg_control_tol(0.25);
         assert_eq!(config.get_tg_control_tol(), 0.25);
@@ -1591,12 +1521,6 @@ mod tests {
 
         // stepsize control
 
-        config.nr_control_n_opt = 0;
-        assert_eq!(config.validate().err(), Some("requirement: nr_control_n_opt ≥ 1"));
-        config.nr_control_n_opt = 3;
-        config.nr_control_beta = 0.0;
-        assert_eq!(config.validate().err(), Some("requirement: nr_control_beta > 0.0"));
-        config.nr_control_beta = 0.5;
         config.tg_control_tol = 0.0;
         assert_eq!(config.validate().err(), Some("requirement: tg_control_tol ≥ 1e-12"));
         config.tg_control_tol = 0.1;

@@ -15,7 +15,7 @@ const SAVE_FIGURE: bool = false;
 #[test]
 fn test_arc_hardening_softening_model_full() -> Result<(), StrError> {
     // Settings
-    let settings = HashMap::from([("nr_control_n_opt", 3.0), ("nr_control_beta", 0.5)]);
+    let settings = HashMap::new();
 
     // Input data
     let use_continuous_modulus = false;
@@ -78,7 +78,7 @@ fn test_arc_hardening_softening_model_from_peak() -> Result<(), StrError> {
     )?;
 
     // Check the solver statistics
-    assert_eq!(stats.n_accepted, 39);
+    assert_eq!(stats.n_accepted, 43);
     assert_eq!(stats.n_rejected, 4);
 
     // Check the maximum error on lambda
@@ -127,7 +127,7 @@ fn test_arc_hardening_softening_model_from_peak_backward() -> Result<(), StrErro
 #[test]
 fn test_arc_hardening_softening_model_bordering() -> Result<(), StrError> {
     // Settings
-    let settings = HashMap::from([("bordering", 1.0), ("nr_control_n_opt", 3.0), ("nr_control_beta", 0.5)]);
+    let settings = HashMap::from([("bordering", 1.0)]);
 
     // Input data
     let use_continuous_modulus = false;
@@ -439,8 +439,6 @@ fn run_hs_model(
         match key {
             "bordering" => config.set_bordering(*value != 0.0),
             "n_step_max" => config.set_n_step_max(*value as usize),
-            "nr_control_n_opt" => config.set_nr_control_n_opt(*value as usize),
-            "nr_control_beta" => config.set_nr_control_beta(*value),
             "tg_control_beta1" => config.set_tg_control_beta1(*value),
             "tg_control_beta2" => config.set_tg_control_beta2(*value),
             "tg_control_beta3" => config.set_tg_control_beta3(*value),

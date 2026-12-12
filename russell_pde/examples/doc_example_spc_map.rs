@@ -16,10 +16,11 @@
 //! The domain is mapped from the reference square (r,s) ∈ [-1,1]×[-1,1] to
 //! the physical rotated square via transfinite interpolation.
 
-use plotpy::{Canvas, Contour, Plot, PolyCode, linspace};
+use figsvg::{Axes, Color, Colormap, STEEL_BLUE, linspace};
 use russell_lab::math::PI;
 use russell_lab::{Vector, approx_eq};
 use russell_pde::{EssentialBcs2d, NaturalBcs2d, Side, SpcMap2d, StrError, Transfinite2d, TransfiniteSamples};
+use std::path::Path;
 
 fn main() -> Result<(), StrError> {
     // ---- Parameters --------------------------------------------------
@@ -37,14 +38,13 @@ fn main() -> Result<(), StrError> {
     let mut map = TransfiniteSamples::quadrilateral_2d(xa, xb, xc, xd);
 
     // ---- Draw the computational grid for visualization ---------------
-    let mut canvas = Canvas::new();
-    draw_lines_2d(&mut canvas, &mut map, 21);
-    let mut plot = Plot::new();
-    plot.add(&canvas)
-        .set_range(-1.0, 1.0, 0.0, 2.0)
-        .set_equal_axes(true)
-        .set_figure_size_points(600.0, 600.0)
-        .save("/tmp/russell_pde/doc_example_spc_map_grid.svg")?;
+    std::fs::create_dir_all("/tmp/russell_pde").map_err(|_| "failed to create output directory")?;
+    let mut ax_grid = Axes::new();
+    draw_lines_2d(&mut ax_grid, &mut map, 21);
+    ax_grid.range(-1.0, 1.0, 0.0, 2.0).equal_axes(true);
+    ax_grid
+        .save(Path::new("/tmp/russell_pde/doc_example_spc_map_grid.svg"), 600.0, 600.0)
+        .map_err(|_| "failed to save figure")?;
 
     // ---- Analytical solution (closure capturing alpha) ----------------
     let analytical = move |x: f64, y: f64| f64::sin(PI * x * ca + PI * y * sa) * f64::exp(PI * y * ca - PI * x * sa);
@@ -104,73 +104,62 @@ fn main() -> Result<(), StrError> {
         zz[m] = analytical(xx_ana[m], yy_ana[m]);
     }
 
+    // Convert triangle connectivity to fixed-size arrays for figsvg.
+    let tri_ana_arr: Vec<[usize; 3]> = tri_ana.iter().map(|t| [t[0], t[1], t[2]]).collect();
+    let tri_num_arr: Vec<[usize; 3]> = tri_num.iter().map(|t| [t[0], t[1], t[2]]).collect();
+
+    let mut ax = Axes::new();
     // Filled contour: analytical solution.
-    let mut contour_ana = Contour::new();
-    contour_ana
-        .set_extra_filled("levels=21")
-        .set_no_colorbar(true)
-        .set_colormap_index(4)
-        .set_tri_show_edges(false)
-        .set_no_lines(false)
-        .draw_tri(&xx_ana, &yy_ana, &zz, &tri_ana);
+    ax.contour_tri(&xx_ana, &yy_ana, &zz, &tri_ana_arr)
+        .num_levels(21)
+        .colormap(Colormap::Viridis)
+        .colorbar(false)
+        .lines(true)
+        .show_mesh(false);
 
     // Line contour overlay: numerical solution (magenta lines).
-    let mut contour_num = Contour::new();
-    contour_num
-        .set_extra_line("levels=21")
-        .set_tri_show_edges(false)
-        .set_no_colorbar(true)
-        .set_no_fill(true)
-        .set_no_lines(false)
-        .set_line_color("#ea14dfff")
-        .set_fontsize_labels(14.0)
-        .draw_tri(&xx_num, &yy_num, &zz_num, &tri_num);
+    ax.contour_tri(&xx_num, &yy_num, &zz_num, &tri_num_arr)
+        .num_levels(21)
+        .filled(false)
+        .lines(true)
+        .colorbar(false)
+        .show_mesh(false)
+        .line_color(Color::new(0xea, 0x14, 0xdf))
+        .inline_labels(true)
+        .label_font_size(10.0);
 
-    let mut plot = Plot::new();
-    plot.add(&contour_ana)
-        .add(&contour_num)
-        .set_labels("x", "y")
-        .set_equal_axes(true)
-        .set_figure_size_points(600.0, 600.0)
-        .save("/tmp/russell_pde/doc_example_spc_map.svg")?;
+    ax.xlabel("$x$").ylabel("$y$").equal_axes(true);
+    ax.save(Path::new("/tmp/russell_pde/doc_example_spc_map.svg"), 600.0, 600.0)
+        .map_err(|_| "failed to save figure")?;
     Ok(())
 }
 
 /// Draws the transfinite interpolation grid lines (r- and s-directions).
 ///
-/// * `canvas` – the plot canvas to draw on.
-/// * `map`    – the transfinite map defining the domain.
-/// * `np`     – number of sample points along each coordinate direction.
-fn draw_lines_2d(canvas: &mut Canvas, map: &mut Transfinite2d, np: usize) {
-    canvas.set_face_color("None");
+/// * `ax`  – the plot axes to draw on.
+/// * `map` – the transfinite map defining the domain.
+/// * `np`  – number of sample points along each coordinate direction.
+fn draw_lines_2d(ax: &mut Axes, map: &mut Transfinite2d, np: usize) {
     let mut x = Vector::new(2);
     let tt = linspace(-1.0, 1.0, np);
 
     // Draw lines of constant s (r-direction curves)
-    for j in 0..np {
-        let s = tt[j];
-        map.point(&mut x, tt[0], s);
-        canvas.polycurve_begin();
-        canvas.polycurve_add(x[0], x[1], PolyCode::MoveTo);
-        for i in 1..np {
-            let r = tt[i];
+    for &s in &tt {
+        let mut pts = Vec::with_capacity(np);
+        for &r in &tt {
             map.point(&mut x, r, s);
-            canvas.polycurve_add(x[0], x[1], PolyCode::LineTo);
+            pts.push([x[0], x[1]]);
         }
-        canvas.polycurve_end(false);
+        ax.polyline_data(&pts).color(STEEL_BLUE).width(0.8);
     }
 
     // Draw lines of constant r (s-direction curves)
-    for i in 0..np {
-        let r = tt[i];
-        map.point(&mut x, r, tt[0]);
-        canvas.polycurve_begin();
-        canvas.polycurve_add(x[0], x[1], PolyCode::MoveTo);
-        for j in 1..np {
-            let s = tt[j];
+    for &r in &tt {
+        let mut pts = Vec::with_capacity(np);
+        for &s in &tt {
             map.point(&mut x, r, s);
-            canvas.polycurve_add(x[0], x[1], PolyCode::LineTo);
+            pts.push([x[0], x[1]]);
         }
-        canvas.polycurve_end(false);
+        ax.polyline_data(&pts).color(STEEL_BLUE).width(0.8);
     }
 }

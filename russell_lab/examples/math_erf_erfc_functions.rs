@@ -1,6 +1,7 @@
-use plotpy::{Curve, Plot};
+use figsvg::Axes;
 use russell_lab::math::GOLDEN_RATIO;
 use russell_lab::*;
+use std::path::Path;
 
 const OUT_DIR: &str = "/tmp/russell_lab/";
 
@@ -15,7 +16,7 @@ fn main() -> Result<(), StrError> {
     let mut y_erf_inv = xb.get_mapped(math::erf_inv);
     let mut y_erfc_inv = xc.get_mapped(math::erfc_inv);
 
-    // replace ±Inf with NaN (ok in Matplotlib)
+    // replace ±Inf with NaN so non-finite points break the polyline cleanly
     y_erf_inv.as_mut_data().iter_mut().for_each(|y| {
         if !y.is_finite() {
             *y = f64::NAN;
@@ -27,48 +28,34 @@ fn main() -> Result<(), StrError> {
         }
     });
 
+    std::fs::create_dir_all(OUT_DIR).map_err(|_| "cannot create output directory")?;
+
     // plot erf
-    let mut curve = Curve::new();
-    curve.set_line_color("#C23B23").set_line_width(2.5);
-    curve.draw(xa.as_data(), y_erf.as_data());
+    let mut ax = Axes::new();
+    ax.plot(xa.as_data(), y_erf.as_data()).color_str("#C23B23").width(2.5);
+    ax.grid_and_labels("$x$", "$\\mathrm{erf}(x)$");
     let path = format!("{}/math_erf_erfc_functions_erf.svg", OUT_DIR);
-    let mut plot = Plot::new();
-    plot.add(&curve)
-        .grid_labels_legend("$x$", "$\\mathrm{erf}(x)$")
-        .set_figure_size_points(GOLDEN_RATIO * 280.0, 280.0)
-        .save(&path)?;
+    ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0).map_err(|_| "cannot save figure")?;
 
     // plot erfc
-    let mut curve = Curve::new();
-    curve.set_line_color("#579ABE").set_line_width(2.5);
-    curve.draw(xa.as_data(), y_erfc.as_data());
+    let mut ax = Axes::new();
+    ax.plot(xa.as_data(), y_erfc.as_data()).color_str("#579ABE").width(2.5);
+    ax.grid_and_labels("$x$", "$\\mathrm{erfc}(x)$");
     let path = format!("{}/math_erf_erfc_functions_erfc.svg", OUT_DIR);
-    let mut plot = Plot::new();
-    plot.add(&curve)
-        .grid_labels_legend("$x$", "$\\mathrm{erfc}(x)$")
-        .set_figure_size_points(GOLDEN_RATIO * 280.0, 280.0)
-        .save(&path)?;
+    ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0).map_err(|_| "cannot save figure")?;
 
     // plot erf_inv
-    let mut curve = Curve::new();
-    curve.set_line_color("#976ED7").set_line_width(2.5);
-    curve.draw(xb.as_data(), y_erf_inv.as_data());
+    let mut ax = Axes::new();
+    ax.plot(xb.as_data(), y_erf_inv.as_data()).color_str("#976ED7").width(2.5);
+    ax.grid_and_labels("$x$", "$\\mathrm{erf}^{-1}(x)$");
     let path = format!("{}/math_erf_erfc_functions_erf_inv.svg", OUT_DIR);
-    let mut plot = Plot::new();
-    plot.add(&curve)
-        .grid_labels_legend("$x$", "$\\mathrm{erf}^{-1}(x)$")
-        .set_figure_size_points(GOLDEN_RATIO * 280.0, 280.0)
-        .save(&path)?;
+    ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0).map_err(|_| "cannot save figure")?;
 
     // plot erfc_inv
-    let mut curve = Curve::new();
-    curve.set_line_color("#03C03C").set_line_width(2.5);
-    curve.draw(xc.as_data(), y_erfc_inv.as_data());
+    let mut ax = Axes::new();
+    ax.plot(xc.as_data(), y_erfc_inv.as_data()).color_str("#03C03C").width(2.5);
+    ax.grid_and_labels("$x$", "$\\mathrm{erfc}^{-1}(x)$");
     let path = format!("{}/math_erf_erfc_functions_erfc_inv.svg", OUT_DIR);
-    let mut plot = Plot::new();
-    plot.add(&curve)
-        .grid_labels_legend("$x$", "$\\mathrm{erfc}^{-1}(x)$")
-        .set_figure_size_points(GOLDEN_RATIO * 280.0, 280.0)
-        .save(&path)?;
+    ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0).map_err(|_| "cannot save figure")?;
     Ok(())
 }

@@ -1,7 +1,12 @@
-use plotpy::{Plot, Surface};
+use figsvg::{Figure, STEEL_BLUE, TERRACOTTA};
 use russell_ode::{Method, OdeSolver, Params, Samples};
 use serde::Deserialize;
-use std::{env, fs::File, io::BufReader, path::Path};
+use std::{
+    env,
+    fs::{self, File},
+    io::BufReader,
+    path::Path,
+};
 
 // This example compares Russell results with Mathematica results for
 // the Brusselator PDE in 2D with periodic BCs as in the second book.
@@ -37,71 +42,55 @@ fn main() {
     let dat_t1 = ReferenceData::read("data/reference/brusselator_pde_2d_n9_t1_math.json");
 
     // generate plots
-    let mut grid_x = vec![vec![0.0; npoint]; npoint];
-    let mut grid_y = vec![vec![0.0; npoint]; npoint];
-    let mut grid_z = vec![vec![0.0; npoint]; npoint];
+    fs::create_dir_all("/tmp/russell_ode").unwrap();
+    let stride = 5;
+    let nsub = (npoint - 1) / stride + 1;
+    let mut grid_x = vec![vec![0.0; nsub]; nsub];
+    let mut grid_y = vec![vec![0.0; nsub]; nsub];
+    let mut grid_z = vec![vec![0.0; nsub]; nsub];
     let mut do_plot = |t_ini: bool, v_field: bool| {
-        let mut surf1 = Surface::new();
-        let mut surf2 = Surface::new();
-        surf1
-            .set_with_surface(false)
-            .set_with_wireframe(true)
-            .set_row_stride(5)
-            .set_col_stride(5)
-            .set_wire_line_style("--");
-        if t_ini {
-            surf2
-                .set_with_surface(false)
-                .set_with_points(true)
-                .set_point_style("o")
-                .set_point_color("red");
-        } else {
-            surf2
-                .set_with_surface(false)
-                .set_with_wireframe(true)
-                .set_wire_line_style("-")
-                .set_wire_line_color("red");
-        }
         args.for_each_coord(|m, x, y| {
             let row = m / npoint;
             let col = m % npoint;
-            grid_x[col][row] = x;
-            grid_y[col][row] = y;
-            let sol = if t_ini { &yy0 } else { &yy };
-            if v_field {
-                let s = npoint * npoint;
-                grid_z[col][row] = sol[s + m];
-            } else {
-                grid_z[col][row] = sol[m];
+            if row % stride == 0 && col % stride == 0 {
+                let r = row / stride;
+                let c = col / stride;
+                grid_x[c][r] = x;
+                grid_y[c][r] = y;
+                let sol = if t_ini { &yy0 } else { &yy };
+                if v_field {
+                    let s = npoint * npoint;
+                    grid_z[c][r] = sol[s + m];
+                } else {
+                    grid_z[c][r] = sol[m];
+                }
             }
         });
-        surf1.draw(&grid_x, &grid_y, &grid_z);
-        if t_ini {
+        let (rx, ry, rz) = if t_ini {
             if v_field {
-                surf2.draw(&dat_t0.xx, &dat_t0.yy, &dat_t0.vv);
+                (&dat_t0.xx, &dat_t0.yy, &dat_t0.vv)
             } else {
-                surf2.draw(&dat_t0.xx, &dat_t0.yy, &dat_t0.uu);
+                (&dat_t0.xx, &dat_t0.yy, &dat_t0.uu)
             }
+        } else if v_field {
+            (&dat_t1.xx, &dat_t1.yy, &dat_t1.vv)
         } else {
-            if v_field {
-                surf2.draw(&dat_t1.xx, &dat_t1.yy, &dat_t1.vv);
-            } else {
-                surf2.draw(&dat_t1.xx, &dat_t1.yy, &dat_t1.uu);
-            }
-        }
-        let mut plot = Plot::new();
+            (&dat_t1.xx, &dat_t1.yy, &dat_t1.uu)
+        };
         let t = if t_ini { t0 } else { t1 };
         let st = if t_ini { "t0" } else { "t1" };
-        let field = if v_field { "v".to_string() } else { "u".to_string() };
+        let field = if v_field { "v" } else { "u" };
+        let field_upper = field.to_uppercase();
+        let mut fig = Figure::new(600.0, 600.0);
+        {
+            let ax = fig.axes_3d(0, 0);
+            ax.surface(&grid_x, &grid_y, &grid_z).color(STEEL_BLUE).wireframe(true).edge_width(0.6);
+            ax.surface(rx, ry, rz).color(TERRACOTTA).wireframe(true).edge_width(0.8);
+            ax.triad([0.0, 0.0, 0.0], 0.25).labels("$x$", "$y$", &format!("${}$", field_upper));
+            ax.camera(30.0, 210.0).title(&format!("{} @ t = {}", field_upper, t));
+        }
         let path = format!("/tmp/russell_ode/brusselator_pde_2nd_comparison_{}_{}.svg", st, field);
-        plot.add(&surf1)
-            .add(&surf2)
-            .set_title(&format!("{} @ t = {}", field.to_uppercase(), t))
-            .set_label_z(&field.to_uppercase())
-            .set_save_pad_inches(0.3)
-            .set_figure_size_points(600.0, 600.0)
-            .save(&path)
-            .unwrap();
+        fig.save(Path::new(&path)).unwrap();
     };
     do_plot(true, true);
     do_plot(true, false);

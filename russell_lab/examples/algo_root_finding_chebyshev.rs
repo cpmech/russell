@@ -1,6 +1,7 @@
-use plotpy::{Curve, Legend, Plot};
+use figsvg::{Axes, Color, LegendPos, Marker};
 use russell_lab::math::PI;
 use russell_lab::*;
+use std::path::Path;
 
 fn main() -> Result<(), StrError> {
     // function
@@ -35,48 +36,32 @@ fn main() -> Result<(), StrError> {
     let xx = Vector::linspace(xa, xb, nstation).unwrap();
     let yy_ana = xx.get_mapped(|x| f(x, args).unwrap());
     let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-    let mut curve_ana = Curve::new();
-    let mut curve_int = Curve::new();
-    let mut zeros = Curve::new();
-    let mut zeros_refined = Curve::new();
-    curve_ana.set_label("analytical");
-    curve_int
-        .set_label("interpolated")
-        .set_line_style("--")
-        .set_marker_style(".")
-        .set_marker_every(5);
-    zeros
-        .set_marker_style("o")
-        .set_marker_void(true)
-        .set_marker_line_color("#00760F")
-        .set_line_style("None");
-    zeros_refined
-        .set_marker_style("s")
-        .set_marker_size(10.0)
-        .set_marker_void(true)
-        .set_marker_line_color("#00760F")
-        .set_line_style("None");
-    for root in &roots {
-        zeros.draw(&[*root], &[interp.eval(*root).unwrap()]);
-    }
-    for root in &roots_refined {
-        zeros_refined.draw(&[*root], &[f(*root, args).unwrap()]);
-    }
-    curve_int.draw(xx.as_data(), yy_int.as_data());
-    curve_ana.draw(xx.as_data(), yy_ana.as_data());
-    let mut plot = Plot::new();
-    let mut legend = Legend::new();
-    legend.set_num_col(2);
-    legend.set_outside(true);
-    legend.draw();
-    plot.add(&curve_ana)
-        .add(&curve_int)
-        .add(&zeros)
-        .add(&zeros_refined)
-        .add(&legend)
-        .set_cross(0.0, 0.0, "gray", "-", 1.5)
-        .grid_and_labels("x", "f(x)")
-        .save("/tmp/russell_lab/algo_root_finding_chebyshev.svg")
-        .unwrap();
+    let root_y: Vec<f64> = roots.as_data().iter().map(|r| interp.eval(*r).unwrap()).collect();
+    let refined_y: Vec<f64> = roots_refined.as_data().iter().map(|r| f(*r, args).unwrap()).collect();
+    let green = Color::new(0x00, 0x76, 0x0f);
+    let mut ax = Axes::new();
+    ax.plot(xx.as_data(), yy_ana.as_data()).label("analytical");
+    ax.plot(xx.as_data(), yy_int.as_data())
+        .label("interpolated")
+        .dashed()
+        .marker(Marker::Circle)
+        .marker_size(3.0)
+        .marker_every(5);
+    ax.scatter(roots.as_data(), &root_y)
+        .marker(Marker::Circle)
+        .marker_hollow(true)
+        .color(green);
+    ax.scatter(roots_refined.as_data(), &refined_y)
+        .marker(Marker::Square)
+        .marker_size(10.0)
+        .marker_hollow(true)
+        .color(green);
+    ax.cross(0.0, 0.0)
+        .grid_and_labels("$x$", "$f(x)$")
+        .legend(LegendPos::OutsideTop)
+        .num_col(2);
+    std::fs::create_dir_all("/tmp/russell_lab").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new("/tmp/russell_lab/algo_root_finding_chebyshev.svg"), 440.0, 300.0)
+        .map_err(|_| "cannot save figure")?;
     Ok(())
 }

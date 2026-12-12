@@ -1,6 +1,7 @@
-use plotpy::{Contour, Plot};
+use figsvg::{Axes, Colormap, LineStyle, OCHRE};
 use russell_lab::approx_eq;
 use russell_pde::{Fdm2d, Grid2d, ProblemSamples, StrError};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 
@@ -33,34 +34,35 @@ fn test_2d_prob02_fdm_sps() -> Result<(), StrError> {
 
     // plot results
     if SAVE_FIGURE {
-        let mut contour_num = Contour::new();
-        let mut contour_ana = Contour::new();
-        let mut xx = vec![vec![0.0; nx]; ny];
-        let mut yy = vec![vec![0.0; nx]; ny];
-        let mut zz_num = vec![vec![0.0; nx]; ny];
-        let mut zz_ana = vec![vec![0.0; nx]; ny];
+        let mut xs = vec![0.0; nx];
+        let mut ys = vec![0.0; ny];
+        let mut zz_num = vec![0.0; nx * ny];
+        let mut zz_ana = vec![0.0; nx * ny];
         fdm.for_each_coord(|m, x, y| {
             let row = m / nx;
             let col = m % nx;
-            xx[row][col] = x;
-            yy[row][col] = y;
-            zz_num[row][col] = a[m];
-            zz_ana[row][col] = analytical(x, y);
+            xs[col] = x;
+            ys[row] = y;
+            zz_num[m] = a[m];
+            zz_ana[m] = analytical(x, y);
         });
-        contour_num.set_no_lines(false).draw(&xx, &yy, &zz_num);
-        contour_ana
-            .set_colors(&["None"])
-            .set_no_colorbar(true)
-            .set_no_labels(true)
-            .set_line_color("yellow")
-            .set_line_style(":")
-            .set_line_width(2.0)
-            .draw(&xx, &yy, &zz_ana);
-        let mut plot = Plot::new();
-        plot.add(&contour_num).add(&contour_ana);
-        plot.set_equal_axes(true)
-            .set_figure_size_points(600.0, 600.0)
-            .save("/tmp/russell_pde/test_2d_prob02_fdm_sps.svg")?;
+        let mut ax = Axes::new();
+        ax.contour(&xs, &ys, &zz_num)
+            .colormap(Colormap::Viridis)
+            .filled(true)
+            .lines(true)
+            .colorbar(true);
+        ax.contour(&xs, &ys, &zz_ana)
+            .filled(false)
+            .lines(true)
+            .colorbar(false)
+            .line_color(OCHRE)
+            .line_style(LineStyle::Dotted)
+            .line_width(2.0);
+        ax.equal_axes(true);
+        std::fs::create_dir_all("/tmp/russell_pde").map_err(|_| "failed to create output directory")?;
+        ax.save(Path::new("/tmp/russell_pde/test_2d_prob02_fdm_sps.svg"), 600.0, 600.0)
+            .map_err(|_| "failed to save figure")?;
     }
     Ok(())
 }

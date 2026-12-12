@@ -1,6 +1,7 @@
-use plotpy::{Contour, Plot};
+use figsvg::{Axes, Color, Colormap};
 use russell_lab::approx_eq;
 use russell_pde::{ProblemSamples, SpcMap2d, StrError};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 
@@ -99,29 +100,27 @@ fn run_spc_map(lmm: bool, nn: usize, tol: f64, lozenge: bool) -> Result<(), StrE
             zz[m] = analytical(xx_ana[m], yy_ana[m]);
         }
         let levels = &[-1.25, -1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 1.25];
-        let mut contour_ana = Contour::new();
-        contour_ana
-            .set_tri_show_edges(false)
-            .set_no_lines(false)
-            .set_levels(levels)
-            .draw_tri(&xx_ana, &yy_ana, &zz, &tri_ana);
-        let mut contour_num = Contour::new();
-        contour_num
-            .set_tri_show_edges(false)
-            .set_no_colorbar(true)
-            .set_no_fill(true)
-            .set_no_lines(false)
-            .set_line_color("#30ff45ff")
-            .set_fontsize_labels(14.0)
-            .set_levels(levels)
-            .draw_tri(&xx_num, &yy_num, &zz_num, &tri_num);
-        let mut plot = Plot::new();
-        plot.add(&contour_ana)
-            .add(&contour_num)
-            .set_range(0.0, rb, 0.0, rb)
-            .set_equal_axes(true)
-            .set_figure_size_points(600.0, 600.0)
-            .save(&format!("/tmp/russell_pde/test_2d_prob08_spc_map_{}.svg", key))?;
+        let tri_ana_arr: Vec<[usize; 3]> = tri_ana.iter().map(|t| [t[0], t[1], t[2]]).collect();
+        let tri_num_arr: Vec<[usize; 3]> = tri_num.iter().map(|t| [t[0], t[1], t[2]]).collect();
+        let mut ax = Axes::new();
+        ax.contour_tri(&xx_ana, &yy_ana, &zz, &tri_ana_arr)
+            .colormap(Colormap::Viridis)
+            .levels(levels)
+            .lines(true)
+            .show_mesh(false);
+        ax.contour_tri(&xx_num, &yy_num, &zz_num, &tri_num_arr)
+            .levels(levels)
+            .filled(false)
+            .lines(true)
+            .colorbar(false)
+            .show_mesh(false)
+            .line_color(Color::new(0x30, 0xff, 0x45))
+            .inline_labels(true)
+            .label_font_size(10.0);
+        ax.range(0.0, rb, 0.0, rb).equal_axes(true);
+        let path = format!("/tmp/russell_pde/test_2d_prob08_spc_map_{}.svg", key);
+        std::fs::create_dir_all("/tmp/russell_pde").map_err(|_| "failed to create output directory")?;
+        ax.save(Path::new(&path), 600.0, 600.0).map_err(|_| "failed to save figure")?;
     }
     Ok(())
 }

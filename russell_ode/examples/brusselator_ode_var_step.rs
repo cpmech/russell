@@ -1,6 +1,8 @@
-use plotpy::{Curve, Plot};
+use figsvg::{Axes, LegendPos, Marker};
 use russell_lab::{StrError, format_scientific, vec_max_abs_diff};
 use russell_ode::prelude::*;
+use std::fs;
+use std::path::Path;
 
 // This example solves the brusselator equation
 //
@@ -38,10 +40,11 @@ fn main() -> Result<(), StrError> {
     println!("{:─<1$}", "", w1 + w2 * tols.len());
 
     // allocate the plotting area
-    let mut plot = Plot::new();
+    let mut ax = Axes::new();
+    let markers = [Marker::Circle, Marker::Square, Marker::TriangleUp, Marker::Diamond];
 
     // run for all explicit Runge-Kutta methods
-    for method in &[Method::Radau5, Method::Merson4, Method::DoPri5, Method::DoPri8] {
+    for (idx, method) in [Method::Radau5, Method::Merson4, Method::DoPri5, Method::DoPri8].iter().enumerate() {
         // allocate the solver
         let params = Params::new(*method);
         let mut solver = OdeSolver::new(params, system.clone())?;
@@ -75,21 +78,19 @@ fn main() -> Result<(), StrError> {
 
         // plot the results
         let info = method.information();
-        let mut curve = Curve::new();
-        curve
-            .set_label(&name)
-            .set_marker_style(&format!("${}_{}$", name.get(..1).unwrap(), info.order))
-            .set_marker_size(12.0)
-            .draw(&n_f_eval, &errors);
-        plot.add(&curve);
+        ax.plot(&n_f_eval, &errors)
+            .label(&format!("{} (p={})", name, info.order))
+            .marker(markers[idx % markers.len()])
+            .marker_size(5.0);
     }
     println!("{:━<1$}", "", w1 + w2 * tols.len());
 
     // save the plot
-    plot.legend()
-        .set_log_x(true)
-        .set_log_y(true)
-        .set_figure_size_points(600.0, 500.0)
+    ax.log_x(true)
+        .log_y(true)
         .grid_and_labels("N FUNCTION EVALUATIONS", "GLOBAL ERROR")
-        .save("/tmp/russell_ode/brusselator_ode_var_step.svg")
+        .legend(LegendPos::Best);
+    fs::create_dir_all("/tmp/russell_ode").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new("/tmp/russell_ode/brusselator_ode_var_step.svg"), 600.0, 500.0)
+        .map_err(|_| "cannot save figure")
 }

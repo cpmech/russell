@@ -322,13 +322,12 @@ mod tests {
     use crate::algo::NoArgs;
     use crate::{approx_eq, array_approx_eq, get_test_functions};
 
-    #[allow(unused)]
     use crate::{StrError, Vector};
+    use figsvg::{Axes, Color, LegendPos, Marker};
+    use std::path::Path;
 
-    #[allow(unused)]
-    use plotpy::{Curve, Legend, Plot};
+    const SAVE_FIGURE: bool = false;
 
-    /*
     fn graph<F, A>(
         name: &str,
         interp: &InterpChebyshev,
@@ -345,52 +344,31 @@ mod tests {
         let xx = Vector::linspace(xa, xb, nstation).unwrap();
         let yy_ana = xx.get_mapped(|x| f(x, args).unwrap());
         let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-        let mut curve_ana = Curve::new();
-        let mut curve_int = Curve::new();
-        let mut zeros = Curve::new();
-        let mut zeros_refined = Curve::new();
-        curve_ana.set_label("analytical");
-        curve_int
-            .set_label("interpolated")
-            .set_line_style("--")
-            .set_marker_style(".")
-            .set_marker_every(5);
-        zeros
-            .set_marker_style("o")
-            .set_marker_void(true)
-            .set_marker_line_color("#00760F")
-            .set_line_style("None");
-        zeros_refined
-            .set_marker_style("s")
-            .set_marker_size(10.0)
-            .set_marker_void(true)
-            .set_marker_line_color("#00760F")
-            .set_line_style("None");
-        for root in roots {
-            zeros.draw(&[*root], &[interp.eval(*root).unwrap()]);
-        }
-        for root in roots_refined {
-            zeros_refined.draw(&[*root], &[f(*root, args).unwrap()]);
-        }
-        curve_int.draw(xx.as_data(), yy_int.as_data());
-        curve_ana.draw(xx.as_data(), yy_ana.as_data());
-        let mut plot = Plot::new();
-        let mut legend = Legend::new();
-        legend.set_num_col(2);
-        legend.set_outside(true);
-        legend.draw();
-        plot.add(&curve_ana)
-            .add(&curve_int)
-            .add(&zeros)
-            .add(&zeros_refined)
-            .add(&legend)
-            .set_cross(0.0, 0.0, "gray", "-", 1.5)
-            .grid_and_labels("x", "f(x)")
-            .set_figure_size_points(fig_width, 500.0)
-            .save(&format!("/tmp/russell_lab/{}.svg", name))
-            .unwrap();
+        let root_y: Vec<f64> = roots.iter().map(|r| interp.eval(*r).unwrap()).collect();
+        let refined_y: Vec<f64> = roots_refined.iter().map(|r| f(*r, args).unwrap()).collect();
+        let green = Color::new(0x00, 0x76, 0x0f);
+        let mut ax = Axes::new();
+        ax.plot(xx.as_data(), yy_ana.as_data()).label("analytical");
+        ax.plot(xx.as_data(), yy_int.as_data())
+            .label("interpolated")
+            .dashed()
+            .marker(Marker::Circle)
+            .marker_size(3.0)
+            .marker_every(5);
+        ax.scatter(roots, &root_y).marker(Marker::Circle).marker_hollow(true).color(green);
+        ax.scatter(roots_refined, &refined_y)
+            .marker(Marker::Square)
+            .marker_size(10.0)
+            .marker_hollow(true)
+            .color(green);
+        ax.cross(0.0, 0.0)
+            .grid_and_labels("$x$", "$f(x)$")
+            .legend(LegendPos::OutsideTop)
+            .num_col(2);
+        let path = format!("/tmp/russell_lab/{}.svg", name);
+        std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+        ax.save(Path::new(&path), fig_width, 500.0).unwrap();
     }
-    */
 
     #[test]
     fn find_captures_errors() {
@@ -438,18 +416,18 @@ mod tests {
         println!("roots_refined = {:?}", roots_refined);
 
         // figure
-        /*
-        graph(
-            "test_root_finding_chebyshev_parabola",
-            &interp,
-            &roots,
-            &roots_refined,
-            args,
-            f,
-            101,
-            600.0,
-        );
-        */
+        if SAVE_FIGURE {
+            graph(
+                "test_root_finding_chebyshev_parabola",
+                &interp,
+                &roots,
+                &roots_refined,
+                args,
+                f,
+                101,
+                600.0,
+            );
+        }
 
         // check
         array_approx_eq(&roots_refined, &[-1.0, 1.0], 1e-14);
@@ -479,18 +457,18 @@ mod tests {
         println!("roots_refined = {:?}", roots_refined);
 
         // figure
-        /*
-        graph(
-            "test_root_finding_chebyshev_parabola_mult2",
-            &interp,
-            &roots,
-            &roots_refined,
-            args,
-            f,
-            101,
-            600.0,
-        );
-        */
+        if SAVE_FIGURE {
+            graph(
+                "test_root_finding_chebyshev_parabola_mult2",
+                &interp,
+                &roots,
+                &roots_refined,
+                args,
+                f,
+                101,
+                600.0,
+            );
+        }
 
         // check
         array_approx_eq(&roots_refined, &[0.0, 0.0], 1e-14);
@@ -518,18 +496,18 @@ mod tests {
         println!("roots_refined = {:?}", roots_refined);
 
         // figure
-        /*
-        graph(
-            "test_root_finding_chebyshev_multiplicity2",
-            &interp,
-            &roots,
-            &roots_refined,
-            args,
-            f,
-            101,
-            600.0,
-        );
-        */
+        if SAVE_FIGURE {
+            graph(
+                "test_root_finding_chebyshev_multiplicity2",
+                &interp,
+                &roots,
+                &roots_refined,
+                args,
+                f,
+                101,
+                600.0,
+            );
+        }
 
         // check
         array_approx_eq(&roots_refined, &[-4.0, 1.0, 1.0], 1e-14);
@@ -571,18 +549,9 @@ mod tests {
         println!("roots_refined = {:?}", roots_refined);
 
         // figure
-        /*
-        graph(
-            "test_root_finding_refine",
-            &interp,
-            &roots,
-            &roots_refined,
-            args,
-            f,
-            101,
-            600.0,
-        );
-        */
+        if SAVE_FIGURE {
+            graph("test_root_finding_refine", &interp, &roots, &roots_refined, args, f, 101, 600.0);
+        }
 
         // check
         array_approx_eq(&roots_refined, &[-1.0, 1.0], 1e-14);
@@ -630,19 +599,19 @@ mod tests {
             }
             assert_eq!(roots.len(), test.nroot);
             // figure
-            /*
-            let (nstation, fig_width) = if test.id == 9 { (1001, 2048.0) } else { (101, 600.0) };
-            graph(
-                &format!("test_root_finding_chebyshev_{:0>3}", test.id),
-                &interp,
-                &roots,
-                &roots_refined,
-                args,
-                test.f,
-                nstation,
-                fig_width,
-            );
-            */
+            if SAVE_FIGURE {
+                let (nstation, fig_width) = if test.id == 9 { (1001, 2048.0) } else { (101, 600.0) };
+                graph(
+                    &format!("test_root_finding_chebyshev_{:0>3}", test.id),
+                    &interp,
+                    &roots,
+                    &roots_refined,
+                    args,
+                    test.f,
+                    nstation,
+                    fig_width,
+                );
+            }
         }
     }
 
@@ -721,37 +690,26 @@ mod tests {
         approx_eq(interp.eval(roots[0]).unwrap(), 0.0, 1e-15);
 
         // plot
-        /*
-        let xx = Vector::linspace(xa, xb, 201).unwrap();
-        let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-        let mut curve_dat = Curve::new();
-        let mut curve_int = Curve::new();
-        let mut curve_xr = Curve::new();
-        curve_dat.set_label("data").set_line_style("None").set_marker_style(".");
-        curve_int
-            .set_label(&format!("interpolated,N={}", nn))
-            .set_marker_every(5);
-        curve_xr
-            .set_label("root")
-            .set_line_style("None")
-            .set_marker_style("o")
-            .set_marker_void(true);
-        curve_dat.draw(xx_dat.as_data(), uu.as_data());
-        curve_int.draw(xx.as_data(), yy_int.as_data());
-        curve_xr.draw(&roots, &vec![0.0]);
-        let mut plot = Plot::new();
-        let mut legend = Legend::new();
-        legend.set_num_col(4);
-        legend.set_outside(true);
-        legend.draw();
-        plot.add(&curve_int)
-            .add(&curve_dat)
-            .add(&curve_xr)
-            .add(&legend)
-            .set_cross(0.0, 0.0, "gray", "-", 1.5)
-            .grid_and_labels("x", "f(x)")
-            .save("/tmp/russell_lab/test_root_finding_chebyshev_linear_function.svg")
+        if SAVE_FIGURE {
+            let xx = Vector::linspace(xa, xb, 201).unwrap();
+            let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
+            let mut ax = Axes::new();
+            ax.plot(xx.as_data(), yy_int.as_data())
+                .label(&format!("interpolated, N={}", nn))
+                .marker_every(5);
+            ax.scatter(xx_dat.as_data(), uu).label("data").marker(Marker::Circle).marker_size(3.0);
+            ax.scatter(&roots, &[0.0]).label("root").marker(Marker::Circle).marker_hollow(true);
+            ax.cross(0.0, 0.0)
+                .grid_and_labels("$x$", "$f(x)$")
+                .legend(LegendPos::OutsideTop)
+                .num_col(4);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(
+                Path::new("/tmp/russell_lab/test_root_finding_chebyshev_linear_function.svg"),
+                440.0,
+                300.0,
+            )
             .unwrap();
-        */
+        }
     }
 }

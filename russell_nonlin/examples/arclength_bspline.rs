@@ -1,5 +1,6 @@
-use plotpy::{Curve, Plot, linspace};
+use figsvg::{Color, Figure, Marker, linspace};
 use russell_nonlin::{Config, DeltaLambda, IniDir, Method, Output, Samples, Solver, Stop};
+use std::path::Path;
 
 /// Example: Arc-length continuation on a B-spline curve
 ///
@@ -90,7 +91,6 @@ fn main() {
     let uu1 = out.get_u_values(1);
 
     // Draw B-spline curve
-    let mut curve = Curve::new();
     let n_station = 201;
     let stations = linspace(0.0, 1.0, n_station);
     let mut xx = vec![0.0; stations.len()];
@@ -100,27 +100,21 @@ fn main() {
         xx[i] = args.coords[0];
         yy[i] = args.coords[1];
     }
-    curve.draw(&xx, &yy);
-
-    // Draw numerical solution points
-    let mut curve_num = Curve::new();
-    curve_num
-        .set_label("numerical")
-        .set_line_style("-")
-        .set_line_color("green")
-        .set_marker_style(".")
-        .set_marker_color("red")
-        .set_marker_line_color("red");
-    curve_num.draw(uu0, uu1);
 
     // Create and save the plot
-    let mut plot = Plot::new();
-    plot.set_labels("$u_1$", "$u_2$")
-        .add(&curve)
-        .add(&curve_num)
-        .set_range(-0.1, 2.7, -0.1, 1.2)
-        .set_equal_axes(true)
-        .set_figure_size_points(600.0, 600.0)
-        .save("/tmp/russell_nonlin/doc_arclength_bspline.svg")
-        .unwrap()
+    let green = Color::parse("green").unwrap();
+    let red = Color::parse("red").unwrap();
+    let mut fig = Figure::new(600.0, 600.0);
+    let ax = fig.axes(0, 0);
+    ax.plot(&xx, &yy);
+    ax.plot(uu0, uu1)
+        .label("numerical")
+        .color(green)
+        .marker(Marker::Circle)
+        .marker_size(3.5)
+        .marker_fill(red)
+        .marker_edge_color(red);
+    ax.labels("$u_1$", "$u_2$").range(-0.1, 2.7, -0.1, 1.2).equal_axes(true);
+    std::fs::create_dir_all("/tmp/russell_nonlin").unwrap();
+    fig.save(Path::new("/tmp/russell_nonlin/doc_arclength_bspline.svg")).unwrap();
 }

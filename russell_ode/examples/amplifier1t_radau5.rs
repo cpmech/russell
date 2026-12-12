@@ -1,8 +1,13 @@
-use plotpy::{Curve, Plot};
+use figsvg::{Axes, Color, LegendPos, Marker};
 use russell_lab::StrError;
 use russell_ode::prelude::*;
 use serde::Deserialize;
-use std::{env, fs::File, io::BufReader, path::Path};
+use std::{
+    env,
+    fs::{self, File},
+    io::BufReader,
+    path::Path,
+};
 
 // This example solves the DAE representing a one-transistor amplifier
 //
@@ -49,47 +54,30 @@ fn main() -> Result<(), StrError> {
     let math = ReferenceData::read("data/reference/amplifier1t_mathematica.json")?;
 
     // plot the results
-    let mut curve1 = Curve::new();
-    let mut curve2 = Curve::new();
-    let mut curve3 = Curve::new();
-    let mut curve4 = Curve::new();
-    curve1.set_label("y0: russell");
-    curve2.set_label("y0: mathematica");
-    curve3.set_label("y4: russell");
-    curve4.set_label("y4: mathematica");
+    let blue = Color::new(0x30, 0x7b, 0xc2);
+    let red = Color::new(0xc2, 0x30, 0x48);
 
-    let blue = "#307BC2";
-    let red = "#C23048";
-
-    curve1.set_line_color(blue);
-    curve2
-        .set_marker_color(blue)
-        .set_marker_line_color(blue)
-        .set_marker_style(".")
-        .set_line_style("None");
-    curve3.set_line_color(red);
-    curve4
-        .set_marker_color(red)
-        .set_marker_line_color(red)
-        .set_marker_style("+")
-        .set_line_style("None");
-
-    curve1.draw(out.dense_x(), out.dense_y(0));
-    curve2.draw(&math.x, &math.y0);
-    curve3.draw(out.dense_x(), out.dense_y(4));
-    curve4.draw(&math.x, &math.y4);
+    let mut ax = Axes::new();
+    ax.plot(out.dense_x(), out.dense_y(0)).color(blue).label("y0: russell");
+    ax.scatter(&math.x, &math.y0)
+        .color(blue)
+        .marker(Marker::Circle)
+        .marker_size(2.5)
+        .label("y0: mathematica");
+    ax.plot(out.dense_x(), out.dense_y(4)).color(red).label("y4: russell");
+    ax.scatter(&math.x, &math.y4)
+        .color(red)
+        .marker(Marker::Plus)
+        .marker_size(4.5)
+        .label("y4: mathematica");
 
     // save figure
-    let mut plot = Plot::new();
-    plot.add(&curve1)
-        .add(&curve2)
-        .add(&curve3)
-        .add(&curve4)
-        .legend()
-        .set_title("One-transistor Amplifier - Radau5")
-        .set_figure_size_points(800.0, 400.0)
+    ax.title("One-transistor Amplifier - Radau5")
         .grid_and_labels("$y_0$", "$y_1$")
-        .save("/tmp/russell_ode/amplifier1t_radau5.svg")
+        .legend(LegendPos::Best);
+    fs::create_dir_all("/tmp/russell_ode").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new("/tmp/russell_ode/amplifier1t_radau5.svg"), 800.0, 400.0)
+        .map_err(|_| "cannot save figure")
 }
 
 #[derive(Deserialize)]

@@ -1,6 +1,8 @@
-use plotpy::{Curve, Plot, SlopeIcon};
+use figsvg::{Axes, LegendPos, Marker};
 use russell_lab::{StrError, format_scientific, vec_max_abs_diff};
 use russell_ode::prelude::*;
+use std::fs;
+use std::path::Path;
 
 // This example solves the brusselator equation
 //
@@ -38,10 +40,20 @@ fn main() -> Result<(), StrError> {
     println!("{:─<1$}", "", w1 + w2 * hh.len());
 
     // allocate the plotting area
-    let mut plot = Plot::new();
+    let mut ax = Axes::new();
+    let markers = [
+        Marker::Circle,
+        Marker::Square,
+        Marker::TriangleUp,
+        Marker::TriangleDown,
+        Marker::Diamond,
+        Marker::Cross,
+        Marker::Plus,
+        Marker::Star,
+    ];
 
     // run for all explicit Runge-Kutta methods
-    for method in Method::erk_methods() {
+    for (idx, method) in Method::erk_methods().into_iter().enumerate() {
         // allocate the solver
         let params = Params::new(method);
         let mut solver = OdeSolver::new(params, system.clone())?;
@@ -69,34 +81,22 @@ fn main() -> Result<(), StrError> {
 
         // plot the results
         let info = method.information();
-        let mut curve = Curve::new();
-        curve
-            .set_label(&name)
-            .set_marker_style(&format!("${}_{}$", name.get(..1).unwrap(), info.order))
-            .set_marker_size(12.0)
-            .draw(&n_f_eval, &errors);
-        plot.add(&curve);
+        ax.plot(&n_f_eval, &errors)
+            .label(&format!("{} (p={})", name, info.order))
+            .marker(markers[idx % markers.len()])
+            .marker_size(5.0);
     }
     println!("{:━<1$}", "", w1 + w2 * hh.len());
 
-    let mut icon2 = SlopeIcon::new();
-    let mut icon3 = SlopeIcon::new();
-    let mut icon4 = SlopeIcon::new();
-    let mut icon8 = SlopeIcon::new();
-    icon2.set_above(true).draw(-2.0, 2e4, 3e-6);
-    icon3.set_above(true).draw(-3.0, 2e4, 1e-7);
-    icon4.set_above(true).draw(-4.0, 2e4, 1.5e-9);
-    icon8.draw(-8.0, 2.6e3, 1.5e-10);
+    ax.log_x(true).log_y(true);
+    ax.slope_icon(-2.0, 2e4, 3e-6).above(true);
+    ax.slope_icon(-3.0, 2e4, 1e-7).above(true);
+    ax.slope_icon(-4.0, 2e4, 1.5e-9).above(true);
+    ax.slope_icon(-8.0, 2.6e3, 1.5e-10);
 
     // save the plot
-    plot.legend()
-        .set_log_x(true)
-        .set_log_y(true)
-        .add(&icon2) // must add after set_log_x and set_log_y
-        .add(&icon3)
-        .add(&icon4)
-        .add(&icon8)
-        .set_figure_size_points(600.0, 500.0)
-        .grid_and_labels("N FUNCTION EVALUATIONS", "GLOBAL ERROR")
-        .save("/tmp/russell_ode/brusselator_ode_fix_step.svg")
+    ax.grid_and_labels("N FUNCTION EVALUATIONS", "GLOBAL ERROR").legend(LegendPos::Best);
+    fs::create_dir_all("/tmp/russell_ode").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new("/tmp/russell_ode/brusselator_ode_fix_step.svg"), 600.0, 500.0)
+        .map_err(|_| "cannot save figure")
 }

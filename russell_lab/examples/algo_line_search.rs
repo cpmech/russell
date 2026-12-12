@@ -5,9 +5,10 @@
 //! Line search is typically used in conjunction with gradient-based optimization
 //! methods (e.g., gradient descent, Newton's method) to find an appropriate step size.
 
-use plotpy::{Curve, Legend, Plot};
+use figsvg::{Axes, Color, FOREST, GRAY_MID, LegendPos, Marker, PLUM, STEEL_BLUE, TERRACOTTA};
 use russell_lab::math::GOLDEN_RATIO;
 use russell_lab::{LineSearcher, StrError, Vector};
+use std::path::Path;
 
 const OUT_DIR: &str = "/tmp/russell_lab/";
 
@@ -82,54 +83,47 @@ fn main() -> Result<(), StrError> {
     // -------------------------------------------------------------------------
     // Plot
     // -------------------------------------------------------------------------
+    let mut ax = Axes::new();
 
     // 1. Function curve
     let xx = Vector::linspace(-0.15, 1.65, 300)?;
     let yy = xx.get_mapped(&f);
-    let mut curve_f = Curve::new();
-    curve_f.set_label("$f(x)=(x-1)^4+(x-1)^2$").set_line_color("C0").set_line_width(2.5);
-    curve_f.draw(xx.as_data(), yy.as_data());
+    ax.plot(xx.as_data(), yy.as_data())
+        .label("$f(x)=(x-1)^4+(x-1)^2$")
+        .color(STEEL_BLUE)
+        .width(2.5);
 
     // 2. Tangent line (full linear model): y = f(x0) + slope*(x - x0)
     let x_end = 1.3_f64;
-    let tan_xx = vec![x0, x_end];
+    let tan_xx = [x0, x_end];
     let tan_yy: Vec<f64> = tan_xx.iter().map(|&x| fx0 + slope * (x - x0)).collect();
-    let mut curve_tan = Curve::new();
-    curve_tan
-        .set_label("tangent (linear model)")
-        .set_line_style("--")
-        .set_line_color("#888888")
-        .set_line_width(1.5);
-    curve_tan.draw(&tan_xx, &tan_yy);
+    ax.plot(&tan_xx, &tan_yy)
+        .label("tangent (linear model)")
+        .dashed()
+        .color(GRAY_MID)
+        .width(1.5);
 
     // 3. Armijo acceptance line: y = f(x0) + c1*slope*(x - x0)
-    let arm_xx = vec![x0, x_end];
+    let arm_xx = [x0, x_end];
     let arm_yy: Vec<f64> = arm_xx.iter().map(|&x| fx0 + c1 * slope * (x - x0)).collect();
-    let mut curve_arm = Curve::new();
-    curve_arm
-        .set_label(&format!("Armijo line ($c_1={:.1}$)", c1))
-        .set_line_style("-.")
-        .set_line_color("C2")
-        .set_line_width(1.5);
-    curve_arm.draw(&arm_xx, &arm_yy);
+    ax.plot(&arm_xx, &arm_yy)
+        .label(&format!("Armijo line ($c_1={:.1}$)", c1))
+        .dash_dot()
+        .color(FOREST)
+        .width(1.5);
 
     // 4. Initial point
-    let mut curve_init = Curve::new();
-    curve_init
-        .set_label(&format!("initial $(x_0={},\\ f_0={})$", x0, fx0))
-        .set_line_style("None")
-        .set_marker_style("o")
-        .set_marker_size(10.0)
-        .set_marker_color("C0")
-        .set_marker_line_color("C0");
-    curve_init.draw(&[x0], &[fx0]);
+    ax.scatter(&[x0], &[fx0])
+        .label(&format!("initial $(x_0={},\\; f_0={})$", x0, fx0))
+        .marker(Marker::Circle)
+        .marker_size(10.0)
+        .color(STEEL_BLUE);
 
-    // 5. Rejected points (all in one curve)
+    // 5. Rejected points (all in one series)
     let rej_xx: Vec<f64> = tried_alphas[..n_rejected].iter().map(|&a| x0 + a * p).collect();
     let rej_yy: Vec<f64> = rej_xx.iter().map(|&x| f(x)).collect();
-    let mut curve_rej = Curve::new();
-    curve_rej
-        .set_label(&format!(
+    ax.scatter(&rej_xx, &rej_yy)
+        .label(&format!(
             "rejected ($\\alpha$={})",
             tried_alphas[..n_rejected]
                 .iter()
@@ -137,53 +131,30 @@ fn main() -> Result<(), StrError> {
                 .collect::<Vec<_>>()
                 .join(", ")
         ))
-        .set_line_style("None")
-        .set_marker_style("x")
-        .set_marker_size(14.0)
-        .set_marker_line_color("C3")
-        .set_marker_color("C3");
-    curve_rej.draw(&rej_xx, &rej_yy);
+        .marker(Marker::Cross)
+        .marker_size(12.0)
+        .color(TERRACOTTA);
 
     // 6. Accepted (new) point — strict LineSearcher (c1=0.5)
-    let mut curve_new = Curve::new();
-    curve_new
-        .set_label(&format!("manual: accepted ($x={:.2},\\ \\alpha={:.1}$)", x_new, accepted_alpha))
-        .set_line_style("None")
-        .set_marker_style("*")
-        .set_marker_size(12.0)
-        .set_marker_color("black")
-        .set_marker_line_color("black");
-    curve_new.draw(&[x_new], &[fx_new]);
+    ax.scatter(&[x_new], &[fx_new])
+        .label(&format!("manual: accepted ($x={:.2},\\; \\alpha={:.1}$)", x_new, accepted_alpha))
+        .marker(Marker::Star)
+        .marker_size(12.0)
+        .color(Color::BLACK);
 
-    // 7. Accepted (new) point — default LineSearcher (c1=1e-4)
-    let mut curve_new_ls = Curve::new();
-    curve_new_ls
-        .set_label(&format!("LineSearcher: accepted ($x={:.2},\\ \\alpha={:.1}$)", x_new_ls, alpha_ls))
-        .set_line_style("None")
-        .set_marker_style("D")
-        .set_marker_void(true)
-        .set_marker_size(10.0)
-        .set_marker_color("C4")
-        .set_marker_line_color("C4");
-    curve_new_ls.draw(&[x_new_ls], &[fx_new_ls]);
+    // 7. Accepted (new) point — LineSearcher
+    ax.scatter(&[x_new_ls], &[fx_new_ls])
+        .label(&format!("LineSearcher: accepted ($x={:.2},\\; \\alpha={:.1}$)", x_new_ls, alpha_ls))
+        .marker(Marker::Diamond)
+        .marker_hollow(true)
+        .marker_size(10.0)
+        .color(PLUM);
 
-    let mut legend = Legend::new();
-    legend.draw();
+    ax.ylim(-1.5, 2.5).grid_and_labels("$x$", "$f(x)$").legend(LegendPos::Best);
 
+    std::fs::create_dir_all(OUT_DIR).map_err(|_| "cannot create output directory")?;
     let path = format!("{}/algo_line_search.svg", OUT_DIR);
-    let mut plot = Plot::new();
-    plot.add(&curve_f)
-        .add(&curve_tan)
-        .add(&curve_arm)
-        .add(&curve_init)
-        .add(&curve_rej)
-        .add(&curve_new)
-        .add(&curve_new_ls)
-        .add(&legend)
-        .set_yrange(-1.5, 2.5)
-        .grid_and_labels("$x$", "$f(x)$")
-        .set_figure_size_points(GOLDEN_RATIO * 450.0, 450.0)
-        .save(&path)?;
+    ax.save(Path::new(&path), GOLDEN_RATIO * 450.0, 450.0).map_err(|_| "cannot save figure")?;
 
     Ok(())
 }

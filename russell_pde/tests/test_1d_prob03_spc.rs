@@ -1,6 +1,7 @@
-use plotpy::{Curve, Plot, linspace};
+use figsvg::{Axes, LegendPos, Marker, STEEL_BLUE, TERRACOTTA, linspace};
 use russell_lab::approx_eq;
 use russell_pde::{ProblemSamples, Spc1d, StrError};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 
@@ -29,24 +30,20 @@ fn test_1d_prob03_spc_sps() -> Result<(), StrError> {
 
     // plot
     if SAVE_FIGURE {
-        let mut curve_ana = Curve::new();
-        let mut curve_num = Curve::new();
-        curve_ana.set_label("Analytical");
-        curve_num.set_label("Numerical").set_marker_style("o").set_line_style("None");
         let xx_ana = linspace(xmin, xmax, 101);
-        let uu_ana = xx_ana.iter().map(|&x| analytical(x)).collect::<Vec<_>>();
+        let uu_ana: Vec<f64> = xx_ana.iter().map(|&x| analytical(x)).collect();
         let mut xx_num = vec![0.0; nx];
         spc.for_each_coord(|i, x| {
             xx_num[i] = x;
         });
         let uu_num = a.as_data();
-        curve_ana.draw(&xx_ana, &uu_ana);
-        curve_num.draw(&xx_num, uu_num);
-        let mut plot = Plot::new();
-        plot.add(&curve_ana)
-            .add(&curve_num)
-            .grid_labels_legend("$x$", "$\\phi$")
-            .save("/tmp/russell_pde/test_1d_prob03_spc_sps.svg")?;
+        let mut ax = Axes::new();
+        ax.plot(&xx_ana, &uu_ana).label("Analytical").color(STEEL_BLUE);
+        ax.scatter(&xx_num, uu_num).label("Numerical").color(TERRACOTTA).marker(Marker::Circle);
+        ax.grid_and_labels(r"$x$", r"$\phi$").legend(LegendPos::Best);
+        std::fs::create_dir_all("/tmp/russell_pde").map_err(|_| "failed to create output directory")?;
+        ax.save(Path::new("/tmp/russell_pde/test_1d_prob03_spc_sps.svg"), 500.0, 350.0)
+            .map_err(|_| "failed to save figure")?;
     }
     Ok(())
 }

@@ -1,7 +1,8 @@
-use plotpy::{Canvas, Curve, Plot, RayEndpoint, linspace};
+use figsvg::{Color, Figure, GRAY_MID, Marker, RayEndpoint, TickSpec, linspace};
 use russell_lab::{approx_eq, array_approx_eq, math::SQRT_2};
 use russell_nonlin::{Config, DeltaLambda, IniDir, Method, Output, Samples, Solver, Status, Stop};
 use russell_sparse::{Genie, Sym};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 
@@ -323,28 +324,13 @@ fn test_arc_linear_problem_auto_backward() {
 }
 
 fn do_plot(name: &str, uu: &[f64], ll: &[f64], duds: &[f64], dlds: &[f64], stepsizes: &[f64]) {
-    let mut curve_ana = Curve::new();
-    curve_ana.set_label("analytical");
     let uu_ana = linspace(0.0, 3.0, 101);
     let ll_ana = uu_ana.to_vec();
-    curve_ana.draw(&uu_ana, &ll_ana);
 
-    let mut curve_num = Curve::new();
-    curve_num.set_label("numerical").set_line_style("None").set_marker_style(".");
-    curve_num.draw(&uu, &ll);
+    let mut fig = Figure::new(600.0, 600.0);
+    let ax = fig.axes(0, 0);
 
-    let mut arrows = Canvas::new();
-    arrows.set_arrow_scale(10.0).set_edge_color("None").set_face_color("black");
     let na = uu.len() - 1; // there are one less arrow than points.
-    for i in 0..na {
-        let sigma = stepsizes[1 + i]; // the first stepsize is duplicated because of the initial state
-        let xf = uu[i] + sigma * duds[i];
-        let yf = ll[i] + sigma * dlds[i];
-        arrows.draw_arrow(uu[i], ll[i], xf, yf);
-    }
-
-    let mut hyperplanes = Curve::new();
-    hyperplanes.set_line_style("--").set_line_color("gray");
     for i in 0..na {
         let sigma = stepsizes[1 + i]; // the first stepsize is duplicated because of the initial state
         let xa = uu[i] + sigma * duds[i];
@@ -352,34 +338,37 @@ fn do_plot(name: &str, uu: &[f64], ll: &[f64], duds: &[f64], dlds: &[f64], steps
         let phi = f64::atan2(dlds[i], duds[i]);
         let xb = xa - f64::sin(phi);
         let yb = ya + f64::cos(phi);
-        let ep = RayEndpoint::Coords(xb, yb);
-        hyperplanes.draw_ray(xa, ya, ep);
+        ax.ray(xa, ya, RayEndpoint::Coords(xb, yb)).dashed().color(GRAY_MID);
     }
 
-    let mut plot = Plot::new();
-    plot.set_labels("$u$", "$\\lambda$")
-        .add(&hyperplanes)
-        .add(&curve_ana)
-        .add(&curve_num)
-        .add(&arrows)
-        .set_range(-0.1, 2.0, -0.1, 2.0)
-        .set_equal_axes(true)
-        .save(&format!("/tmp/russell_nonlin/{}.svg", name))
-        .unwrap()
+    ax.plot(&uu_ana, &ll_ana).label("analytical");
+    ax.scatter(uu, ll).label("numerical").marker(Marker::Circle).marker_size(3.5);
+
+    for i in 0..na {
+        let sigma = stepsizes[1 + i]; // the first stepsize is duplicated because of the initial state
+        let xf = uu[i] + sigma * duds[i];
+        let yf = ll[i] + sigma * dlds[i];
+        ax.annotate_arrow([uu[i], ll[i]], [xf, yf]).color(Color::BLACK);
+    }
+
+    ax.labels("$u$", "$\\lambda$").range(-0.1, 2.0, -0.1, 2.0).equal_axes(true);
+    std::fs::create_dir_all("/tmp/russell_nonlin").unwrap();
+    fig.save(Path::new(&format!("/tmp/russell_nonlin/{}.svg", name))).unwrap();
 }
 
 fn do_plot_stepsizes(name: &str, stepsizes: &[f64]) {
     let n = stepsizes.len();
     let x = linspace(1.0, n as f64, n);
 
-    let mut curve = Curve::new();
-    curve.set_label("stepsize").set_line_style("-").set_marker_style("o");
-    curve.draw(&x.as_slice(), &stepsizes);
-
-    let mut plot = Plot::new();
-    plot.grid_labels_legend("step number", "stepsize $h$")
-        .set_ticks_x(1.0, -1.0, "%d")
-        .add(&curve)
-        .save(&format!("/tmp/russell_nonlin/{}_stepsizes.svg", name))
-        .unwrap();
+    let mut fig = Figure::new(600.0, 400.0);
+    let ax = fig.axes(0, 0);
+    ax.plot(&x, stepsizes).label("stepsize").marker(Marker::Circle);
+    ax.grid_labels_legend("step number", "stepsize $h$");
+    ax.ticks_x(TickSpec::Step {
+        major: 1.0,
+        minor: None,
+        decimals: Some(0),
+    });
+    std::fs::create_dir_all("/tmp/russell_nonlin").unwrap();
+    fig.save(Path::new(&format!("/tmp/russell_nonlin/{}_stepsizes.svg", name))).unwrap();
 }

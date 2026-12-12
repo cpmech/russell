@@ -1,6 +1,8 @@
-use plotpy::{Curve, Plot, RayEndpoint};
+use figsvg::{Color, Figure, Marker, STEEL_BLUE, TERRACOTTA};
 use russell_lab::{StrError, Vector};
 use russell_ode::prelude::*;
+use std::fs;
+use std::path::Path;
 
 // This example solves Van der Pol's equation
 //
@@ -48,35 +50,39 @@ fn main() -> Result<(), StrError> {
     println!("{}", solver.stats());
 
     // plot the results
-    let mut curve1 = Curve::new();
-    let mut curve2 = Curve::new();
-    let mut curve3 = Curve::new();
-    let mut curve4 = Curve::new();
-    curve1.set_line_color("black").draw(out.dense_x(), out.dense_y(0));
-    curve2.set_marker_style(".").set_marker_color("cyan").draw(out.step_x(), out.step_y(0));
-    curve3.set_line_color("red").set_line_style("--");
-    for i in 0..out.stiff_x().len() {
-        curve3.draw_ray(out.stiff_x()[i], 0.0, RayEndpoint::Vertical);
-    }
     let fac: Vec<_> = out.stiff_h_times_rho().iter().map(|hr| hr / 3.3).collect();
-    curve4.set_marker_style(".").draw(out.step_x(), &fac);
+    let cyan = Color::new(0x00, 0xbc, 0xd4);
+
+    let mut fig = Figure::new(800.0, 500.0);
+    fig.grid(2, 1);
+    {
+        let ax = fig.axes(0, 0);
+        ax.plot(out.dense_x(), out.dense_y(0)).color(Color::BLACK);
+        ax.plot(out.step_x(), out.step_y(0))
+            .color(STEEL_BLUE)
+            .marker(Marker::Circle)
+            .marker_size(2.5)
+            .marker_fill(cyan)
+            .marker_edge_color(cyan);
+        for &sx in out.stiff_x() {
+            ax.vline(sx).color(TERRACOTTA).dashed();
+        }
+        ax.title(r"Van der Pol ($\varepsilon = 0.003$) - DoPri5 - Tol = 1e-5")
+            .xlim(x0, x1)
+            .grid_and_labels("$x$", "$y_0$");
+    }
+    {
+        let ax = fig.axes(1, 0);
+        ax.log_y(true).ylim(7e-3, 2.0).xlim(x0, x1);
+        ax.plot(out.step_x(), &fac).color(STEEL_BLUE).marker(Marker::Circle).marker_size(2.5);
+        for &sx in out.stiff_x() {
+            ax.vline(sx).color(TERRACOTTA).dashed();
+        }
+        ax.grid_and_labels("$x$", r"$h\,\rho\,/\,3.3$");
+    }
 
     // save figure
-    let mut plot = Plot::new();
-    plot.set_subplot(2, 1, 1)
-        .set_title("Van der Pol ($\\varepsilon = 0.003$) - DoPri5 - Tol = 1e-5")
-        .add(&curve1)
-        .add(&curve2)
-        .add(&curve3)
-        .set_xrange(x0, x1)
-        .grid_and_labels("$x$", "$y_0$")
-        .set_subplot(2, 1, 2)
-        .set_log_y(true)
-        .set_yrange(7e-3, 2.0)
-        .add(&curve4)
-        .add(&curve3)
-        .set_xrange(x0, x1)
-        .grid_and_labels("$x$", "$h\\,\\rho\\,/\\,3.3$")
-        .set_figure_size_points(800.0, 500.0)
-        .save("/tmp/russell_ode/van_der_pol_dopri5.svg")
+    fs::create_dir_all("/tmp/russell_ode").map_err(|_| "cannot create output directory")?;
+    fig.save(Path::new("/tmp/russell_ode/van_der_pol_dopri5.svg"))
+        .map_err(|_| "cannot save figure")
 }

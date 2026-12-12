@@ -1,6 +1,7 @@
-use plotpy::{Contour, InsetAxes, Plot, Stream};
+use figsvg::{Color, ColorbarPos, Colormap, Figure, STEEL_BLUE};
 use russell_lab::approx_eq;
 use russell_pde::{ProblemSamples, SpcMap2d, StrError};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 
@@ -95,51 +96,66 @@ fn run_spc_map(lmm: bool, nn: usize, tol: f64) -> Result<(), StrError> {
         for m in 0..xx_ana.len() {
             zz[m] = analytical(xx_ana[m], yy_ana[m]);
         }
-        let mut contour_ana = Contour::new();
-        contour_ana
-            .set_colorbar_axes("bottom", 10.0, 0.5)
-            .set_colorbar_extra("orientation='horizontal'")
-            .set_colorbar_label("$\\phi$")
-            .set_tri_show_edges(false)
-            .set_no_lines(false)
-            .draw_tri(&xx_ana, &yy_ana, &zz, &tri_ana);
-        let mut contour_num = Contour::new();
-        contour_num
-            .set_tri_show_edges(false)
-            .set_no_colorbar(true)
-            .set_no_fill(true)
-            .set_no_lines(false)
-            .set_line_color("#30ff45ff")
-            .set_fontsize_labels(14.0)
-            .draw_tri(&xx_num, &yy_num, &zz_num, &tri_num);
-        let mut quiver = Stream::new();
-        let mut quiver_zoom = Stream::new();
-        quiver
-            .set_color("#4c6ae0ff")
-            .set_quiver_inv_scale(10.0)
-            .draw_arrows_alt(&x_arr, &y_arr, &wwx, &wwy);
-        quiver_zoom
-            .set_color("#4c6ae0ff")
-            .set_quiver_inv_scale(7.0)
-            .draw_arrows_alt(&x_arr, &y_arr, &wwx, &wwy);
-        let mut plot = Plot::new();
-        let mut inset = InsetAxes::new();
-        inset.set_range(-2.0, 2.0, 0.0, 2.0).add(&quiver_zoom).draw(0.33, 0.33, 0.66, 0.66);
-        plot.set_gridspec("gs", 1, 3, "wspace=0.3");
-        plot.set_subplot_grid("gs", "0", "0:1")
-            .add(&contour_ana)
-            .add(&contour_num)
-            .set_labels("x", "y")
-            .set_range(-rb, rb, 0.0, rb)
-            .set_equal_axes(true)
-            .set_subplot_grid("gs", "0", "1:3")
-            .add(&quiver)
-            .add(&inset)
-            .set_labels("x", "y")
-            .set_range(-rb, rb, 0.0, rb)
-            .set_equal_axes(true)
-            .set_figure_size_points(800.0, 400.0)
-            .save("/tmp/russell_pde/test_2d_prob09_spc_map.svg")?;
+        let tri_ana_arr: Vec<[usize; 3]> = tri_ana.iter().map(|t| [t[0], t[1], t[2]]).collect();
+        let tri_num_arr: Vec<[usize; 3]> = tri_num.iter().map(|t| [t[0], t[1], t[2]]).collect();
+
+        let mut fig = Figure::new(800.0, 400.0);
+        fig.grid(1, 3).gaps(20.0, 10.0);
+
+        {
+            let ax_left = fig.axes_span(0..1, 0..1);
+            ax_left
+                .contour_tri(&xx_ana, &yy_ana, &zz, &tri_ana_arr)
+                .colormap(Colormap::Viridis)
+                .colorbar_pos(ColorbarPos::Bottom)
+                .colorbar_label(r"$\phi$")
+                .lines(true)
+                .show_mesh(false);
+            ax_left
+                .contour_tri(&xx_num, &yy_num, &zz_num, &tri_num_arr)
+                .filled(false)
+                .lines(true)
+                .colorbar(false)
+                .show_mesh(false)
+                .line_color(Color::new(0x30, 0xff, 0x45))
+                .inline_labels(true)
+                .label_font_size(10.0);
+            ax_left.xlabel("$x$").ylabel("$y$").range(-rb, rb, 0.0, rb).equal_axes(true);
+        }
+
+        {
+            let ax_right = fig.axes_span(0..1, 1..3);
+            let max_w = wwx.iter().zip(wwy.iter()).map(|(&u, &v)| u.hypot(v)).fold(0.0_f64, f64::max);
+            let scale_main = if max_w > 0.0 { 0.08 * (2.0 * rb) / max_w } else { 1.0 };
+            let scale_zoom = if max_w > 0.0 { 0.12 * 4.0 / max_w } else { 1.0 };
+            for m in 0..neq {
+                let (wx, wy) = (wwx[m], wwy[m]);
+                if wx.hypot(wy) > 1e-12 {
+                    ax_right
+                        .arrow_data([x_arr[m], y_arr[m]], [x_arr[m] + wx * scale_main, y_arr[m] + wy * scale_main])
+                        .color(STEEL_BLUE)
+                        .width(0.8);
+                }
+            }
+            {
+                let inset = ax_right.inset(0.33, 0.33, 0.66, 0.66);
+                let iax = inset.axes_mut();
+                for m in 0..neq {
+                    let (wx, wy) = (wwx[m], wwy[m]);
+                    if wx.hypot(wy) > 1e-12 {
+                        iax.arrow_data([x_arr[m], y_arr[m]], [x_arr[m] + wx * scale_zoom, y_arr[m] + wy * scale_zoom])
+                            .color(STEEL_BLUE)
+                            .width(0.8);
+                    }
+                }
+                iax.range(-2.0, 2.0, 0.0, 2.0).equal_axes(true);
+            }
+            ax_right.xlabel("$x$").ylabel("$y$").range(-rb, rb, 0.0, rb).equal_axes(true);
+        }
+
+        std::fs::create_dir_all("/tmp/russell_pde").map_err(|_| "failed to create output directory")?;
+        fig.save(Path::new("/tmp/russell_pde/test_2d_prob09_spc_map.svg"))
+            .map_err(|_| "failed to save figure")?;
     }
     Ok(())
 }

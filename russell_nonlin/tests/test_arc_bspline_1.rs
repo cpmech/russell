@@ -1,5 +1,6 @@
-use plotpy::{Canvas, Curve, Plot, RayEndpoint, linspace};
+use figsvg::{Color, Figure, Marker, RayEndpoint, linspace};
 use russell_nonlin::{Config, DeltaLambda, IniDir, Method, Output, Samples, Solver, Status, Stop};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 
@@ -70,7 +71,6 @@ fn run_test(name: &str, ddl: f64, bordering: bool, expected_status: Status) {
         let (_, u0_predictor, u1_predictor) = solver.get_debug_predictor_values();
 
         // draw B-spline curve
-        let mut curve = Curve::new();
         let n_station = 201;
         let stations = linspace(0.0, 1.0, n_station);
         let mut xx = vec![0.0; stations.len()];
@@ -80,41 +80,13 @@ fn run_test(name: &str, ddl: f64, bordering: bool, expected_status: Status) {
             xx[i] = args.coords[0];
             yy[i] = args.coords[1];
         }
-        curve.draw(&xx, &yy);
 
-        // draw numerical solution
-        let mut curve_num = Curve::new();
-        curve_num
-            .set_label("numerical")
-            .set_line_style("-")
-            .set_line_color("green")
-            .set_marker_style("o")
-            .set_marker_color("red")
-            .set_marker_line_color("red");
-        curve_num.draw(uu0, uu1);
-
-        // draw predictor points
-        let mut predictor_curve = Curve::new();
-        predictor_curve
-            .set_line_style("None")
-            .set_marker_style("*")
-            .set_marker_color("magenta")
-            .set_marker_line_color("magenta");
-        predictor_curve.draw(&u0_predictor, &u1_predictor);
-
-        // draw tangent vectors
-        let mut arrows = Canvas::new();
-        arrows.set_arrow_scale(10.0).set_edge_color("None").set_face_color("black");
-        for i in 0..uu0.len() {
-            let dds = stepsizes[i];
-            let xf = uu0[i] + dds * du0ds[i];
-            let yf = uu1[i] + dds * du1ds[i];
-            arrows.draw_arrow(uu0[i], uu1[i], xf, yf);
-        }
+        // plot
+        let mut fig = Figure::new(600.0, 600.0);
+        let ax = fig.axes(0, 0);
 
         // draw hyperplanes
-        let mut hyperplanes = Curve::new();
-        hyperplanes.set_line_style("--").set_line_color("#d0d0d0");
+        let hyperplane_color = Color::new(0xd0, 0xd0, 0xd0);
         for i in 0..uu0.len() {
             let dds = stepsizes[i];
             let xa = uu0[i] + dds * du0ds[i];
@@ -122,22 +94,36 @@ fn run_test(name: &str, ddl: f64, bordering: bool, expected_status: Status) {
             let phi = f64::atan2(du1ds[i], du0ds[i]);
             let xb = xa - f64::sin(phi);
             let yb = ya + f64::cos(phi);
-            let ep = RayEndpoint::Coords(xb, yb);
-            hyperplanes.draw_ray(xa, ya, ep);
+            ax.ray(xa, ya, RayEndpoint::Coords(xb, yb)).dashed().color(hyperplane_color);
         }
 
-        // plot
-        let mut plot = Plot::new();
-        plot.set_labels("$u_1$", "$u_2$")
-            .add(&hyperplanes)
-            .add(&predictor_curve)
-            .add(&curve)
-            .add(&curve_num)
-            .add(&arrows)
-            .set_range(-0.1, 2.7, -0.1, 1.2)
-            .set_equal_axes(true)
-            .set_figure_size_points(600.0, 600.0)
-            .save(&format!("/tmp/russell_nonlin/{}.svg", name))
-            .unwrap()
+        // draw predictor points
+        let magenta = Color::parse("magenta").unwrap();
+        ax.scatter(&u0_predictor, &u1_predictor).marker(Marker::Star).color(magenta);
+
+        // draw B-spline curve
+        ax.plot(&xx, &yy);
+
+        // draw numerical solution
+        let green = Color::parse("green").unwrap();
+        let red = Color::parse("red").unwrap();
+        ax.plot(uu0, uu1)
+            .label("numerical")
+            .color(green)
+            .marker(Marker::Circle)
+            .marker_fill(red)
+            .marker_edge_color(red);
+
+        // draw tangent vectors
+        for i in 0..uu0.len() {
+            let dds = stepsizes[i];
+            let xf = uu0[i] + dds * du0ds[i];
+            let yf = uu1[i] + dds * du1ds[i];
+            ax.annotate_arrow([uu0[i], uu1[i]], [xf, yf]).color(Color::BLACK);
+        }
+
+        ax.labels("$u_1$", "$u_2$").range(-0.1, 2.7, -0.1, 1.2).equal_axes(true);
+        std::fs::create_dir_all("/tmp/russell_nonlin").unwrap();
+        fig.save(Path::new(&format!("/tmp/russell_nonlin/{}.svg", name))).unwrap();
     }
 }

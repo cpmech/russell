@@ -1,7 +1,8 @@
-use plotpy::{Canvas, Curve, Plot, RayEndpoint, linspace};
+use figsvg::{Color, Figure, GRAY_MID, Marker, RayEndpoint, linspace};
 use russell_lab::math::{NAPIER, SQRT_2};
 use russell_lab::{approx_eq, array_approx_eq};
 use russell_nonlin::{Config, DeltaLambda, IniDir, Method, Output, Samples, Solver, Status, Stop};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 const NAME: &str = "test_arc_one_eq_with_fold";
@@ -160,45 +161,31 @@ fn test_arc_one_eq_with_fold_2() {
 }
 
 fn do_plot(index: usize, lambda_ana: impl Fn(f64) -> f64, uu: &[f64], ll: &[f64], hh: &[f64], duds: &[f64], dlds: &[f64]) {
-    let mut curve_ana = Curve::new();
-    curve_ana.set_label("analytical");
     let uu_ana = linspace(0.0, 3.0, 101);
-    let ll_ana = uu_ana.iter().map(|&u| lambda_ana(u)).collect();
-    curve_ana.draw(&uu_ana, &ll_ana);
+    let ll_ana: Vec<f64> = uu_ana.iter().map(|&u| lambda_ana(u)).collect();
 
-    let mut curve_num = Curve::new();
-    curve_num.set_label("numerical").set_line_style("None").set_marker_style("o");
-    curve_num.draw(&uu, &ll);
+    let mut fig = Figure::new(800.0, 800.0);
+    let ax = fig.axes(0, 0);
 
-    let mut arrows = Canvas::new();
-    arrows.set_arrow_scale(10.0).set_edge_color("None").set_face_color("black");
-    for i in 0..uu.len() {
-        let xf = uu[i] + hh[i] * duds[i];
-        let yf = ll[i] + hh[i] * dlds[i];
-        arrows.draw_arrow(uu[i], ll[i], xf, yf);
-    }
-
-    let mut hyperplanes = Curve::new();
-    hyperplanes.set_line_style("--").set_line_color("gray");
     for i in 0..uu.len() {
         let xa = uu[i] + hh[i] * duds[i];
         let ya = ll[i] + hh[i] * dlds[i];
         let phi = f64::atan2(dlds[i], duds[i]);
         let xb = xa - f64::sin(phi);
         let yb = ya + f64::cos(phi);
-        let ep = RayEndpoint::Coords(xb, yb);
-        hyperplanes.draw_ray(xa, ya, ep);
+        ax.ray(xa, ya, RayEndpoint::Coords(xb, yb)).dashed().color(GRAY_MID);
     }
 
-    let mut plot = Plot::new();
-    plot.set_labels("$u$", "$\\lambda$")
-        .add(&hyperplanes)
-        .add(&curve_ana)
-        .add(&curve_num)
-        .add(&arrows)
-        .set_range(-0.1, 3.1, -0.1, 1.0)
-        .set_equal_axes(true)
-        .set_figure_size_points(800.0, 800.0)
-        .save(&format!("/tmp/russell_nonlin/{}_{}.svg", NAME, index))
-        .unwrap()
+    ax.plot(&uu_ana, &ll_ana).label("analytical");
+    ax.scatter(uu, ll).label("numerical").marker(Marker::Circle);
+
+    for i in 0..uu.len() {
+        let xf = uu[i] + hh[i] * duds[i];
+        let yf = ll[i] + hh[i] * dlds[i];
+        ax.annotate_arrow([uu[i], ll[i]], [xf, yf]).color(Color::BLACK);
+    }
+
+    ax.labels("$u$", "$\\lambda$").range(-0.1, 3.1, -0.1, 1.0).equal_axes(true);
+    std::fs::create_dir_all("/tmp/russell_nonlin").unwrap();
+    fig.save(Path::new(&format!("/tmp/russell_nonlin/{}_{}.svg", NAME, index))).unwrap();
 }

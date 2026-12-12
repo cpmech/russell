@@ -1,8 +1,13 @@
-use plotpy::{Plot, Surface};
+use figsvg::{Figure, STEEL_BLUE, TERRACOTTA};
 use russell_lab::approx_eq;
 use russell_ode::{Method, OdeSolver, Params, Samples};
 use serde::Deserialize;
-use std::{env, fs::File, io::BufReader, path::Path};
+use std::{
+    env,
+    fs::{self, File},
+    io::BufReader,
+    path::Path,
+};
 
 const SAVE_FIGURE: bool = false;
 
@@ -44,15 +49,8 @@ fn test_radau5_brusselator_pde() {
     approx_eq(vv[m_mid], math.vv[ij_mid][ij_mid], 1e-7);
 
     if SAVE_FIGURE {
+        fs::create_dir_all("/tmp/russell_ode").unwrap();
         let plot = |v_field: bool| {
-            let mut surf1 = Surface::new();
-            let mut surf2 = Surface::new();
-            surf1.set_with_surface(false).set_with_wireframe(true).set_wire_line_style("--");
-            surf2
-                .set_with_surface(false)
-                .set_with_wireframe(true)
-                .set_wire_line_style("-")
-                .set_wire_line_color("red");
             let mut grid_x = vec![vec![0.0; npoint]; npoint];
             let mut grid_y = vec![vec![0.0; npoint]; npoint];
             let mut grid_z = vec![vec![0.0; npoint]; npoint];
@@ -68,23 +66,19 @@ fn test_radau5_brusselator_pde() {
                     grid_z[col][row] = yy[m];
                 }
             });
-            surf1.draw(&grid_x, &grid_y, &grid_z);
-            if v_field {
-                surf2.draw(&math.xx, &math.yy, &math.vv);
-            } else {
-                surf2.draw(&math.xx, &math.yy, &math.uu);
+            let z_ref = if v_field { &math.vv } else { &math.uu };
+            let field = if v_field { "v" } else { "u" };
+            let field_upper = field.to_uppercase();
+            let mut fig = Figure::new(600.0, 600.0);
+            {
+                let ax = fig.axes_3d(0, 0);
+                ax.surface(&grid_x, &grid_y, &grid_z).color(STEEL_BLUE).wireframe(true).edge_width(0.6);
+                ax.surface(&math.xx, &math.yy, z_ref).color(TERRACOTTA).wireframe(true).edge_width(0.8);
+                ax.triad([0.0, 0.0, 0.0], 0.25).labels("$x$", "$y$", &format!("${}$", field_upper));
+                ax.camera(30.0, 210.0).title(&format!("{} @ t = {}", field_upper, t1));
             }
-            let mut plot = Plot::new();
-            let field = if v_field { "v".to_string() } else { "u".to_string() };
             let path = format!("/tmp/russell_ode/test_radau5_brusselator_pde_{}.svg", field);
-            plot.add(&surf1)
-                .add(&surf2)
-                .set_title(&format!("{} @ t = {}", field.to_uppercase(), t1))
-                .set_label_z(&field.to_uppercase())
-                .set_save_pad_inches(0.3)
-                .set_figure_size_points(600.0, 600.0)
-                .save(&path)
-                .unwrap();
+            fig.save(Path::new(&path)).unwrap();
         };
         plot(false);
         plot(true);

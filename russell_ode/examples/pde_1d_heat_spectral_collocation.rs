@@ -1,8 +1,10 @@
-use plotpy::{Curve, Plot, SuperTitleParams};
+use figsvg::{Axes, FOREST, Figure, LegendPos, LineStyle, Marker, STEEL_BLUE, TERRACOTTA};
 use russell_lab::algo::{InterpGrid, InterpLagrange, InterpParams};
 use russell_lab::math::{GOLDEN_RATIO, PI};
 use russell_lab::{StrError, Vector, mat_vec_mul};
 use russell_ode::{Method, NoArgs, OdeSolver, Params, System};
+use std::fs;
+use std::path::Path;
 
 const PATH_KEY: &str = "/tmp/russell_ode/pde_1d_heat_spectral_collocation";
 
@@ -125,23 +127,22 @@ fn run(
 
     // plot the results @ t1
     if do_plot {
-        let mut curve1 = Curve::new();
-        let mut curve2 = Curve::new();
         let xx_ana = Vector::linspace(-1.0, 1.0, 201)?;
         let uu_ana = xx_ana.get_mapped(|x| f(x, aa).unwrap());
-        curve1.draw(xx_ana.as_data(), uu_ana.as_data());
-        curve2
-            .set_line_style("None")
-            .set_marker_style("o")
-            .set_marker_void(true)
-            .draw(xx.as_data(), uu.as_data());
-        let mut plot = Plot::new();
+        let mut ax = Axes::new();
+        ax.plot(xx_ana.as_data(), uu_ana.as_data()).color(STEEL_BLUE);
+        ax.scatter(xx.as_data(), uu.as_data())
+            .color(TERRACOTTA)
+            .marker(Marker::Circle)
+            .marker_hollow(true);
+        ax.grid_and_labels("$x$", "$u(x)$");
         let gt = format!("{:?}", grid_type);
-        let path = format!("{}_nn{}_{}.svg", PATH_KEY, nn, gt.to_lowercase(),);
-        plot.add(&curve1)
-            .add(&curve2)
-            .grid_and_labels("$x$", "$u(x)$")
-            .save(path.as_str())?;
+        let path = format!("{}_nn{}_{}.svg", PATH_KEY, nn, gt.to_lowercase());
+        if let Some(parent) = Path::new(&path).parent() {
+            fs::create_dir_all(parent).map_err(|_| "cannot create output directory")?;
+        }
+        ax.save(Path::new(&path), 600.0, 400.0)
+            .map_err(|_| "cannot save figure")?;
     }
     Ok((err_f, err_g, err_h))
 }
@@ -157,28 +158,15 @@ fn main() -> Result<(), StrError> {
 
     // error analysis
     println!("\n... error analysis ...");
-    let mut curve_f = Curve::new();
-    let mut curve_g = Curve::new();
-    let mut curve_h = Curve::new();
+    let mut ax_f = Axes::new();
+    let mut fig = Figure::new(400.0, 600.0);
+    fig.grid(3, 1);
     for grid_type in &grid_types {
         let gt = format!("{:?}", grid_type);
-        curve_f.set_label(&gt);
-        match grid_type {
-            InterpGrid::Uniform => {
-                curve_f.set_line_style(":");
-                curve_g.set_line_style(":");
-                curve_h.set_line_style(":");
-            }
-            InterpGrid::ChebyshevGauss => {
-                curve_f.set_line_style("--");
-                curve_g.set_line_style("--");
-                curve_h.set_line_style("--");
-            }
-            InterpGrid::ChebyshevGaussLobatto => {
-                curve_f.set_line_style("-");
-                curve_g.set_line_style("-");
-                curve_h.set_line_style("-");
-            }
+        let (style, color) = match grid_type {
+            InterpGrid::Uniform => (LineStyle::Dotted, STEEL_BLUE),
+            InterpGrid::ChebyshevGauss => (LineStyle::Dashed, TERRACOTTA),
+            InterpGrid::ChebyshevGaussLobatto => (LineStyle::Solid, FOREST),
         };
         let mut nn_values = Vec::new();
         let mut ef_values = Vec::new();
@@ -191,38 +179,23 @@ fn main() -> Result<(), StrError> {
             eg_values.push(err_g);
             eh_values.push(err_h);
         }
-        curve_f.draw(&nn_values, &ef_values);
-        curve_g.draw(&nn_values, &eg_values);
-        curve_h.draw(&nn_values, &eh_values);
-        let mut plot_f = Plot::new();
-        plot_f
-            .set_log_y(true)
-            .add(&curve_f)
-            .legend()
-            .grid_and_labels("$N$", "$err(u)$")
-            .set_figure_size_points(GOLDEN_RATIO * 250.0, 250.0)
-            .save(format!("{}_f_errors.svg", PATH_KEY).as_str())?;
-        let mut plot = Plot::new();
-        let mut spp = SuperTitleParams::new();
-        spp.set_y(0.95);
-        plot.set_subplot(3, 1, 1)
-            .set_log_y(true)
-            .add(&curve_f)
-            .legend()
-            .grid_and_labels("$N$", "$err(f)$")
-            .set_subplot(3, 1, 2)
-            .set_log_y(true)
-            .add(&curve_g)
-            .legend()
-            .grid_and_labels("$N$", "$err(g)$")
-            .set_subplot(3, 1, 3)
-            .set_log_y(true)
-            .add(&curve_h)
-            .legend()
-            .grid_and_labels("$N$", "$err(h)$")
-            .set_figure_size_points(400.0, 600.0)
-            .save(format!("{}_errors.svg", PATH_KEY).as_str())?;
+        ax_f.plot(&nn_values, &ef_values).label(&gt).color(color).style(style);
+        fig.axes(0, 0).plot(&nn_values, &ef_values).label(&gt).color(color).style(style);
+        fig.axes(1, 0).plot(&nn_values, &eg_values).label(&gt).color(color).style(style);
+        fig.axes(2, 0).plot(&nn_values, &eh_values).label(&gt).color(color).style(style);
     }
+    ax_f.log_y(true).grid_and_labels("$N$", "$err(u)$").legend(LegendPos::Best);
+    fig.axes(0, 0).log_y(true).grid_and_labels("$N$", "$err(f)$").legend(LegendPos::Best);
+    fig.axes(1, 0).log_y(true).grid_and_labels("$N$", "$err(g)$").legend(LegendPos::Best);
+    fig.axes(2, 0).log_y(true).grid_and_labels("$N$", "$err(h)$").legend(LegendPos::Best);
+    let path_f = format!("{}_f_errors.svg", PATH_KEY);
+    let path_all = format!("{}_errors.svg", PATH_KEY);
+    if let Some(parent) = Path::new(&path_f).parent() {
+        fs::create_dir_all(parent).map_err(|_| "cannot create output directory")?;
+    }
+    ax_f.save(Path::new(&path_f), GOLDEN_RATIO * 250.0, 250.0)
+        .map_err(|_| "cannot save figure")?;
+    fig.save(Path::new(&path_all)).map_err(|_| "cannot save figure")?;
     println!("... done ...");
     Ok(())
 }

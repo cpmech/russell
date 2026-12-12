@@ -187,10 +187,11 @@ impl<'a> Model<'a> {
 #[cfg(test)]
 mod tests {
     use super::{Dahlquist, Model, ModelType};
-    use plotpy::{Curve, Plot, linspace};
+    use figsvg::{Color, Figure, Marker, linspace};
     use russell_lab::approx_eq;
     use russell_ode::Method;
     use std::collections::HashMap;
+    use std::path::Path;
 
     const SAVE_FIGURE: bool = false;
 
@@ -214,79 +215,40 @@ mod tests {
 
         // Generate the plot
         if SAVE_FIGURE {
-            // Fine y(x) curve
+            // Fine y(x) curve and continuous modulus
             let xx_fine = linspace(0.0, 0.5, 101);
             let yy_fine = xx_fine.iter().map(|&x| Dahlquist::analytical_y(lambda, x)).collect::<Vec<_>>();
-            let mut curve_fine = Curve::new();
-            curve_fine.set_label("Analytical Solution").draw(&xx_fine, &yy_fine);
-
-            // ODE solution
-            let mut curve_ode = Curve::new();
-            curve_ode
-                .set_label(&format!("{:?} solution", method))
-                .set_line_style("--")
-                .draw(&xx, &yy_ode);
-
-            // Continuous modulus curve
             let com_list = xx_fine
                 .iter()
                 .enumerate()
                 .map(|(i, &x)| model.continuous_modulus(x, yy_fine[i]))
                 .collect::<Vec<_>>();
-            let mut curve_com = Curve::new();
-            curve_com.set_label("Continuous Modulus").draw(&xx_fine, &com_list);
 
-            // Backward Euler curve y(x)
-            let mut curve = Curve::new();
-            curve
-                .set_label("Backward Euler")
-                .set_line_style("None")
-                .set_marker_style("o")
-                .draw(&xx, &yy);
+            let mut fig = Figure::new(800.0, 300.0);
+            fig.grid(1, 2);
 
-            // Consistent tangent modulus curve
-            let mut curve_ctm = Curve::new();
-            curve_ctm
-                .set_label("Consistent Tangent Modulus")
-                .set_line_style("None")
-                .set_marker_style("o")
-                .draw(&xx, &ctm_list);
+            let ax = fig.axes(0, 0);
+            ax.plot(&xx_fine, &yy_fine).label("Analytical Solution");
+            ax.plot(&xx, &yy_ode).label(&format!("{:?} solution", method)).dashed();
+            ax.scatter(&xx, &yy).label("Backward Euler").marker(Marker::Circle);
+            ax.grid_labels_legend("x", "y");
 
-            // Numerical consistent tangent modulus curve (BE version)
-            let mut curve_ctm_num = Curve::new();
-            curve_ctm_num
-                .set_label("Numerical CTM (BE)")
-                .set_line_style("None")
-                .set_marker_void(true)
-                .set_marker_size(5.0)
-                .set_marker_style("o")
-                .set_marker_line_color("black")
-                .draw(&xx, &num_ctm_list);
+            let ax = fig.axes(0, 1);
+            ax.plot(&xx_fine, &com_list).label("Continuous Modulus");
+            ax.scatter(&xx, &ctm_list).label("Consistent Tangent Modulus").marker(Marker::Circle);
+            ax.scatter(&xx, &num_ctm_list)
+                .label("Numerical CTM (BE)")
+                .marker(Marker::Circle)
+                .marker_hollow(true)
+                .marker_size(5.0)
+                .marker_edge_color(Color::BLACK);
+            ax.scatter(&xx, &num_ctm_ode_list)
+                .label(&format!("Numerical CTM ({:?})", method))
+                .marker(Marker::Star);
+            ax.grid_labels_legend("x", "D");
 
-            // Numerical consistent tangent modulus curve (ODE version)
-            let mut curve_ctm_ode_num = Curve::new();
-            curve_ctm_ode_num
-                .set_label(&format!("Numerical CTM ({:?})", method))
-                .set_line_style("None")
-                .set_marker_style("*")
-                .draw(&xx, &num_ctm_ode_list);
-
-            // Generate the plot
-            let mut plot = Plot::new();
-            plot.set_subplot(1, 2, 1)
-                .add(&curve_fine)
-                .add(&curve_ode)
-                .add(&curve)
-                .grid_labels_legend("x", "y")
-                .set_subplot(1, 2, 2)
-                .add(&curve_com)
-                .add(&curve_ctm)
-                .add(&curve_ctm_num)
-                .add(&curve_ctm_ode_num)
-                .grid_labels_legend("x", "D")
-                .set_figure_size_points(800.0, 300.0)
-                .save("/tmp/consistent_tangent/test_dahlquist.svg")
-                .unwrap();
+            std::fs::create_dir_all("/tmp/consistent_tangent").unwrap();
+            fig.save(Path::new("/tmp/consistent_tangent/test_dahlquist.svg")).unwrap();
         }
 
         // Check the results against Mathematica results
@@ -352,71 +314,34 @@ mod tests {
 
         // Generate the plot
         if SAVE_FIGURE {
-            let mut curve_ref = Curve::new();
-            curve_ref.set_label("Mathematica").draw(&MATHEMATICA_XX, &MATHEMATICA_YY);
+            let mut fig = Figure::new(800.0, 300.0);
+            fig.grid(1, 2);
 
-            // ODE solution
-            let mut curve_ode = Curve::new();
-            curve_ode
-                .set_label(&format!("{:?} solution", method))
-                .set_line_style("--")
-                .draw(&xx, &yy_ode);
+            let ax = fig.axes(0, 0);
+            ax.plot(&MATHEMATICA_XX, &MATHEMATICA_YY).label("Mathematica");
+            ax.plot(&xx, &yy_ode).label(&format!("{:?} solution", method)).dashed();
+            ax.scatter(&xx, &yy).label("Backward Euler").marker(Marker::Circle).marker_size(3.5);
+            ax.grid_labels_legend("x", "y");
 
-            // Backward Euler curve y(x)
-            let mut curve = Curve::new();
-            curve
-                .set_label("Backward Euler")
-                .set_line_style("None")
-                .set_marker_style(".")
-                .draw(&xx, &yy);
+            let ax = fig.axes(0, 1);
+            ax.plot(&xx, &com_list).label("Continuous Modulus");
+            ax.scatter(&xx, &ctm_list)
+                .label("Consistent Tangent Modulus")
+                .marker(Marker::Circle)
+                .marker_size(3.5);
+            ax.scatter(&xx, &num_ctm_list)
+                .label("Numerical CTM (BE)")
+                .marker(Marker::Circle)
+                .marker_hollow(true)
+                .marker_size(5.0)
+                .marker_edge_color(Color::BLACK);
+            ax.scatter(&xx, &num_ctm_ode_list)
+                .label(&format!("Numerical CTM ({:?})", method))
+                .marker(Marker::Star);
+            ax.grid_labels_legend("x", "D");
 
-            // Continuous modulus curve
-            let mut curve_com = Curve::new();
-            curve_com.set_label("Continuous Modulus").draw(&xx, &com_list);
-
-            // Consistent tangent modulus curve
-            let mut curve_ctm = Curve::new();
-            curve_ctm
-                .set_label("Consistent Tangent Modulus")
-                .set_line_style("None")
-                .set_marker_style(".")
-                .draw(&xx, &ctm_list);
-
-            // Numerical consistent tangent modulus curve (BE version)
-            let mut curve_ctm_num = Curve::new();
-            curve_ctm_num
-                .set_label("Numerical CTM (BE)")
-                .set_line_style("None")
-                .set_marker_void(true)
-                .set_marker_size(5.0)
-                .set_marker_style("o")
-                .set_marker_line_color("black")
-                .draw(&xx, &num_ctm_list);
-
-            // Numerical consistent tangent modulus curve (ODE version)
-            let mut curve_ctm_ode_num = Curve::new();
-            curve_ctm_ode_num
-                .set_label(&format!("Numerical CTM ({:?})", method))
-                .set_line_style("None")
-                .set_marker_style("*")
-                .draw(&xx, &num_ctm_ode_list);
-
-            // Generate the plot
-            let mut plot = Plot::new();
-            plot.set_subplot(1, 2, 1)
-                .add(&curve_ref)
-                .add(&curve_ode)
-                .add(&curve)
-                .grid_labels_legend("x", "y")
-                .set_subplot(1, 2, 2)
-                .add(&curve_com)
-                .add(&curve_ctm)
-                .add(&curve_ctm_num)
-                .add(&curve_ctm_ode_num)
-                .grid_labels_legend("x", "D")
-                .set_figure_size_points(800.0, 300.0)
-                .save(&format!("/tmp/ctm_demo/{}.svg", name))
-                .unwrap();
+            std::fs::create_dir_all("/tmp/ctm_demo").unwrap();
+            fig.save(Path::new(&format!("/tmp/ctm_demo/{}.svg", name))).unwrap();
         }
 
         // Check the results against Mathematica results
@@ -480,63 +405,30 @@ mod tests {
 
         // Generate the plot
         if SAVE_FIGURE {
-            // ODE solution
-            let mut curve_ode = Curve::new();
-            curve_ode
-                .set_label(&format!("{:?} solution", method))
-                .set_line_style("--")
-                .draw(&xx, &yy_ode);
+            let mut fig = Figure::new(800.0, 300.0);
+            fig.grid(1, 2);
 
-            // Backward Euler curve y(x)
-            let mut curve = Curve::new();
-            curve.set_label("Backward Euler").set_marker_style("o").draw(&xx, &yy);
+            let ax = fig.axes(0, 0);
+            ax.plot(&xx, &yy_ode).label(&format!("{:?} solution", method)).dashed();
+            ax.plot(&xx, &yy).label("Backward Euler").marker(Marker::Circle);
+            ax.grid_labels_legend("x", "y");
 
-            // Continuous modulus curve
-            let mut curve_com = Curve::new();
-            curve_com.set_label("Continuous Modulus").draw(&xx, &com_list);
+            let ax = fig.axes(0, 1);
+            ax.plot(&xx, &com_list).label("Continuous Modulus");
+            ax.scatter(&xx, &ctm_list).label("Consistent Tangent Modulus").marker(Marker::Circle);
+            ax.scatter(&xx, &num_ctm_list)
+                .label("Numerical CTM (BE)")
+                .marker(Marker::Circle)
+                .marker_hollow(true)
+                .marker_size(5.0)
+                .marker_edge_color(Color::BLACK);
+            ax.scatter(&xx, &num_ctm_ode_list)
+                .label(&format!("Numerical CTM ({:?})", method))
+                .marker(Marker::Star);
+            ax.grid_labels_legend("x", "D");
 
-            // Consistent tangent modulus curve
-            let mut curve_ctm = Curve::new();
-            curve_ctm
-                .set_label("Consistent Tangent Modulus")
-                .set_line_style("None")
-                .set_marker_style("o")
-                .draw(&xx, &ctm_list);
-
-            // Numerical consistent tangent modulus curve (BE version)
-            let mut curve_ctm_num = Curve::new();
-            curve_ctm_num
-                .set_label("Numerical CTM (BE)")
-                .set_line_style("None")
-                .set_marker_void(true)
-                .set_marker_size(5.0)
-                .set_marker_style("o")
-                .set_marker_line_color("black")
-                .draw(&xx, &num_ctm_list);
-
-            // Numerical consistent tangent modulus curve (ODE version)
-            let mut curve_ctm_ode_num = Curve::new();
-            curve_ctm_ode_num
-                .set_label(&format!("Numerical CTM ({:?})", method))
-                .set_line_style("None")
-                .set_marker_style("*")
-                .draw(&xx, &num_ctm_ode_list);
-
-            // Generate the plot
-            let mut plot = Plot::new();
-            plot.set_subplot(1, 2, 1)
-                .add(&curve_ode)
-                .add(&curve)
-                .grid_labels_legend("x", "y")
-                .set_subplot(1, 2, 2)
-                .add(&curve_com)
-                .add(&curve_ctm)
-                .add(&curve_ctm_num)
-                .add(&curve_ctm_ode_num)
-                .grid_labels_legend("x", "D")
-                .set_figure_size_points(800.0, 300.0)
-                .save("/tmp/ctm_demo/test_hardening_softening_coarse.svg")
-                .unwrap();
+            std::fs::create_dir_all("/tmp/ctm_demo").unwrap();
+            fig.save(Path::new("/tmp/ctm_demo/test_hardening_softening_coarse.svg")).unwrap();
         }
 
         // Compare the consistent tangent moduli

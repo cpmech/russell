@@ -1,6 +1,7 @@
-use plotpy::{Contour, Curve, Plot, Surface};
+use figsvg::{Axes, CRIMSON, Color, Figure, Marker, OCHRE};
 use russell_lab::approx_eq;
 use russell_pde::{ProblemSamples, Spc2d, SpcMap2d, StrError, TransfiniteSamples};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 
@@ -32,13 +33,12 @@ fn test_2d_prob06_spc() -> Result<(), StrError> {
 
     // plot results
     if SAVE_FIGURE {
-        let fn_a = "/tmp/russell_pde/test_2d_prob06_spc_a.svg".to_string();
-        let fn_b = "/tmp/russell_pde/test_2d_prob06_spc_b.svg".to_string();
-        let mut points = Curve::new();
-        let mut surf_num = Surface::new();
-        let mut surf_ana = Surface::new();
-        let mut contour_num = Contour::new();
-        let mut contour_ana = Contour::new();
+        let fn_a = "/tmp/russell_pde/test_2d_prob06_spc_a.svg";
+        let fn_b = "/tmp/russell_pde/test_2d_prob06_spc_b.svg";
+        let mut xs = vec![0.0; nx];
+        let mut ys = vec![0.0; ny];
+        let mut zz_num_flat = vec![0.0; nx * ny];
+        let mut zz_ana_flat = vec![0.0; nx * ny];
         let mut xx = vec![vec![0.0; nx]; ny];
         let mut yy = vec![vec![0.0; nx]; ny];
         let mut zz_num = vec![vec![0.0; nx]; ny];
@@ -48,6 +48,10 @@ fn test_2d_prob06_spc() -> Result<(), StrError> {
         spc.for_each_coord(|m, x, y| {
             let row = m / nx;
             let col = m % nx;
+            xs[col] = x;
+            ys[row] = y;
+            zz_num_flat[m] = a[m];
+            zz_ana_flat[m] = analytical(x, y);
             xx[row][col] = x;
             yy[row][col] = y;
             zz_num[row][col] = a[m];
@@ -55,52 +59,32 @@ fn test_2d_prob06_spc() -> Result<(), StrError> {
             xx_serial.push(x);
             yy_serial.push(y);
         });
-        points
-            .set_line_style("None")
-            .set_marker_size(2.0)
-            .set_marker_style(".")
-            .set_marker_color("red")
-            .set_marker_line_color("red")
-            .draw(&xx_serial, &yy_serial);
-        contour_num
-            .set_colors(&["None"])
-            .set_no_colorbar(true)
-            .set_line_color("black")
-            .set_line_width(5.0)
-            .set_line_style("-")
-            .draw(&xx, &yy, &zz_num);
-        contour_ana
-            .set_colors(&["None"])
-            .set_no_colorbar(true)
-            .set_no_labels(true)
-            .set_line_color("orange")
-            .set_line_style("-")
-            .draw(&xx, &yy, &zz_ana);
-        surf_num
-            .set_with_surface(false)
-            .set_with_wireframe(false)
-            .set_point_style(".")
-            .set_with_points(true)
-            .set_point_color("black")
-            .set_point_size(70.0)
-            .set_wire_line_width(1.0)
-            .set_wire_line_color("black")
-            .draw(&xx, &yy, &zz_num);
-        surf_ana
-            .set_with_surface(false)
-            .set_with_wireframe(true)
-            .set_wire_line_width(2.0)
-            .set_wire_line_color("orange")
-            .draw(&xx, &yy, &zz_ana);
-        let mut plot = Plot::new();
-        plot.add(&contour_num)
-            .add(&contour_ana)
-            .add(&points)
-            .set_equal_axes(true)
-            .set_figure_size_points(600.0, 600.0)
-            .save(&fn_a)
-            .unwrap();
-        plot.add(&surf_ana).add(&surf_num).set_figure_size_points(600.0, 600.0).save(&fn_b)?;
+
+        let mut ax = Axes::new();
+        ax.contour(&xs, &ys, &zz_num_flat)
+            .filled(false)
+            .lines(true)
+            .colorbar(false)
+            .line_color(Color::BLACK)
+            .line_width(4.0);
+        ax.contour(&xs, &ys, &zz_ana_flat)
+            .filled(false)
+            .lines(true)
+            .colorbar(false)
+            .line_color(OCHRE)
+            .line_width(1.5);
+        ax.scatter(&xx_serial, &yy_serial).color(CRIMSON).marker(Marker::Circle).marker_size(2.5);
+        ax.equal_axes(true);
+
+        std::fs::create_dir_all("/tmp/russell_pde").map_err(|_| "failed to create output directory")?;
+        ax.save(Path::new(fn_a), 600.0, 600.0).map_err(|_| "failed to save figure")?;
+
+        let mut fig = Figure::new(600.0, 600.0);
+        let ax3d = fig.axes_3d(0, 0);
+        ax3d.surface(&xx, &yy, &zz_ana).color(OCHRE).wireframe(true).edge_width(1.8);
+        ax3d.surface(&xx, &yy, &zz_num).color(Color::BLACK).wireframe(true).edge_width(0.9);
+        ax3d.camera(30.0, 45.0);
+        fig.save(Path::new(fn_b)).map_err(|_| "failed to save figure")?;
     }
     Ok(())
 }

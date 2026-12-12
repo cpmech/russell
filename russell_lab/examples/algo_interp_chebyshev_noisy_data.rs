@@ -1,5 +1,6 @@
-use plotpy::{Curve, Legend, Plot};
+use figsvg::{Axes, LegendPos, Marker};
 use russell_lab::*;
+use std::path::Path;
 
 fn main() -> Result<(), StrError> {
     // generate data with noise
@@ -30,31 +31,21 @@ fn main() -> Result<(), StrError> {
     let xx = Vector::linspace(xa, xb, 201).unwrap();
     let yy_ana = xx.get_mapped(generator);
     let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-    let mut curve_ana = Curve::new();
-    let mut curve_int = Curve::new();
-    let mut curve_dat = Curve::new();
-    curve_ana.set_label("generator");
-    curve_int
-        .set_label(&format!("interpolated,N={}", nn))
-        .set_line_style(":")
-        .set_marker_style(".")
-        .set_marker_every(5);
-    curve_dat.set_label("noisy data").set_line_style("None").set_marker_style("+");
-    curve_ana.draw(xx.as_data(), yy_ana.as_data());
-    curve_int.draw(xx.as_data(), yy_int.as_data());
-    curve_dat.draw(xx_dat.as_data(), uu.as_data());
-    let mut plot = Plot::new();
-    let mut legend = Legend::new();
-    legend.set_num_col(4);
-    legend.set_outside(true);
-    legend.draw();
-    plot.add(&curve_ana)
-        .add(&curve_int)
-        .add(&curve_dat)
-        .add(&legend)
-        .set_cross(0.0, 0.0, "gray", "-", 1.5)
-        .grid_and_labels("x", "f(x)")
-        .save("/tmp/russell_lab/algo_interp_chebyshev_noisy_data.svg")
-        .unwrap();
+    let mut ax = Axes::new();
+    ax.plot(xx.as_data(), yy_ana.as_data()).label("generator");
+    ax.plot(xx.as_data(), yy_int.as_data())
+        .label(&format!("interpolated, N={}", nn))
+        .dotted()
+        .marker(Marker::Circle)
+        .marker_size(3.0)
+        .marker_every(5);
+    ax.scatter(xx_dat.as_data(), uu.as_data()).label("noisy data").marker(Marker::Plus);
+    ax.cross(0.0, 0.0)
+        .grid_and_labels("$x$", "$f(x)$")
+        .legend(LegendPos::OutsideTop)
+        .num_col(4);
+    std::fs::create_dir_all("/tmp/russell_lab").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new("/tmp/russell_lab/algo_interp_chebyshev_noisy_data.svg"), 440.0, 300.0)
+        .map_err(|_| "cannot save figure")?;
     Ok(())
 }

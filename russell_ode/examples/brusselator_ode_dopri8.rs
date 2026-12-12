@@ -1,8 +1,13 @@
-use plotpy::{Curve, Plot};
+use figsvg::{Axes, LegendPos, Marker, STEEL_BLUE, TERRACOTTA};
 use russell_lab::StrError;
 use russell_ode::prelude::*;
 use serde::Deserialize;
-use std::{env, fs::File, io::BufReader, path::Path};
+use std::{
+    env,
+    fs::{self, File},
+    io::BufReader,
+    path::Path,
+};
 
 // This example solves the brusselator equation
 //
@@ -46,24 +51,22 @@ fn main() -> Result<(), StrError> {
     let math = ReferenceData::read("data/reference/brusselator_mathematica.json")?;
 
     // plot the results
-    let mut curve1 = Curve::new();
-    let mut curve2 = Curve::new();
-    curve1.set_label("russell");
-    curve2.set_label("mathematica");
-    curve1.draw(out.dense_y(0), out.dense_y(1));
-    curve2.set_marker_style(".").set_line_style("None");
-    curve2.draw(&math.y0, &math.y1);
+    let mut ax = Axes::new();
+    ax.plot(out.dense_y(0), out.dense_y(1)).color(STEEL_BLUE).label("russell");
+    ax.scatter(&math.y0, &math.y1)
+        .color(TERRACOTTA)
+        .marker(Marker::Circle)
+        .marker_size(2.5)
+        .label("mathematica");
 
     // save figure
-    let mut plot = Plot::new();
-    plot.add(&curve1)
-        .add(&curve2)
-        .legend()
-        .set_title("Brusselator ODE - DoPri8")
-        .set_equal_axes(true)
-        .set_figure_size_points(600.0, 600.0)
+    ax.title("Brusselator ODE - DoPri8")
+        .equal_axes(true)
         .grid_and_labels("$y_0$", "$y_1$")
-        .save("/tmp/russell_ode/brusselator_dopri8.svg")
+        .legend(LegendPos::Best);
+    fs::create_dir_all("/tmp/russell_ode").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new("/tmp/russell_ode/brusselator_dopri8.svg"), 600.0, 600.0)
+        .map_err(|_| "cannot save figure")
 }
 
 #[derive(Deserialize)]

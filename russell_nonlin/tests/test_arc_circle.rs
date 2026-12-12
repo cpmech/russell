@@ -1,6 +1,7 @@
-use plotpy::{Canvas, Curve, Plot, RayEndpoint, linspace};
+use figsvg::{Color, Figure, GRAY_MID, Marker, RayEndpoint, linspace};
 use russell_lab::{approx_eq, math::SQRT_2};
 use russell_nonlin::{Config, DeltaLambda, IniDir, Method, Output, Samples, Solver, Status, Stop};
+use std::path::Path;
 
 const RADIUS: f64 = SQRT_2;
 
@@ -238,39 +239,23 @@ fn test_arc_circle_min_u() {
 }
 
 fn do_plot(name: &str, uu: &[f64], ll: &[f64], duds: &[f64], dlds: &[f64], stepsizes: &[f64]) {
-    // Draw a reference circle
-    let mut circle = Canvas::new();
-    circle.set_edge_color("#00ba7f").set_face_color("None").draw_circle(0.0, 0.0, RADIUS);
+    let mut fig = Figure::new(800.0, 800.0);
+    let ax = fig.axes(0, 0);
 
-    // Draw a tangent line passing through the starting point
-    let mut first_tangent = Canvas::new();
-    first_tangent
-        .set_edge_color("#00ba7f")
-        .set_face_color("None")
-        .draw_polyline(&[[2.0, 0.0], [0.0, 2.0]], false);
+    let ref_green = Color::new(0x00, 0xba, 0x7f);
 
-    // Draw the state points
-    let mut curve = Curve::new();
-    curve.set_line_color("#d60943").set_marker_style(".").draw(&uu, &ll);
+    // Draw a reference circle and tangent line passing through the starting point
+    ax.circle_data([0.0, 0.0], RADIUS).color(ref_green).no_fill();
+    ax.polyline_data(&[[2.0, 0.0], [0.0, 2.0]]).color(ref_green);
+    ax.hline(0.0).color(ref_green).solid().width(1.0);
+    ax.vline(0.0).color(ref_green).solid().width(1.0);
 
     // There are one less arrow than points. Also, the last increment is on the
     // λ axis, i.e., it is not σ, so we cannot calculate the last arrow length.
     let na = uu.len() - 2;
 
-    // Draw arrows
-    let mut arrows = Canvas::new();
-    arrows.set_arrow_scale(15.0).set_edge_color("None").set_face_color("#515151ff");
-    for i in 0..na {
-        let sigma = stepsizes[1 + i]; // the first stepsize is duplicated because of the initial state
-        let xf = uu[i] + sigma * duds[i];
-        let yf = ll[i] + sigma * dlds[i];
-        arrows.draw_arrow(uu[i], ll[i], xf, yf);
-    }
-
     // Note that the hyperplanes are drawn for the predictor points,
     // thus, the hyperplanes do not pass through zero.
-    let mut hyperplanes = Curve::new();
-    hyperplanes.set_line_style("--").set_line_color("gray");
     for i in 0..na {
         let sigma = stepsizes[1 + i]; // the first stepsize is duplicated because of the initial state
         let xa = uu[i] + sigma * duds[i];
@@ -278,24 +263,30 @@ fn do_plot(name: &str, uu: &[f64], ll: &[f64], duds: &[f64], dlds: &[f64], steps
         let phi = f64::atan2(dlds[i], duds[i]);
         let xb = xa - f64::sin(phi);
         let yb = ya + f64::cos(phi);
-        let ep = RayEndpoint::Coords(xb, yb);
-        hyperplanes.draw_ray(xa, ya, ep);
+        ax.ray(xa, ya, RayEndpoint::Coords(xb, yb)).dashed().color(GRAY_MID);
+    }
+
+    // Draw the state points
+    ax.plot(uu, ll)
+        .color(Color::new(0xd6, 0x09, 0x43))
+        .marker(Marker::Circle)
+        .marker_size(3.5);
+
+    // Draw arrows
+    let arrow_gray = Color::new(0x51, 0x51, 0x51);
+    for i in 0..na {
+        let sigma = stepsizes[1 + i]; // the first stepsize is duplicated because of the initial state
+        let xf = uu[i] + sigma * duds[i];
+        let yf = ll[i] + sigma * dlds[i];
+        ax.annotate_arrow([uu[i], ll[i]], [xf, yf]).color(arrow_gray);
     }
 
     // Plot everything
-    let mut plot = Plot::new();
-    plot.set_labels("$u$", "$\\lambda$")
-        .add(&circle)
-        .add(&first_tangent)
-        .add(&hyperplanes)
-        .add(&curve)
-        .add(&arrows)
-        .set_equal_axes(true)
-        .set_cross(0.0, 0.0, "#00ba7f", "-", 1.0)
-        .set_range(-0.1, 0.1 + SQRT_2, -0.1, 0.1 + SQRT_2)
-        .set_figure_size_points(800.0, 800.0)
-        .save(&format!("/tmp/russell_nonlin/{}.svg", name))
-        .unwrap()
+    ax.labels("$u$", "$\\lambda$")
+        .equal_axes(true)
+        .range(-0.1, 0.1 + SQRT_2, -0.1, 0.1 + SQRT_2);
+    std::fs::create_dir_all("/tmp/russell_nonlin").unwrap();
+    fig.save(Path::new(&format!("/tmp/russell_nonlin/{}.svg", name))).unwrap();
 }
 
 fn do_plot_stepsizes(name: &str, stepsizes: &[f64]) {
@@ -303,13 +294,10 @@ fn do_plot_stepsizes(name: &str, stepsizes: &[f64]) {
     let n = hh.len();
     let x = linspace(1.0, n as f64, n);
 
-    let mut curve = Curve::new();
-    curve.set_label("stepsize").set_line_style("-").set_marker_style(".");
-    curve.draw(&x.as_slice(), &hh);
-
-    let mut plot = Plot::new();
-    plot.set_labels("step number", "stepsize $h$")
-        .add(&curve)
-        .save(&format!("/tmp/russell_nonlin/{}_stepsizes.svg", name))
-        .unwrap();
+    let mut fig = Figure::new(600.0, 400.0);
+    let ax = fig.axes(0, 0);
+    ax.plot(&x, hh).label("stepsize").marker(Marker::Circle).marker_size(3.5);
+    ax.labels("step number", "stepsize $h$");
+    std::fs::create_dir_all("/tmp/russell_nonlin").unwrap();
+    fig.save(Path::new(&format!("/tmp/russell_nonlin/{}_stepsizes.svg", name))).unwrap();
 }

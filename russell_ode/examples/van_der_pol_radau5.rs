@@ -1,6 +1,8 @@
-use plotpy::{Curve, Plot};
+use figsvg::{FOREST, Figure, Marker, TERRACOTTA};
 use russell_lab::{StrError, Vector};
 use russell_ode::prelude::*;
+use std::fs;
+use std::path::Path;
 
 // This example solves Van der Pol's equation
 //
@@ -42,32 +44,27 @@ fn main() -> Result<(), StrError> {
     println!("{}", solver.stats());
 
     // plot the results
-    let mut curve1 = Curve::new();
-    let mut curve2 = Curve::new();
-    curve1
-        .set_marker_color("red")
-        .set_marker_line_color("red")
-        .set_marker_style(".")
-        .draw(out.step_x(), out.step_y(0));
-    curve2
-        .set_marker_color("green")
-        .set_marker_line_color("green")
-        .set_marker_style(".")
-        .draw(out.step_x(), out.step_h());
+    let mut fig = Figure::new(800.0, 500.0);
+    fig.grid(2, 1);
+    {
+        let ax = fig.axes(0, 0);
+        ax.plot(out.step_x(), out.step_y(0))
+            .color(TERRACOTTA)
+            .marker(Marker::Circle)
+            .marker_size(2.5);
+        ax.title(r"Van der Pol ($\varepsilon = 10^{-6}$) - Radau5 - Tol = 1e-4")
+            .xlim(x0, x1)
+            .grid_and_labels("$x$", "$y_0$");
+    }
+    {
+        let ax = fig.axes(1, 0);
+        ax.log_y(true).ylim(3e-7, 2.0).xlim(x0, x1);
+        ax.plot(out.step_x(), out.step_h()).color(FOREST).marker(Marker::Circle).marker_size(2.5);
+        ax.grid_and_labels("$x$", "$h$");
+    }
 
     // save figure
-    let mut plot = Plot::new();
-    plot.set_subplot(2, 1, 1)
-        .set_title("Van der Pol ($\\varepsilon = 10^{-6}$) - Radau5 - Tol = 1e-4")
-        .add(&curve1)
-        .set_xrange(x0, x1)
-        .grid_and_labels("$x$", "$y_0$")
-        .set_subplot(2, 1, 2)
-        .set_log_y(true)
-        .set_yrange(3e-7, 2.0)
-        .add(&curve2)
-        .set_xrange(x0, x1)
-        .grid_and_labels("$x$", "$h$")
-        .set_figure_size_points(800.0, 500.0)
-        .save("/tmp/russell_ode/van_der_pol_radau5.svg")
+    fs::create_dir_all("/tmp/russell_ode").map_err(|_| "cannot create output directory")?;
+    fig.save(Path::new("/tmp/russell_ode/van_der_pol_radau5.svg"))
+        .map_err(|_| "cannot save figure")
 }

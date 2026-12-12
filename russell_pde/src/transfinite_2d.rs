@@ -310,61 +310,46 @@ impl Transfinite2d {
 mod tests {
     use super::Transfinite2d;
     use crate::TransfiniteSamples;
-    use plotpy::{Canvas, Plot, PolyCode, linspace};
+    use figsvg::{Axes, FOREST, MeshStyle, STEEL_BLUE, Stroke, linspace};
     use russell_lab::math::SQRT_2;
     use russell_lab::{Vector, vec_approx_eq, vec_deriv1_approx_eq, vec_deriv2_approx_eq};
+    use std::path::Path;
 
     const SAVE_FIGURE: bool = false;
 
-    fn draw_lines_2d(canvas: &mut Canvas, map: &mut Transfinite2d, np: usize, dot_size: f64) {
-        canvas.set_face_color("None");
+    fn draw_lines_2d(ax: &mut Axes, map: &mut Transfinite2d, np: usize, dot_size: f64) {
         let mut x = Vector::new(2);
         let tt = linspace(-1.0, 1.0, np);
         // lines in r-direction
-        for j in 0..np {
-            let s = tt[j];
-            map.point(&mut x, tt[0], s);
-            canvas.polycurve_begin();
-            canvas.polycurve_add(x[0], x[1], PolyCode::MoveTo);
-            for i in 1..np {
-                let r = tt[i];
+        for &s in &tt {
+            let mut pts = Vec::with_capacity(np);
+            for &r in &tt {
                 map.point(&mut x, r, s);
-                canvas.polycurve_add(x[0], x[1], PolyCode::LineTo);
+                pts.push([x[0], x[1]]);
             }
-            canvas.polycurve_end(false);
+            ax.polyline_data(&pts).color(STEEL_BLUE).width(0.8);
         }
         // lines in s-direction
-        for i in 0..np {
-            let r = tt[i];
-            map.point(&mut x, r, tt[0]);
-            canvas.polycurve_begin();
-            canvas.polycurve_add(x[0], x[1], PolyCode::MoveTo);
-            for j in 1..np {
-                let s = tt[j];
+        for &r in &tt {
+            let mut pts = Vec::with_capacity(np);
+            for &s in &tt {
                 map.point(&mut x, r, s);
-                canvas.polycurve_add(x[0], x[1], PolyCode::LineTo);
+                pts.push([x[0], x[1]]);
             }
-            canvas.polycurve_end(false);
+            ax.polyline_data(&pts).color(STEEL_BLUE).width(0.8);
         }
-        // points at corners
-        map.point(&mut x, -1.0, -1.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
-        map.point(&mut x, 1.0, -1.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
-        map.point(&mut x, 1.0, 1.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
-        map.point(&mut x, -1.0, 1.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
-        // point in the center
-        map.point(&mut x, 0.0, 0.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
+        // points at corners and center
+        for (r, s) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, 0.0)] {
+            map.point(&mut x, r, s);
+            ax.circle_data([x[0], x[1]], dot_size).color(STEEL_BLUE);
+        }
     }
 
     #[test]
     fn test_draw_functions_work() {
-        let mut canvas_2d = Canvas::new();
+        let mut ax = Axes::new();
         let mut map_2d = TransfiniteSamples::quadrilateral_2d(&[0.0, 0.0], &[1.0, 0.0], &[1.0, 1.0], &[0.0, 1.0]);
-        draw_lines_2d(&mut canvas_2d, &mut map_2d, 1, 0.02);
+        draw_lines_2d(&mut ax, &mut map_2d, 1, 0.02);
     }
 
     fn check_derivs(map: &mut Transfinite2d, tol_d1: f64, tol_d2: f64) {
@@ -582,19 +567,19 @@ mod tests {
 
         // draw
         if SAVE_FIGURE {
-            let mut canvas = Canvas::new();
-            let mut canvas_tri = Canvas::new();
-            canvas_tri.set_edge_color("green").set_line_width(2.0);
-            canvas_tri.draw_triangles(&xx, &yy, &triangles);
-            draw_lines_2d(&mut canvas, &mut map, 21, 0.03);
-            let mut plot = Plot::new();
-            plot.add(&canvas)
-                .add(&canvas_tri)
-                .set_range(0.0, 6.5, 0.0, 6.5)
-                .set_equal_axes(true)
-                .set_figure_size_points(600.0, 600.0)
-                .save("/tmp/russell_pde/test_triangulate_works.svg")
-                .unwrap();
+            let mut ax = Axes::new();
+            draw_lines_2d(&mut ax, &mut map, 21, 0.03);
+            let nodes: Vec<[f64; 2]> = xx.iter().zip(yy.iter()).map(|(&x, &y)| [x, y]).collect();
+            let cells: Vec<&[usize]> = triangles.iter().map(|t| t.as_slice()).collect();
+            let style = MeshStyle::new()
+                .element_fill(None)
+                .edge_stroke(Stroke::medium().with_color(FOREST).with_width(2.0))
+                .boundary_stroke(None)
+                .show_nodes(false);
+            ax.mesh_2d(&nodes, &cells, style);
+            ax.range(0.0, 6.5, 0.0, 6.5).equal_axes(true);
+            std::fs::create_dir_all("/tmp/russell_pde").unwrap();
+            ax.save(Path::new("/tmp/russell_pde/test_triangulate_works.svg"), 600.0, 600.0).unwrap();
         }
     }
 

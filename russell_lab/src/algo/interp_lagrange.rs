@@ -1097,7 +1097,10 @@ mod tests {
     use crate::math::SQRT_3;
     use crate::{Vector, mat_vec_mul};
     use crate::{approx_eq, deriv1_approx_eq, deriv1_approx_eq_bw, deriv1_approx_eq_fw, deriv2_approx_eq, deriv2_approx_eq_bw, deriv2_approx_eq_fw};
-    // use plotpy::{Curve, Plot};
+    use figsvg::{Axes, Figure, LegendPos, Marker};
+    use std::path::Path;
+
+    const SAVE_FIGURE: bool = false;
 
     #[test]
     fn new_works() {
@@ -1211,7 +1214,7 @@ mod tests {
 
     // --- polynomial interpolation -------------------------------------------------------------------
 
-    fn check_eval<F>(nn: usize, params: InterpParams, tol: f64, _name: &str, mut f: F)
+    fn check_eval<F>(nn: usize, params: InterpParams, tol: f64, name: &str, mut f: F)
     where
         F: Copy + FnMut(f64) -> f64,
     {
@@ -1239,30 +1242,23 @@ mod tests {
         }
 
         // plot
-        // let x_original = Vector::linspace(-1.0, 1.0, 101).unwrap();
-        // let y_original = x_original.get_mapped(|x| f(x));
-        // let y_approx = station.get_mapped(|x| interp.eval(x, &uu).unwrap());
-        // let mut curve1 = Curve::new();
-        // let mut curve2 = Curve::new();
-        // curve1
-        //     .set_label("exact")
-        //     .set_line_width(2.0)
-        //     .draw(x_original.as_data(), y_original.as_data());
-        // curve2
-        //     .set_label("interpolated")
-        //     .set_line_style("--")
-        //     .set_marker_style("o")
-        //     .set_marker_void(true)
-        //     .draw(station.as_data(), y_approx.as_data());
-        // let mut plot = Plot::new();
-        // let grid = format!("{:?}", params.grid_type).to_lowercase();
-        // let path = format!("/tmp/russell_lab/check_eval_{}_nn{}_{}.svg", name, nn, grid);
-        // plot.add(&curve1)
-        //     .add(&curve2)
-        //     .legend()
-        //     .grid_and_labels("$x$", "$f(x)$")
-        //     .save(&path)
-        //     .unwrap();
+        if SAVE_FIGURE {
+            let x_original = Vector::linspace(-1.0, 1.0, 101).unwrap();
+            let y_original = x_original.get_mapped(f);
+            let y_approx = station.get_mapped(|x| interp.eval(x, &uu).unwrap());
+            let mut ax = Axes::new();
+            ax.plot(x_original.as_data(), y_original.as_data()).label("exact").width(2.0);
+            ax.plot(station.as_data(), y_approx.as_data())
+                .label("interpolated")
+                .dashed()
+                .marker(Marker::Circle)
+                .marker_hollow(true);
+            ax.grid_and_labels("$x$", "$f(x)$").legend(LegendPos::Best);
+            let grid = format!("{:?}", params.grid_type).to_lowercase();
+            let path = format!("/tmp/russell_lab/check_eval_{}_nn{}_{}.svg", name, nn, grid);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(Path::new(&path), 440.0, 300.0).unwrap();
+        }
     }
 
     #[test]
@@ -1672,49 +1668,50 @@ mod tests {
         assert_eq!(err_h, 6.0); // max diff @ ±1
 
         // plot
-        // let mut uu = Vector::new(interp.get_degree() + 1);
-        // for (i, x) in interp.get_points().into_iter().enumerate() {
-        //     uu[i] = f(*x);
-        // }
-        // let mut curve_f = Curve::new();
-        // let mut curve_g = Curve::new();
-        // let mut curve_h = Curve::new();
-        // let nstation = 41;
-        // let stations = Vector::linspace(-1.0, 1.0, nstation).unwrap();
-        // let mut ff_ana = Vector::new(nstation);
-        // let mut gg_ana = Vector::new(nstation);
-        // let mut hh_ana = Vector::new(nstation);
-        // let mut ff_num = Vector::new(nstation);
-        // let mut gg_num = Vector::new(nstation);
-        // let mut hh_num = Vector::new(nstation);
-        // for i in 0..nstation {
-        //     ff_ana[i] = f(stations[i]);
-        //     gg_ana[i] = g(stations[i]);
-        //     hh_ana[i] = h(stations[i]);
-        //     ff_num[i] = interp.eval(stations[i], &uu).unwrap();
-        //     gg_num[i] = interp.eval_deriv1(stations[i], &uu).unwrap();
-        //     hh_num[i] = interp.eval_deriv2(stations[i], &uu).unwrap();
-        // }
-        // curve_f.draw(stations.as_data(), ff_ana.as_data());
-        // curve_g.draw(stations.as_data(), gg_ana.as_data());
-        // curve_h.draw(stations.as_data(), hh_ana.as_data());
-        // curve_f.draw(stations.as_data(), ff_num.as_data());
-        // curve_g.draw(stations.as_data(), gg_num.as_data());
-        // curve_h.draw(stations.as_data(), hh_num.as_data());
-        // let mut plot = Plot::new();
-        // plot.set_vertical_gap(0.3)
-        //     .set_subplot(3, 1, 1)
-        //     .add(&curve_f)
-        //     .grid_and_labels("x", "f(x)")
-        //     .set_subplot(3, 1, 2)
-        //     .add(&curve_g)
-        //     .grid_and_labels("x", "g(x)")
-        //     .set_subplot(3, 1, 3)
-        //     .add(&curve_h)
-        //     .grid_and_labels("x", "h(x)")
-        //     .set_figure_size_points(400.0, 600.0)
-        //     .save("/tmp/russell_lab/estimate_max_error_all_works.svg")
-        //     .unwrap();
+        if SAVE_FIGURE {
+            let mut uu = Vector::new(interp.get_degree() + 1);
+            for (i, x) in interp.get_points().into_iter().enumerate() {
+                uu[i] = f(*x, args).unwrap();
+            }
+            let nstation = 41;
+            let stations = Vector::linspace(-1.0, 1.0, nstation).unwrap();
+            let mut ff_ana = Vector::new(nstation);
+            let mut gg_ana = Vector::new(nstation);
+            let mut hh_ana = Vector::new(nstation);
+            let mut ff_num = Vector::new(nstation);
+            let mut gg_num = Vector::new(nstation);
+            let mut hh_num = Vector::new(nstation);
+            for i in 0..nstation {
+                ff_ana[i] = f(stations[i], args).unwrap();
+                gg_ana[i] = g(stations[i], args).unwrap();
+                hh_ana[i] = h(stations[i], args).unwrap();
+                ff_num[i] = interp.eval(stations[i], &uu).unwrap();
+                gg_num[i] = interp.eval_deriv1(stations[i], &uu).unwrap();
+                hh_num[i] = interp.eval_deriv2(stations[i], &uu).unwrap();
+            }
+            let mut fig = Figure::new(400.0, 600.0);
+            fig.grid(3, 1);
+            {
+                let ax = fig.axes(0, 0);
+                ax.plot(stations.as_data(), ff_ana.as_data());
+                ax.plot(stations.as_data(), ff_num.as_data());
+                ax.grid_and_labels("$x$", "$f(x)$");
+            }
+            {
+                let ax = fig.axes(1, 0);
+                ax.plot(stations.as_data(), gg_ana.as_data());
+                ax.plot(stations.as_data(), gg_num.as_data());
+                ax.grid_and_labels("$x$", "$g(x)$");
+            }
+            {
+                let ax = fig.axes(2, 0);
+                ax.plot(stations.as_data(), hh_ana.as_data());
+                ax.plot(stations.as_data(), hh_num.as_data());
+                ax.grid_and_labels("$x$", "$h(x)$");
+            }
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            fig.save(Path::new("/tmp/russell_lab/estimate_max_error_all_works.svg")).unwrap();
+        }
 
         // poor estimate due to only 3 stations--ignoring the boundaries (where the g and h errors are max)
         params.error_estimate_nstation = 3;

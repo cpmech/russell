@@ -774,163 +774,134 @@ impl TransfiniteSamples {
 mod tests {
     use super::TransfiniteSamples;
     use crate::{Transfinite2d, Transfinite3d};
-    use plotpy::{Canvas, Plot, PolyCode, linspace};
+    use figsvg::{Axes, Axes3D, CRIMSON, FOREST, Figure, MeshStyle, STEEL_BLUE, Stroke, linspace};
     use russell_lab::{Vector, vec_approx_eq};
+    use std::path::Path;
 
     const SAVE_FIGURE: bool = false;
 
-    fn draw_lines_2d(canvas: &mut Canvas, map: &mut Transfinite2d, np: usize, dot_size: f64) {
-        canvas.set_face_color("None");
+    fn draw_lines_2d(ax: &mut Axes, map: &mut Transfinite2d, np: usize, dot_size: f64) {
         let mut x = Vector::new(2);
         let tt = linspace(-1.0, 1.0, np);
         // lines in r-direction
-        for j in 0..np {
-            let s = tt[j];
-            map.point(&mut x, tt[0], s);
-            canvas.polycurve_begin();
-            canvas.polycurve_add(x[0], x[1], PolyCode::MoveTo);
-            for i in 1..np {
-                let r = tt[i];
+        for &s in &tt {
+            let mut pts = Vec::with_capacity(np);
+            for &r in &tt {
                 map.point(&mut x, r, s);
-                canvas.polycurve_add(x[0], x[1], PolyCode::LineTo);
+                pts.push([x[0], x[1]]);
             }
-            canvas.polycurve_end(false);
+            ax.polyline_data(&pts).color(STEEL_BLUE).width(0.8);
         }
         // lines in s-direction
-        for i in 0..np {
-            let r = tt[i];
-            map.point(&mut x, r, tt[0]);
-            canvas.polycurve_begin();
-            canvas.polycurve_add(x[0], x[1], PolyCode::MoveTo);
-            for j in 1..np {
-                let s = tt[j];
+        for &r in &tt {
+            let mut pts = Vec::with_capacity(np);
+            for &s in &tt {
                 map.point(&mut x, r, s);
-                canvas.polycurve_add(x[0], x[1], PolyCode::LineTo);
+                pts.push([x[0], x[1]]);
             }
-            canvas.polycurve_end(false);
+            ax.polyline_data(&pts).color(STEEL_BLUE).width(0.8);
         }
-        // points at corners
-        map.point(&mut x, -1.0, -1.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
-        map.point(&mut x, 1.0, -1.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
-        map.point(&mut x, 1.0, 1.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
-        map.point(&mut x, -1.0, 1.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
-        // point in the center
-        map.point(&mut x, 0.0, 0.0);
-        canvas.draw_circle(x[0], x[1], dot_size);
+        // points at corners and center
+        for (r, s) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, 0.0)] {
+            map.point(&mut x, r, s);
+            ax.circle_data([x[0], x[1]], dot_size).color(STEEL_BLUE);
+        }
     }
 
-    fn draw_surface_lines_3d(canvas: &mut Canvas, map: &mut Transfinite3d, np: usize) {
-        canvas.set_face_color("None");
+    fn draw_surface_lines_3d(ax: &mut Axes3D, map: &mut Transfinite3d, np: usize) {
         let mut x = Vector::new(3);
         let param = linspace(-1.0, 1.0, np);
 
         // surface @ r_min and r_max
         for r in [-1.0, 1.0] {
             // lines along s (varying s, fixed t)
-            for j in 0..np {
-                let t = param[j];
-                map.point(&mut x, r, -1.0, t);
-                canvas.polyline_3d_begin();
-                canvas.polyline_3d_add(x[0], x[1], x[2]);
-                for i in 1..np {
-                    let s = param[i];
+            for &t in &param {
+                let (mut xs, mut ys, mut zs) = (Vec::with_capacity(np), Vec::with_capacity(np), Vec::with_capacity(np));
+                for &s in &param {
                     map.point(&mut x, r, s, t);
-                    canvas.polyline_3d_add(x[0], x[1], x[2]);
+                    xs.push(x[0]);
+                    ys.push(x[1]);
+                    zs.push(x[2]);
                 }
-                canvas.polyline_3d_end();
+                ax.curve(&xs, &ys, &zs).color(STEEL_BLUE).width(0.8);
             }
             // lines along t (varying t, fixed s)
-            for i in 0..np {
-                let s = param[i];
-                map.point(&mut x, r, s, -1.0);
-                canvas.polyline_3d_begin();
-                canvas.polyline_3d_add(x[0], x[1], x[2]);
-                for j in 1..np {
-                    let t = param[j];
+            for &s in &param {
+                let (mut xs, mut ys, mut zs) = (Vec::with_capacity(np), Vec::with_capacity(np), Vec::with_capacity(np));
+                for &t in &param {
                     map.point(&mut x, r, s, t);
-                    canvas.polyline_3d_add(x[0], x[1], x[2]);
+                    xs.push(x[0]);
+                    ys.push(x[1]);
+                    zs.push(x[2]);
                 }
-                canvas.polyline_3d_end();
+                ax.curve(&xs, &ys, &zs).color(STEEL_BLUE).width(0.8);
             }
         }
 
         // surface @ s_min and s_max
         for s in [-1.0, 1.0] {
             // lines along r (varying r, fixed t)
-            for j in 0..np {
-                let t = param[j];
-                map.point(&mut x, -1.0, s, t);
-                canvas.polyline_3d_begin();
-                canvas.polyline_3d_add(x[0], x[1], x[2]);
-                for i in 1..np {
-                    let r = param[i];
+            for &t in &param {
+                let (mut xs, mut ys, mut zs) = (Vec::with_capacity(np), Vec::with_capacity(np), Vec::with_capacity(np));
+                for &r in &param {
                     map.point(&mut x, r, s, t);
-                    canvas.polyline_3d_add(x[0], x[1], x[2]);
+                    xs.push(x[0]);
+                    ys.push(x[1]);
+                    zs.push(x[2]);
                 }
-                canvas.polyline_3d_end();
+                ax.curve(&xs, &ys, &zs).color(STEEL_BLUE).width(0.8);
             }
             // lines along t (varying t, fixed r)
-            for i in 0..np {
-                let r = param[i];
-                map.point(&mut x, r, s, -1.0);
-                canvas.polyline_3d_begin();
-                canvas.polyline_3d_add(x[0], x[1], x[2]);
-                for j in 1..np {
-                    let t = param[j];
+            for &r in &param {
+                let (mut xs, mut ys, mut zs) = (Vec::with_capacity(np), Vec::with_capacity(np), Vec::with_capacity(np));
+                for &t in &param {
                     map.point(&mut x, r, s, t);
-                    canvas.polyline_3d_add(x[0], x[1], x[2]);
+                    xs.push(x[0]);
+                    ys.push(x[1]);
+                    zs.push(x[2]);
                 }
-                canvas.polyline_3d_end();
+                ax.curve(&xs, &ys, &zs).color(STEEL_BLUE).width(0.8);
             }
         }
 
         // surface @ t_min and t_max
         for t in [-1.0, 1.0] {
             // lines along r (varying r, fixed s)
-            for j in 0..np {
-                let s = param[j];
-                map.point(&mut x, param[0], s, t);
-                canvas.polyline_3d_begin();
-                canvas.polyline_3d_add(x[0], x[1], x[2]);
-                for i in 1..np {
-                    let r = param[i];
+            for &s in &param {
+                let (mut xs, mut ys, mut zs) = (Vec::with_capacity(np), Vec::with_capacity(np), Vec::with_capacity(np));
+                for &r in &param {
                     map.point(&mut x, r, s, t);
-                    canvas.polyline_3d_add(x[0], x[1], x[2]);
+                    xs.push(x[0]);
+                    ys.push(x[1]);
+                    zs.push(x[2]);
                 }
-                canvas.polyline_3d_end();
+                ax.curve(&xs, &ys, &zs).color(STEEL_BLUE).width(0.8);
             }
             // lines along s (varying s, fixed r)
-            for i in 0..np {
-                let r = param[i];
-                map.point(&mut x, r, param[0], t);
-                canvas.polyline_3d_begin();
-                canvas.polyline_3d_add(x[0], x[1], x[2]);
-                for j in 1..np {
-                    let s = param[j];
+            for &r in &param {
+                let (mut xs, mut ys, mut zs) = (Vec::with_capacity(np), Vec::with_capacity(np), Vec::with_capacity(np));
+                for &s in &param {
                     map.point(&mut x, r, s, t);
-                    canvas.polyline_3d_add(x[0], x[1], x[2]);
+                    xs.push(x[0]);
+                    ys.push(x[1]);
+                    zs.push(x[2]);
                 }
-                canvas.polyline_3d_end();
+                ax.curve(&xs, &ys, &zs).color(STEEL_BLUE).width(0.8);
             }
         }
     }
 
     #[test]
     fn test_draw_functions_work() {
-        // np = 1 would leave every inner loop (`for i in 1..np`) empty, so the
-        // polycurve construction -- the part that can index a bad parametric map --
-        // would never run
-        let mut canvas_2d = Canvas::new();
+        // np = 1 would leave every inner loop empty, so the polyline construction --
+        // the part that can index a bad parametric map -- would never run
+        let mut ax_2d = Axes::new();
         let mut map_2d = TransfiniteSamples::quadrilateral_2d(&[0.0, 0.0], &[1.0, 0.0], &[1.0, 1.0], &[0.0, 1.0]);
-        draw_lines_2d(&mut canvas_2d, &mut map_2d, 5, 0.02);
+        draw_lines_2d(&mut ax_2d, &mut map_2d, 5, 0.02);
 
-        let mut canvas_3d = Canvas::new();
+        let mut ax_3d = Axes3D::new();
         let mut map_3d = TransfiniteSamples::brick_3d(1.0, 1.0, 1.0);
-        draw_surface_lines_3d(&mut canvas_3d, &mut map_3d, 5);
+        draw_surface_lines_3d(&mut ax_3d, &mut map_3d, 5);
     }
 
     #[test]
@@ -956,15 +927,11 @@ mod tests {
         vec_approx_eq(&x, xd, 1e-15);
 
         if SAVE_FIGURE {
-            let mut canvas = Canvas::new();
-            draw_lines_2d(&mut canvas, &mut map, 21, 0.03);
-            let mut plot = Plot::new();
-            plot.add(&canvas)
-                .set_range(-0.05, 6.05, -0.05, 6.05)
-                .set_equal_axes(true)
-                .set_figure_size_points(600.0, 600.0)
-                .save("/tmp/russell_pde/test_quadrilateral_2d.svg")
-                .unwrap();
+            let mut ax = Axes::new();
+            draw_lines_2d(&mut ax, &mut map, 21, 0.03);
+            ax.range(-0.05, 6.05, -0.05, 6.05).equal_axes(true);
+            std::fs::create_dir_all("/tmp/russell_pde").unwrap();
+            ax.save(Path::new("/tmp/russell_pde/test_quadrilateral_2d.svg"), 600.0, 600.0).unwrap();
         }
     }
 
@@ -989,20 +956,13 @@ mod tests {
         vec_approx_eq(&x, &[0.0, r_in], 1e-15);
 
         if SAVE_FIGURE {
-            let mut circles = Canvas::new();
-            circles.set_face_color("None").set_edge_color("red").set_line_width(2.0);
-            circles.draw_circle(0.0, 0.0, r_in);
-            circles.draw_circle(0.0, 0.0, r_out);
-            let mut canvas = Canvas::new();
-            draw_lines_2d(&mut canvas, &mut map, 21, 0.03);
-            let mut plot = Plot::new();
-            plot.add(&circles)
-                .add(&canvas)
-                .set_range(-1.05, 6.5, -1.05, 6.5)
-                .set_equal_axes(true)
-                .set_figure_size_points(600.0, 600.0)
-                .save("/tmp/russell_pde/test_quarter_ring_2d.svg")
-                .unwrap();
+            let mut ax = Axes::new();
+            ax.circle_data([0.0, 0.0], r_in).color(CRIMSON).width(2.0);
+            ax.circle_data([0.0, 0.0], r_out).color(CRIMSON).width(2.0);
+            draw_lines_2d(&mut ax, &mut map, 21, 0.03);
+            ax.range(-1.05, 6.5, -1.05, 6.5).equal_axes(true);
+            std::fs::create_dir_all("/tmp/russell_pde").unwrap();
+            ax.save(Path::new("/tmp/russell_pde/test_quarter_ring_2d.svg"), 600.0, 600.0).unwrap();
         }
     }
 
@@ -1027,20 +987,13 @@ mod tests {
         vec_approx_eq(&x, &[-r_in, 0.0], 1e-15);
 
         if SAVE_FIGURE {
-            let mut circles = Canvas::new();
-            circles.set_face_color("None").set_edge_color("red").set_line_width(2.0);
-            circles.draw_circle(0.0, 0.0, r_in);
-            circles.draw_circle(0.0, 0.0, r_out);
-            let mut canvas = Canvas::new();
-            draw_lines_2d(&mut canvas, &mut map, 41, 0.03);
-            let mut plot = Plot::new();
-            plot.add(&circles)
-                .add(&canvas)
-                .set_range(-6.05, 6.05, -1.05, 6.5)
-                .set_equal_axes(true)
-                .set_figure_size_points(800.0, 600.0)
-                .save("/tmp/russell_pde/test_half_ring_2d.svg")
-                .unwrap();
+            let mut ax = Axes::new();
+            ax.circle_data([0.0, 0.0], r_in).color(CRIMSON).width(2.0);
+            ax.circle_data([0.0, 0.0], r_out).color(CRIMSON).width(2.0);
+            draw_lines_2d(&mut ax, &mut map, 41, 0.03);
+            ax.range(-6.05, 6.05, -1.05, 6.5).equal_axes(true);
+            std::fs::create_dir_all("/tmp/russell_pde").unwrap();
+            ax.save(Path::new("/tmp/russell_pde/test_half_ring_2d.svg"), 800.0, 600.0).unwrap();
         }
     }
 
@@ -1065,25 +1018,21 @@ mod tests {
         vec_approx_eq(&x, &[0.0, radius], 1e-15);
 
         if SAVE_FIGURE {
-            let mut circle = Canvas::new();
-            circle.set_face_color("None").set_edge_color("red").set_line_width(2.0);
-            circle.draw_circle(0.0, 0.0, radius);
-            let mut canvas = Canvas::new();
-            draw_lines_2d(&mut canvas, &mut map, 21, 0.02);
-            let mut canvas_tri = Canvas::new();
+            let mut ax = Axes::new();
+            ax.circle_data([0.0, 0.0], radius).color(CRIMSON).width(2.0);
+            draw_lines_2d(&mut ax, &mut map, 21, 0.02);
             let (xx, yy, triangles) = map.triangulate(11, 11, false, false);
-            canvas_tri
-                .set_edge_color("green")
-                .set_line_width(0.5)
-                .draw_triangles(&xx, &yy, &triangles);
-            let mut plot = Plot::new();
-            plot.add(&circle)
-                .add(&canvas)
-                .add(&canvas_tri)
-                .set_range(-1.05, 3.05, -1.05, 3.05)
-                .set_equal_axes(true)
-                .set_figure_size_points(600.0, 600.0)
-                .save("/tmp/russell_pde/test_quarter_perforated_lozenge_2d.svg")
+            let nodes: Vec<[f64; 2]> = xx.iter().zip(yy.iter()).map(|(&x, &y)| [x, y]).collect();
+            let cells: Vec<&[usize]> = triangles.iter().map(|t| t.as_slice()).collect();
+            let style = MeshStyle::new()
+                .element_fill(None)
+                .edge_stroke(Stroke::hairline().with_color(FOREST).with_width(0.5))
+                .boundary_stroke(None)
+                .show_nodes(false);
+            ax.mesh_2d(&nodes, &cells, style);
+            ax.range(-1.05, 3.05, -1.05, 3.05).equal_axes(true);
+            std::fs::create_dir_all("/tmp/russell_pde").unwrap();
+            ax.save(Path::new("/tmp/russell_pde/test_quarter_perforated_lozenge_2d.svg"), 600.0, 600.0)
                 .unwrap();
         }
     }
@@ -1124,17 +1073,13 @@ mod tests {
         vec_approx_eq(&x, &[0.0, ly, lz], 1e-15);
 
         if SAVE_FIGURE {
-            let mut canvas = Canvas::new();
-            draw_surface_lines_3d(&mut canvas, &mut map, 11);
-            let mut plot = Plot::new();
-            canvas.draw_glyph_3d(0.0, 0.0, 4.0);
-            plot.add(&canvas)
-                .set_camera(30.0, 30.0)
-                .set_hide_3d_grid(true)
-                .set_equal_axes(true)
-                .set_figure_size_points(800.0, 800.0)
-                .save("/tmp/russell_pde/test_brick_3d.svg")
-                .unwrap();
+            let mut fig = Figure::new(800.0, 800.0);
+            let ax = fig.axes_3d(0, 0);
+            draw_surface_lines_3d(ax, &mut map, 11);
+            ax.triad([0.0, 0.0, 4.0], 1.0);
+            ax.camera(30.0, 30.0);
+            std::fs::create_dir_all("/tmp/russell_pde").unwrap();
+            fig.save(Path::new("/tmp/russell_pde/test_brick_3d.svg")).unwrap();
         }
     }
 
@@ -1176,17 +1121,13 @@ mod tests {
         vec_approx_eq(&x, &[0.0, 0.0, r_out], 1e-15);
 
         if SAVE_FIGURE {
-            let mut canvas = Canvas::new();
-            draw_surface_lines_3d(&mut canvas, &mut map, 21);
-            let mut plot = Plot::new();
-            canvas.draw_glyph_3d(0.0, 0.0, r_out);
-            plot.add(&canvas)
-                .set_camera(30.0, 30.0)
-                .set_hide_3d_grid(true)
-                .set_equal_axes(true)
-                .set_figure_size_points(800.0, 800.0)
-                .save("/tmp/russell_pde/test_quarter_ring_3d.svg")
-                .unwrap();
+            let mut fig = Figure::new(800.0, 800.0);
+            let ax = fig.axes_3d(0, 0);
+            draw_surface_lines_3d(ax, &mut map, 21);
+            ax.triad([0.0, 0.0, r_out], 1.5);
+            ax.camera(30.0, 30.0);
+            std::fs::create_dir_all("/tmp/russell_pde").unwrap();
+            fig.save(Path::new("/tmp/russell_pde/test_quarter_ring_3d.svg")).unwrap();
         }
     }
 }

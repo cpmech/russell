@@ -1,13 +1,14 @@
 mod ctm_demo;
 use ctm_demo::{Model, ModelType};
 
-use plotpy::{Curve, Plot, linspace};
+use figsvg::{Color, Figure, Marker, linspace};
 use russell_lab::{InterpChebyshev, Vector, approx_eq};
 use russell_nonlin::{Config, DeltaLambda, IniDir, Method, Output, SoderlindClass, Solver};
 use russell_nonlin::{Stats, Status, Stop, StrError, SupStatus, System, TrialPhase};
 use russell_ode::Method as OdeMethod;
 use russell_sparse::Sym;
 use std::collections::HashMap;
+use std::path::Path;
 
 /// Defines whether to generate the plot or not
 const SAVE_FIGURE: bool = false;
@@ -364,30 +365,25 @@ fn get_mathematica_ref_function() -> Result<InterpChebyshev, StrError> {
 }
 
 /// Plot the results
-fn do_plot(name: &str, uu: &Vec<f64>, ll: &Vec<f64>, fig_width: f64) -> Result<(), StrError> {
-    // draw reference curve
-    let mut curve_ref = Curve::new();
+fn do_plot(name: &str, uu: &[f64], ll: &[f64], fig_width: f64) -> Result<(), StrError> {
+    // reference curve
     let lambda_ref = get_mathematica_ref_function()?;
     let uu_ref = linspace(0.0, 0.5, 100);
     let ll_ref: Vec<_> = uu_ref.iter().map(|&u| lambda_ref.eval(u).unwrap()).collect();
-    curve_ref
-        .set_label("reference")
-        .set_line_color("#40915d")
-        .set_line_style("-")
-        .draw(&uu_ref, &ll_ref);
-
-    // draw numerical solution: load-displacement curve
-    let mut load_displacement_curve = Curve::new();
-    load_displacement_curve.set_marker_style(".").set_line_color("#d60943").draw(uu, ll);
 
     // generate the plot
     let fig_height = fig_width * 0.618;
-    let mut plot = Plot::new();
-    plot.add(&curve_ref)
-        .add(&load_displacement_curve)
-        .grid_labels_legend("$u$", "$\\lambda$")
-        .set_figure_size_points(fig_width, fig_height)
-        .save(&format!("/tmp/russell_nonlin/{}.svg", name))?;
+    let mut fig = Figure::new(fig_width, fig_height);
+    let ax = fig.axes(0, 0);
+    ax.plot(&uu_ref, &ll_ref).label("reference").color(Color::new(0x40, 0x91, 0x5d));
+    ax.plot(uu, ll)
+        .color(Color::new(0xd6, 0x09, 0x43))
+        .marker(Marker::Circle)
+        .marker_size(3.5);
+    ax.grid_labels_legend("$u$", "$\\lambda$");
+    std::fs::create_dir_all("/tmp/russell_nonlin").map_err(|_| "cannot create output directory")?;
+    fig.save(Path::new(&format!("/tmp/russell_nonlin/{}.svg", name)))
+        .map_err(|_| "cannot save figure")?;
     Ok(())
 }
 
@@ -396,15 +392,12 @@ fn do_plot_stepsizes(name: &str, stepsizes: &[f64]) {
     let n = hh.len();
     let x = linspace(1.0, n as f64, n);
 
-    let mut curve = Curve::new();
-    curve.set_label("stepsize").set_line_style("-").set_marker_style(".");
-    curve.draw(&x.as_slice(), &hh);
-
-    let mut plot = Plot::new();
-    plot.set_labels("step number", "stepsize $h$")
-        .add(&curve)
-        .save(&format!("/tmp/russell_nonlin/{}_h.svg", name))
-        .unwrap();
+    let mut fig = Figure::new(600.0, 400.0);
+    let ax = fig.axes(0, 0);
+    ax.plot(&x, hh).label("stepsize").marker(Marker::Circle).marker_size(3.5);
+    ax.labels("step number", "stepsize $h$");
+    std::fs::create_dir_all("/tmp/russell_nonlin").unwrap();
+    fig.save(Path::new(&format!("/tmp/russell_nonlin/{}_h.svg", name))).unwrap();
 }
 
 /// Defines a function to run the Hardening-Softening model

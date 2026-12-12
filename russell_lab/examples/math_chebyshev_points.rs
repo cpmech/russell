@@ -1,64 +1,55 @@
-use plotpy::{Curve, Plot, RayEndpoint, Text};
+use figsvg::{Axes, Color, Fill, LegendPos, Marker, STEEL_BLUE, Stroke, TERRACOTTA_TINT};
 use russell_lab::math::GOLDEN_RATIO;
 use russell_lab::*;
+use std::path::Path;
 
 const OUT_DIR: &str = "/tmp/russell_lab/";
 
 fn main() -> Result<(), StrError> {
     let nn = 8;
     let npoint = nn + 1;
-    let y_cg: Vec<_> = (0..npoint).into_iter().map(|_| 1.0).collect();
-    let y_cgl: Vec<_> = (0..npoint).into_iter().map(|_| 0.0).collect();
+    let y_cg: Vec<_> = (0..npoint).map(|_| 1.0).collect();
+    let y_cgl: Vec<_> = (0..npoint).map(|_| 0.0).collect();
 
     // Chebyshev-Gauss
     let x_cg = math::chebyshev_gauss_points(nn);
-    let mut curve_cg = Curve::new();
-    curve_cg
-        .set_label("Chebyshev-Gauss")
-        .set_line_style("None")
-        .set_marker_style("o")
-        .set_marker_line_color("blue")
-        .set_marker_void(true)
-        .draw(x_cg.as_data(), &y_cg);
-
     println!("\nChebyshev-Gauss points =\n{:.3?}", x_cg.as_data());
 
     // Chebyshev-Gauss-Lobatto
     let x_cgl = math::chebyshev_lobatto_points(nn);
-    let mut curve_cgl = Curve::new();
-    curve_cgl
-        .set_label("Chebyshev-Gauss-Lobatto")
-        .set_line_style("None")
-        .set_marker_style("o")
-        .set_marker_void(true)
-        .draw(x_cgl.as_data(), &y_cgl);
-
     println!("\nChebyshev-Gauss-Lobatto points =\n{:.3?}\n", x_cgl.as_data());
 
+    let mut ax = Axes::new();
+
     // vertical lines
-    let mut v_lines = Curve::new();
-    v_lines.set_line_color("#83C3A1").set_line_style("--");
+    let vline_color = Color::new(0x83, 0xc3, 0xa1);
     for x in &x_cgl {
-        v_lines.draw_ray(*x, 0.0, RayEndpoint::Vertical);
+        ax.vline(*x).color(vline_color).dashed();
     }
 
+    ax.scatter(x_cg.as_data(), &y_cg)
+        .label("Chebyshev-Gauss")
+        .marker(Marker::Circle)
+        .marker_hollow(true)
+        .color(STEEL_BLUE);
+
+    ax.scatter(x_cgl.as_data(), &y_cgl)
+        .label("Chebyshev-Gauss-Lobatto")
+        .marker(Marker::Circle)
+        .marker_hollow(true);
+
     // text
-    let mut text = Text::new();
-    text.set_bbox(true).set_bbox_facecolor("pink").set_bbox_edgecolor("black");
-    text.draw(-1.0, 4.0, &format!("$N = {}$", nn));
+    ax.text(-1.0, 4.0, &format!("$N = {}$", nn))
+        .boxed()
+        .box_fill(Fill::solid(TERRACOTTA_TINT))
+        .box_border(Stroke::hairline());
+
+    ax.hide_yticks(true).ylim(-5.0, 5.0).legend(LegendPos::Best);
 
     // save figure
+    std::fs::create_dir_all(OUT_DIR).map_err(|_| "cannot create output directory")?;
     let path = format!("{}/math_chebyshev_points.svg", OUT_DIR);
-    let mut plot = Plot::new();
-    plot.add(&v_lines)
-        .add(&curve_cg)
-        .add(&curve_cgl)
-        .add(&text)
-        .legend()
-        .set_hide_yticks()
-        .set_yrange(-5.0, 5.0)
-        .set_figure_size_points(GOLDEN_RATIO * 280.0, 280.0)
-        .save(&path)?;
+    ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0).map_err(|_| "cannot save figure")?;
 
     Ok(())
 }

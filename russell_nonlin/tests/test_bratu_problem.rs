@@ -1,10 +1,11 @@
-use plotpy::{Curve, Plot, Text, linspace};
+use figsvg::{Anchor, Color, Figure, LegendPos, Marker, Stroke, linspace};
 use russell_lab::{InterpChebyshev, MinSolver, find_index_abs_max, find_valleys_and_peaks, mat_approx_eq, num_jacobian, read_table};
 use russell_lab::{Norm, Vector};
 use russell_nonlin::{Config, DeltaLambda, IniDir, Method, Output, Solver, Status, Stop, StrError, System};
 use russell_pde::{EssentialBcs1d, EssentialBcs2d, Fdm1d, Fdm2d, Grid1d, Grid2d, NaturalBcs1d, NaturalBcs2d, Spc1d, Spc2d};
 use russell_sparse::{CooMatrix, Genie};
 use std::collections::HashMap;
+use std::path::Path;
 
 // Bratu problem
 //
@@ -624,8 +625,8 @@ fn run_test(combo: Combo, alpha0_lam_crit_tol: f64, alpha02_1st_lam_crit_tol: f6
 /// Generates the plot
 fn do_plot<'a>(
     combo: &Combo,
-    lam_vals: &Vec<f64>,
-    nrm_vals: &Vec<f64>,
+    lam_vals: &[f64],
+    nrm_vals: &[f64],
     lam_crit_1: f64,
     nrm_crit_1: f64,
     lam_crit_2: f64,
@@ -633,8 +634,9 @@ fn do_plot<'a>(
     output: &Output<'a, Args>,
     interp: &InterpChebyshev,
 ) -> Result<(), StrError> {
-    // allocate the plot
-    let mut plot = Plot::new();
+    // allocate the figure
+    let mut fig = Figure::new(640.0, 440.0);
+    let ax = fig.axes(0, 0);
 
     // set the filename stem and title
     let stem = combo.stem();
@@ -665,94 +667,69 @@ fn do_plot<'a>(
         }
         let xx_ref_pts = &reference_data["u_max"].as_slice()[..n_ref];
         let yy_ref_pts = &reference_data["lambda"].as_slice()[..n_ref];
-        let mut curve_ref_pts = Curve::new();
-        curve_ref_pts
-            .set_label("reference")
-            .set_line_color("#009500")
-            .draw(&xx_ref_pts, &yy_ref_pts);
-        plot.add(&curve_ref_pts);
+        ax.plot(xx_ref_pts, yy_ref_pts).label("reference").color(Color::new(0x00, 0x95, 0x00));
     }
 
     // numerical results: interpolated curve
-    let mut curve_interp = Curve::new();
     let xx_interp = Vector::linspace(0.0, max_nrm_max, 100).unwrap();
     let yy_interp = xx_interp.get_mapped(|x| interp.eval(x).unwrap());
-    curve_interp
-        .set_label("this code")
-        .set_line_style("-")
-        .set_line_color("#ba6ed3")
-        .draw(xx_interp.as_data(), yy_interp.as_data());
-    plot.add(&curve_interp);
+    ax.plot(xx_interp.as_data(), yy_interp.as_data())
+        .label("this code")
+        .color(Color::new(0xba, 0x6e, 0xd3));
 
     // numerical results: points
-    let mut curve_points = Curve::new();
-    curve_points
-        .set_line_style("None")
-        .set_marker_size(4.0)
-        .set_marker_style(".")
-        .set_line_color("#79158d")
-        .draw(nrm_vals, lam_vals);
-    plot.add(&curve_points);
+    ax.scatter(nrm_vals, lam_vals)
+        .marker(Marker::Circle)
+        .marker_size(4.0)
+        .color(Color::new(0x79, 0x15, 0x8d));
 
     // annotations
-    let mut annotations = Text::new();
-    annotations
-        .set_bbox(true)
-        .set_bbox_facecolor("white")
-        .set_bbox_edgecolor("None")
-        .set_bbox_style("round,pad=0.3");
+    let ref_gray = Color::new(0x4f, 0x4f, 0x4f);
     let last = nrm_vals.len() - 1;
 
     // First critical point
-    plot.set_horiz_line(lam_crit_1, "#4f4f4f", "--", 1.0);
-    plot.set_vert_line(nrm_crit_1, "#4f4f4f", "--", 1.0);
-    annotations
-        .set_rotation(0.0)
-        .set_align_vertical("center")
-        .set_align_horizontal("right")
-        .draw(nrm_vals[last], lam_crit_1, &format!("{:.9}", nrm_crit_1));
-    annotations
-        .set_rotation(90.0)
-        .set_align_vertical("bottom")
-        .set_align_horizontal("center")
-        .draw(nrm_crit_1, 0.0, &format!("{:.9}", lam_crit_1));
+    ax.hline(lam_crit_1).color(ref_gray).dashed().width(1.0);
+    ax.vline(nrm_crit_1).color(ref_gray).dashed().width(1.0);
+    ax.text(nrm_vals[last], lam_crit_1, &format!("{:.9}", nrm_crit_1))
+        .anchor(Anchor::EndBaseline)
+        .box_fill(Color::WHITE.fill())
+        .box_border(Stroke::none());
+    ax.text(nrm_crit_1, 0.0, &format!("{:.9}", lam_crit_1))
+        .rotation(-90.0)
+        .anchor(Anchor::StartBaseline)
+        .box_fill(Color::WHITE.fill())
+        .box_border(Stroke::none());
 
     // Second critical point
     if combo.alpha == 0.2 {
-        plot.set_horiz_line(lam_crit_2, "#4f4f4f", "--", 1.0);
-        plot.set_vert_line(nrm_crit_2, "#4f4f4f", "--", 1.0);
-        annotations
-            .set_rotation(0.0)
-            .set_align_vertical("center")
-            .set_align_horizontal("right")
-            .draw(nrm_vals[last], lam_crit_2, &format!("{:.9}", nrm_crit_2));
-        annotations
-            .set_rotation(90.0)
-            .set_align_vertical("bottom")
-            .set_align_horizontal("center")
-            .draw(nrm_crit_2, 0.0, &format!("{:.9}", lam_crit_2));
+        ax.hline(lam_crit_2).color(ref_gray).dashed().width(1.0);
+        ax.vline(nrm_crit_2).color(ref_gray).dashed().width(1.0);
+        ax.text(nrm_vals[last], lam_crit_2, &format!("{:.9}", nrm_crit_2))
+            .anchor(Anchor::EndBaseline)
+            .box_fill(Color::WHITE.fill())
+            .box_border(Stroke::none());
+        ax.text(nrm_crit_2, 0.0, &format!("{:.9}", lam_crit_2))
+            .rotation(-90.0)
+            .anchor(Anchor::StartBaseline)
+            .box_fill(Color::WHITE.fill())
+            .box_border(Stroke::none());
     }
-    plot.add(&annotations);
 
     // Save the plot
-    plot.extra(&format!("plt.title(r'{}',fontsize=10)\n", title))
-        .legend()
-        .set_labels("‖ϕ‖∞", "λ")
-        .save(&format!("{}.svg", stem))?;
+    ax.title(&title).font_sizes(9.0, 10.7, 10.0).labels("‖ϕ‖∞", "λ").legend(LegendPos::Best);
+    std::fs::create_dir_all("/tmp/russell_nonlin").map_err(|_| "cannot create output directory")?;
+    fig.save(Path::new(&format!("{}.svg", stem))).map_err(|_| "cannot save figure")?;
 
     // Plot stepsizes
     if combo.ddl.is_auto() && PLOT_STEPSIZES {
         let stepsizes = &output.get_h_values()[1..];
         let n = stepsizes.len();
         let x = linspace(1.0, n as f64, n);
-        let mut curve = Curve::new();
-        curve.set_label("stepsize").set_line_style("-").set_marker_style(".");
-        curve.draw(&x.as_slice(), &stepsizes);
-        let mut plot = Plot::new();
-        plot.extra(&format!("plt.title(r'{}',fontsize=10)\n", title))
-            .set_labels("step number", "stepsize $h$")
-            .add(&curve)
-            .save(&format!("{}_h.svg", stem))?;
+        let mut fig = Figure::new(640.0, 440.0);
+        let ax = fig.axes(0, 0);
+        ax.plot(&x, stepsizes).label("stepsize").marker(Marker::Circle).marker_size(3.5);
+        ax.title(&title).font_sizes(9.0, 10.7, 10.0).labels("step number", "stepsize $h$");
+        fig.save(Path::new(&format!("{}_h.svg", stem))).map_err(|_| "cannot save figure")?;
     }
 
     // Done
@@ -786,12 +763,14 @@ fn find_critical_point(xx: &[f64], yy: &[f64], index_crit: usize, interp: &Inter
 
     // Draw the objective function
     if PLOT_OBJECTIVE_FUNCTION {
-        let mut curve = Curve::new();
         let xx_pts = Vector::linspace(xa, xb, 20)?;
         let yy_pts = xx_pts.get_mapped(|u| objective(u, prm).unwrap());
-        curve.draw(xx_pts.as_data(), yy_pts.as_data());
-        let mut plot = Plot::new();
-        plot.add(&curve).grid_and_labels("x", "objective").save("/tmp/russell_nonlin/temp.svg")?;
+        let mut fig = Figure::new(600.0, 400.0);
+        let ax = fig.axes(0, 0);
+        ax.plot(xx_pts.as_data(), yy_pts.as_data());
+        ax.grid_and_labels("x", "objective");
+        std::fs::create_dir_all("/tmp/russell_nonlin").map_err(|_| "cannot create output directory")?;
+        fig.save(Path::new("/tmp/russell_nonlin/temp.svg")).map_err(|_| "cannot save figure")?;
     }
 
     // Done

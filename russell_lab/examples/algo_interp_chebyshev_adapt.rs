@@ -1,5 +1,6 @@
-use plotpy::{Curve, Plot};
+use figsvg::{Axes, LegendPos, Marker};
 use russell_lab::*;
+use std::path::Path;
 
 fn main() -> Result<(), StrError> {
     // function
@@ -18,23 +19,19 @@ fn main() -> Result<(), StrError> {
     let xx = Vector::linspace(xa, xb, 101).unwrap();
     let y_original = xx.get_mapped(|x| f(x, args).unwrap());
     let y_approx = xx.get_mapped(|x| interp.eval(x).unwrap());
-    let mut curve1 = Curve::new();
-    let mut curve2 = Curve::new();
-    curve1.set_label("exact").set_line_width(2.0).draw(xx.as_data(), y_original.as_data());
-    curve2
-        .set_label("interpolated")
-        .set_line_style("--")
-        .set_marker_style(".")
-        .set_marker_every(2)
-        .draw(xx.as_data(), y_approx.as_data());
-    let mut plot = Plot::new();
-    let path = "/tmp/russell_lab/algo_interp_chebyshev_adapt.svg";
-    plot.add(&curve1)
-        .add(&curve2)
-        .legend()
-        .set_title(&format!("N = {}", interp.get_degree()))
+    let mut ax = Axes::new();
+    ax.plot(xx.as_data(), y_original.as_data()).label("exact").width(2.0);
+    ax.plot(xx.as_data(), y_approx.as_data())
+        .label("interpolated")
+        .dashed()
+        .marker(Marker::Circle)
+        .marker_size(3.0)
+        .marker_every(2);
+    ax.title(&format!("N = {}", interp.get_degree()))
         .grid_and_labels("$x$", "$f(x)$")
-        .save(path)
-        .unwrap();
+        .legend(LegendPos::Best);
+    let path = "/tmp/russell_lab/algo_interp_chebyshev_adapt.svg";
+    std::fs::create_dir_all("/tmp/russell_lab").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new(path), 440.0, 300.0).map_err(|_| "cannot save figure")?;
     Ok(())
 }

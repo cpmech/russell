@@ -1,9 +1,9 @@
-use plotpy::{Plot, StrError, Surface};
-use russell_lab::Vector;
+use figsvg::{Color, Figure, STEEL_BLUE};
+use russell_lab::{StrError, Vector};
 use russell_ode::prelude::*;
 use russell_pde::Grid2d;
 use serde::Deserialize;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::BufReader;
 use std::path::Path;
 use structopt::StructOpt;
@@ -70,10 +70,23 @@ struct Graph {
     grid_x: Vec<Vec<f64>>,
     grid_y: Vec<Vec<f64>>,
     grid_z: Vec<Vec<f64>>,
-    plot: Plot,
-    nrow: usize,
+    fig: Figure,
     ncol: usize,
     index: usize,
+}
+
+fn subsample_indices(n: usize, stride: usize) -> Vec<usize> {
+    let mut idxs: Vec<usize> = (0..n).step_by(stride.max(1)).collect();
+    if let Some(&last) = idxs.last() {
+        if last != n - 1 {
+            idxs.push(n - 1);
+        }
+    }
+    idxs
+}
+
+fn subsample_grid(g: &[Vec<f64>], idxs: &[usize]) -> Vec<Vec<f64>> {
+    idxs.iter().map(|&i| idxs.iter().map(|&j| g[i][j]).collect()).collect()
 }
 
 impl Graph {
@@ -89,10 +102,11 @@ impl Graph {
             grid_x[i][j] = x;
             grid_y[i][j] = y;
         });
-        let plot = Plot::new();
         let (nrow, ncol) = if second_book { (4, 3) } else { (6, 4) };
+        let (width, height) = if second_book { (800.0, 1000.0) } else { (1000.0, 1500.0) };
         assert_eq!(nrow * ncol, n_files);
-        let index = 1;
+        let mut fig = Figure::new(width, height);
+        fig.grid(nrow, ncol).gaps(8.0, 12.0);
         Ok(Graph {
             second_book,
             path_key: path_key.clone(),
@@ -101,10 +115,9 @@ impl Graph {
             grid_x,
             grid_y,
             grid_z: vec![vec![0.0; npoint]; npoint],
-            plot,
-            nrow,
+            fig,
             ncol,
-            index,
+            index: 0,
         })
     }
 
@@ -116,43 +129,21 @@ impl Graph {
             let s = if v_field { self.npoint * self.npoint } else { 0 };
             self.grid_z[i][j] = yy[s + m];
         });
-        let mut surf = Surface::new();
-        self.plot.set_subplot_3d(self.nrow, self.ncol, self.index);
-        if self.second_book {
-            surf.set_with_wireframe(false)
-                .set_with_surface(true)
-                .set_surf_line_color("black")
-                .set_surf_line_width(0.3)
-                .set_row_stride(10)
-                .set_col_stride(10)
-                .set_colormap_name("terrain");
-        } else {
-            surf.set_with_wireframe(true).set_with_surface(false);
-        }
-        surf.draw(&self.grid_x, &self.grid_y, &self.grid_z);
+        let row = self.index / self.ncol;
+        let col = self.index % self.ncol;
         let title = format!("{} @ t = {:?}", field, t);
-        self.plot.add(&surf).set_title(&title).set_camera(30.0, 210.0);
+        let ax = self.fig.axes_3d(row, col);
         if self.second_book {
-            self.plot
-                .set_hide_xticks()
-                .set_hide_yticks()
-                .set_label_x_and_pad("x", -15.0)
-                .set_label_y_and_pad("y", -15.0)
-                .set_label_z("")
-                .set_vertical_gap(0.2);
+            let idxs = subsample_indices(self.npoint, 10);
+            let sx = subsample_grid(&self.grid_x, &idxs);
+            let sy = subsample_grid(&self.grid_y, &idxs);
+            let sz = subsample_grid(&self.grid_z, &idxs);
+            ax.surface(&sx, &sy, &sz).color(STEEL_BLUE).edge_color(Color::BLACK).edge_width(0.3);
         } else {
-            self.plot
-                .set_hide_xticks()
-                .set_hide_yticks()
-                .set_hide_zticks()
-                .set_num_ticks_x(3)
-                .set_num_ticks_y(3)
-                .set_num_ticks_z(3)
-                .set_label_x_and_pad("x", -15.0)
-                .set_label_y_and_pad("y", -15.0)
-                .set_label_z_and_pad(field, -15.0)
-                .set_vertical_gap(0.2);
+            ax.surface(&self.grid_x, &self.grid_y, &self.grid_z).color(STEEL_BLUE).wireframe(true);
         }
+        ax.triad([0.0, 0.0, 0.0], 0.25).labels("$x$", "$y$", &format!("${}$", field));
+        ax.camera(30.0, 210.0).title(&title);
         self.index += 1;
         Ok(())
     }
@@ -160,7 +151,9 @@ impl Graph {
     pub fn save(&mut self, v_field: bool) -> Result<(), StrError> {
         let field = if v_field { "v" } else { "u" };
         let path = format!("{}_{}.svg", self.path_key, field);
-        let (width, height) = if self.second_book { (800.0, 1000.0) } else { (1000.0, 1500.0) };
-        self.plot.set_figure_size_points(width, height).save(&path)
+        if let Some(parent) = Path::new(&path).parent() {
+            fs::create_dir_all(parent).map_err(|_| "cannot create output directory")?;
+        }
+        self.fig.save(Path::new(&path)).map_err(|_| "cannot save figure")
     }
 }

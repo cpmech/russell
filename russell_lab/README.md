@@ -83,7 +83,7 @@ There are many functions for linear algebra, such as (for Real and Complex types
 A few other third-party crates related to numerical mathematics and associated disciplines are listed below:
 
 * [lambert_w](https://github.com/JSorngard/lambert_w) — Computes the [Lambert W function](https://mathworld.wolfram.com/LambertW-Function.html)
-* [plotpy](https://github.com/cpmech/plotpy) — Plotting tools using Python3/Matplotlib as an engine (for quality graphics)
+* [figsvg](https://github.com/cpmech/figsvg) — Pure-Rust zero-dependency SVG generator for publication plots and diagrams
 * [vismatrix](https://github.com/cpmech/vismatrix) — Visualize the pattern of non-zero values of a matrix
 * [benchmark-russell](https://github.com/cpmech/benchmark-russell) — Performance benchmarks for this project
 
@@ -324,9 +324,10 @@ Output:
 Plotting the Bessel J0, J1, and J2 functions:
 
 ```rust
-use plotpy::{Curve, Plot};
+use figsvg::Axes;
 use russell_lab::math::{bessel_j0, bessel_j1, bessel_jn, GOLDEN_RATIO};
 use russell_lab::{StrError, Vector};
+use std::path::Path;
 
 const OUT_DIR: &str = "/tmp/russell_lab/";
 
@@ -337,21 +338,17 @@ fn main() -> Result<(), StrError> {
     let j1 = xx.get_mapped(|x| bessel_j1(x));
     let j2 = xx.get_mapped(|x| bessel_jn(2, x));
     // plot
-    if false { // switch to true to generate the SVG figure
-    let mut curve_j0 = Curve::new();
-    let mut curve_j1 = Curve::new();
-    let mut curve_j2 = Curve::new();
-    curve_j0.set_label("J0").draw(xx.as_data(), j0.as_data());
-    curve_j1.set_label("J1").draw(xx.as_data(), j1.as_data());
-    curve_j2.set_label("J2").draw(xx.as_data(), j2.as_data());
-    let mut plot = Plot::new();
-    let path = format!("{}/math_bessel_functions_1.svg", OUT_DIR);
-    plot.add(&curve_j0)
-        .add(&curve_j1)
-        .add(&curve_j2)
-        .grid_labels_legend("$x$", "$J_0(x),\\,J_1(x),\\,J_2(x)$")
-        .set_figure_size_points(GOLDEN_RATIO * 280.0, 280.0)
-        .save(&path)?;
+    if false {
+        // switch to true to generate the SVG figure
+        let mut ax = Axes::new();
+        ax.plot(xx.as_data(), j0.as_data()).label("J0");
+        ax.plot(xx.as_data(), j1.as_data()).label("J1");
+        ax.plot(xx.as_data(), j2.as_data()).label("J2");
+        ax.grid_labels_legend("$x$", "$J_0(x),\\,J_1(x),\\,J_2(x)$");
+        std::fs::create_dir_all(OUT_DIR).map_err(|_| "cannot create output directory")?;
+        let path = format!("{}/math_bessel_functions_1.svg", OUT_DIR);
+        ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0)
+            .map_err(|_| "cannot save figure")?;
     }
     Ok(())
 }

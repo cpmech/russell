@@ -1,7 +1,8 @@
-use plotpy::{Curve, Plot};
+use figsvg::{Axes, LegendPos, LineStyle, Marker};
 use russell_lab::algo::{InterpGrid, InterpLagrange, InterpParams};
 use russell_lab::math::NAPIER;
 use russell_lab::{Matrix, NoArgs, StrError, Vector, solve_lin_sys};
+use std::path::Path;
 
 const PATH_KEY: &str = "/tmp/russell_lab/pde_1d_lorene_spectral_errors";
 
@@ -96,28 +97,17 @@ fn run(nn: usize, grid_type: InterpGrid, do_plot: bool, calc_error: bool) -> Res
     // plot
     let aa = &mut 0;
     if do_plot {
-        let mut curve_num1 = Curve::new();
-        let mut curve_num2 = Curve::new();
-        let mut curve_ana = Curve::new();
         let xx_plt = Vector::linspace(-1.0, 1.0, 201)?;
         let yy_num = xx_plt.get_mapped(|x| interp.eval(x, uu).unwrap());
         let yy_ana = xx_plt.get_mapped(|x| analytical(x, aa).unwrap());
-        curve_ana.set_label("analytical").draw(xx_plt.as_data(), yy_ana.as_data());
-        curve_num1.set_label("numerical").draw(xx_plt.as_data(), yy_num.as_data());
-        curve_num2
-            .set_line_style("None")
-            .set_marker_style("o")
-            .set_marker_void(true)
-            .draw(xx.as_data(), uu.as_data());
-        let mut plot = Plot::new();
-        plot.add(&curve_ana)
-            .add(&curve_num1)
-            .add(&curve_num2)
-            .legend()
-            .grid_and_labels("$x$", "$u(x)$")
-            .set_title(format!("N = {}", nn).as_str())
-            .set_figure_size_points(500.0, 300.0)
-            .save(format!("{}.svg", PATH_KEY).as_str())?;
+        let mut ax = Axes::new();
+        ax.plot(xx_plt.as_data(), yy_ana.as_data()).label("analytical");
+        ax.plot(xx_plt.as_data(), yy_num.as_data()).label("numerical");
+        ax.scatter(xx.as_data(), uu.as_data()).marker(Marker::Circle).marker_hollow(true);
+        ax.title(&format!("N = {}", nn)).grid_and_labels("$x$", "$u(x)$").legend(LegendPos::Best);
+        std::fs::create_dir_all("/tmp/russell_lab").map_err(|_| "cannot create output directory")?;
+        let path = format!("{}.svg", PATH_KEY);
+        ax.save(Path::new(&path), 500.0, 300.0).map_err(|_| "cannot save figure")?;
     }
 
     // done
@@ -134,20 +124,13 @@ fn main() -> Result<(), StrError> {
 
     // error analysis
     println!("\n... error analysis ...");
-    let mut curve_f = Curve::new();
+    let mut ax = Axes::new();
     for grid_type in &grid_types {
         let gt = format!("{:?}", grid_type);
-        curve_f.set_label(&gt);
-        match grid_type {
-            InterpGrid::Uniform => {
-                curve_f.set_line_style(":");
-            }
-            InterpGrid::ChebyshevGauss => {
-                curve_f.set_line_style("--");
-            }
-            InterpGrid::ChebyshevGaussLobatto => {
-                curve_f.set_line_style("-");
-            }
+        let style = match grid_type {
+            InterpGrid::Uniform => LineStyle::Dotted,
+            InterpGrid::ChebyshevGauss => LineStyle::Dashed,
+            InterpGrid::ChebyshevGaussLobatto => LineStyle::Solid,
         };
         let mut nn_values = Vec::new();
         let mut ef_values = Vec::new();
@@ -156,15 +139,12 @@ fn main() -> Result<(), StrError> {
             nn_values.push(nn as f64);
             ef_values.push(err_f);
         }
-        curve_f.draw(&nn_values, &ef_values);
-        let mut plot = Plot::new();
-        plot.set_log_y(true)
-            .add(&curve_f)
-            .legend()
-            .grid_and_labels("$N$", "$error$")
-            .set_figure_size_points(500.0, 300.0)
-            .save(format!("{}_errors.svg", PATH_KEY).as_str())?;
+        ax.plot(&nn_values, &ef_values).label(&gt).style(style);
     }
+    ax.log_y(true).grid_and_labels("$N$", "error").legend(LegendPos::Best);
+    std::fs::create_dir_all("/tmp/russell_lab").map_err(|_| "cannot create output directory")?;
+    let path = format!("{}_errors.svg", PATH_KEY);
+    ax.save(Path::new(&path), 500.0, 300.0).map_err(|_| "cannot save figure")?;
     println!("... done ...");
     Ok(())
 }

@@ -1,6 +1,7 @@
-use plotpy::{Canvas, Plot, PolyCode, Text, linspace};
+use figsvg::{Axes, CRIMSON, Color, FOREST, Figure, GRAY_MID, OCHRE, STEEL_BLUE, Stroke, linspace};
 use russell_lab::{Matrix, Vector, approx_eq, vec_approx_eq, vec_inner};
 use russell_pde::{FnVec1Param1, Metrics, StrError, Transfinite2d};
+use std::path::Path;
 
 const SAVE_FIGURE: bool = false;
 
@@ -158,95 +159,76 @@ fn test_metrics_2d() -> Result<(), StrError> {
 
         met.calculate_2d(&dx_dr, &dx_ds, Some(&d2x_dr2), Some(&d2x_ds2), Some(&d2x_drs))?;
 
-        let mut canvas_lines = Canvas::new();
-        let mut canvas_cov = Canvas::new();
-        let mut canvas_ctr = Canvas::new();
-        let mut canvas_cov_many = Canvas::new();
-        let mut canvas_ctr_many = Canvas::new();
-        let mut text_cov = Text::new();
-        let mut text_ctr = Text::new();
-        canvas_lines.set_edge_color("#606060ff");
-        canvas_cov.set_arrow_scale(10.0);
-        canvas_ctr.set_arrow_scale(10.0);
-        canvas_cov_many.set_arrow_scale(10.0);
-        canvas_ctr_many.set_arrow_scale(10.0);
-        text_cov
-            .set_fontsize(14.0)
-            .set_bbox(true)
-            .set_bbox_style("square,pad=0.1")
-            .set_bbox_facecolor("white")
-            .set_bbox_edgecolor("None");
-        text_ctr
-            .set_fontsize(14.0)
-            .set_bbox(true)
-            .set_bbox_style("square,pad=0.1")
-            .set_bbox_facecolor("white")
-            .set_bbox_edgecolor("None");
-        draw_lines_2d(&mut canvas_lines, &mut map, 11, 0.03);
-        draw_cov_vectors_2d(&mut canvas_cov, Some(&mut text_cov), &x, &met, 1.0, false);
-        draw_ctr_vectors_2d(&mut canvas_ctr, Some(&mut text_ctr), &x, &met, 2.0, false);
+        let mut fig = Figure::new(800.0, 800.0);
+        fig.grid(2, 2).panel_letters(true).gaps(8.0, 8.0);
 
-        let rr = linspace(-1.0, 1.0, 6);
-        let ss = rr.clone();
-        for &r in &rr {
-            for &s in &ss {
-                map.point_and_derivs(
-                    &mut x,
-                    &mut dx_dr,
-                    &mut dx_ds,
-                    Some(&mut d2x_dr2),
-                    Some(&mut d2x_ds2),
-                    Some(&mut d2x_drs),
-                    r,
-                    s,
-                );
-                met.calculate_2d(&dx_dr, &dx_ds, Some(&d2x_dr2), Some(&d2x_ds2), Some(&d2x_drs))?;
-                draw_cov_vectors_2d(&mut canvas_cov_many, None, &x, &met, 0.5, true);
-                draw_ctr_vectors_2d(&mut canvas_ctr_many, None, &x, &met, 0.5, true);
-            }
+        // (a) covariant base vectors at center
+        {
+            let ax = fig.axes(0, 0);
+            draw_lines_2d(ax, &mut map, 11, 0.03);
+            draw_cov_vectors_2d(ax, &x, &met, 1.0, false, true);
+            ax.range(0.5, 6.5, 0.5, 7.5).equal_axes(true).hide_axes(true);
         }
 
-        let mut plot = Plot::new();
-        plot.set_gaps(0.0, 0.0)
-            .set_subplot(2, 2, 1)
-            .add(&canvas_lines)
-            .add(&canvas_cov)
-            .add(&text_cov)
-            .set_range(0.5, 6.5, 0.5, 7.5)
-            .set_equal_axes(true)
-            .set_hide_axes(true)
-            // 2
-            .set_subplot(2, 2, 2)
-            .add(&canvas_lines)
-            .add(&canvas_ctr)
-            .add(&text_ctr)
-            .set_range(0.5, 6.5, 0.5, 7.5)
-            .set_equal_axes(true)
-            .set_hide_axes(true)
-            // 3
-            .set_subplot(2, 2, 3)
-            .add(&canvas_lines)
-            .add(&canvas_cov_many)
-            .set_range(0.5, 6.5, 0.5, 7.5)
-            .set_equal_axes(true)
-            .set_hide_axes(true)
-            // 4
-            .set_subplot(2, 2, 4)
-            .add(&canvas_lines)
-            .add(&canvas_ctr_many)
-            .set_range(0.5, 6.5, 0.5, 7.5)
-            .set_equal_axes(true)
-            .set_hide_axes(true)
-            //
-            .extra(
-                "plt.figtext(0.33,0.52,'(a)',ha='center',va='center',fontsize=14)\n\
-                 plt.figtext(0.70,0.52,'(b)',ha='center',va='center',fontsize=14)\n\
-                 plt.figtext(0.33,0.12,'(c)',ha='center',va='center',fontsize=14)\n\
-                 plt.figtext(0.70,0.12,'(d)',ha='center',va='center',fontsize=14)\n",
-            )
-            .set_figure_size_points(800.0, 800.0)
-            .save("/tmp/russell_pde/test_metrics_2d.svg")
-            .unwrap();
+        // (b) contravariant base vectors at center
+        {
+            let ax = fig.axes(0, 1);
+            draw_lines_2d(ax, &mut map, 11, 0.03);
+            draw_ctr_vectors_2d(ax, &x, &met, 2.0, false, true);
+            ax.range(0.5, 6.5, 0.5, 7.5).equal_axes(true).hide_axes(true);
+        }
+
+        // (c) normalized covariant base vectors across domain
+        let rr = linspace(-1.0, 1.0, 6);
+        let ss = rr.clone();
+        {
+            let ax = fig.axes(1, 0);
+            draw_lines_2d(ax, &mut map, 11, 0.03);
+            for &r in &rr {
+                for &s in &ss {
+                    map.point_and_derivs(
+                        &mut x,
+                        &mut dx_dr,
+                        &mut dx_ds,
+                        Some(&mut d2x_dr2),
+                        Some(&mut d2x_ds2),
+                        Some(&mut d2x_drs),
+                        r,
+                        s,
+                    );
+                    met.calculate_2d(&dx_dr, &dx_ds, Some(&d2x_dr2), Some(&d2x_ds2), Some(&d2x_drs))?;
+                    draw_cov_vectors_2d(ax, &x, &met, 0.5, true, false);
+                }
+            }
+            ax.range(0.5, 6.5, 0.5, 7.5).equal_axes(true).hide_axes(true);
+        }
+
+        // (d) normalized contravariant base vectors across domain
+        {
+            let ax = fig.axes(1, 1);
+            draw_lines_2d(ax, &mut map, 11, 0.03);
+            for &r in &rr {
+                for &s in &ss {
+                    map.point_and_derivs(
+                        &mut x,
+                        &mut dx_dr,
+                        &mut dx_ds,
+                        Some(&mut d2x_dr2),
+                        Some(&mut d2x_ds2),
+                        Some(&mut d2x_drs),
+                        r,
+                        s,
+                    );
+                    met.calculate_2d(&dx_dr, &dx_ds, Some(&d2x_dr2), Some(&d2x_ds2), Some(&d2x_drs))?;
+                    draw_ctr_vectors_2d(ax, &x, &met, 0.5, true, false);
+                }
+            }
+            ax.range(0.5, 6.5, 0.5, 7.5).equal_axes(true).hide_axes(true);
+        }
+
+        std::fs::create_dir_all("/tmp/russell_pde").map_err(|_| "failed to create output directory")?;
+        fig.save(Path::new("/tmp/russell_pde/test_metrics_2d.svg"))
+            .map_err(|_| "failed to save figure")?;
     }
 
     Ok(())
@@ -336,7 +318,7 @@ fn mathematica(r: f64, s: f64, xx: &[[f64; 2]; 4], a: f64, b: f64) -> (Vector, V
     (g_cov_0, g_cov_1, g_ctr_0, g_ctr_1, det_g)
 }
 
-fn draw_cov_vectors_2d(canvas: &mut Canvas, text: Option<&mut Text>, x: &Vector, met: &Metrics, scale: f64, normalize: bool) {
+fn draw_cov_vectors_2d(ax: &mut Axes, x: &Vector, met: &Metrics, scale: f64, normalize: bool, with_labels: bool) {
     let txt_scale = 1.1 * scale;
 
     // covariant base vector in r-direction
@@ -346,10 +328,9 @@ fn draw_cov_vectors_2d(canvas: &mut Canvas, text: Option<&mut Text>, x: &Vector,
     } else {
         met.g_cov[0].clone()
     };
-    canvas
-        .set_edge_color("red")
-        .set_face_color("red")
-        .draw_arrow(x[0], x[1], x[0] + scale * g0[0], x[1] + scale * g0[1]);
+    ax.arrow_data([x[0], x[1]], [x[0] + scale * g0[0], x[1] + scale * g0[1]])
+        .color(CRIMSON)
+        .width(1.2);
 
     // covariant base vector in s-direction
     let g1 = if normalize {
@@ -358,18 +339,25 @@ fn draw_cov_vectors_2d(canvas: &mut Canvas, text: Option<&mut Text>, x: &Vector,
     } else {
         met.g_cov[1].clone()
     };
-    canvas
-        .set_edge_color("blue")
-        .set_face_color("blue")
-        .draw_arrow(x[0], x[1], x[0] + scale * g1[0], x[1] + scale * g1[1]);
+    ax.arrow_data([x[0], x[1]], [x[0] + scale * g1[0], x[1] + scale * g1[1]])
+        .color(STEEL_BLUE)
+        .width(1.2);
 
-    if let Some(txt) = text {
-        txt.draw(x[0] + txt_scale * g0[0], x[1] + txt_scale * g0[1], "$\\vec{g}_1$");
-        txt.draw(x[0] + txt_scale * g1[0], x[1] + txt_scale * g1[1], "$\\vec{g}_2$");
+    if with_labels {
+        ax.text(x[0] + txt_scale * g0[0], x[1] + txt_scale * g0[1], r"$\bm{g}_1$")
+            .font_size(12.0)
+            .box_fill(Color::WHITE.fill())
+            .box_border(Stroke::none())
+            .box_pad(2.0, 1.0);
+        ax.text(x[0] + txt_scale * g1[0], x[1] + txt_scale * g1[1], r"$\bm{g}_2$")
+            .font_size(12.0)
+            .box_fill(Color::WHITE.fill())
+            .box_border(Stroke::none())
+            .box_pad(2.0, 1.0);
     }
 }
 
-fn draw_ctr_vectors_2d(canvas: &mut Canvas, text: Option<&mut Text>, x: &Vector, met: &Metrics, scale: f64, normalize: bool) {
+fn draw_ctr_vectors_2d(ax: &mut Axes, x: &Vector, met: &Metrics, scale: f64, normalize: bool, with_labels: bool) {
     let txt_scale = 1.2 * scale;
 
     // contravariant base vector in r-direction
@@ -379,10 +367,9 @@ fn draw_ctr_vectors_2d(canvas: &mut Canvas, text: Option<&mut Text>, x: &Vector,
     } else {
         met.g_ctr[0].clone()
     };
-    canvas
-        .set_edge_color("green")
-        .set_face_color("green")
-        .draw_arrow(x[0], x[1], x[0] + scale * g0[0], x[1] + scale * g0[1]);
+    ax.arrow_data([x[0], x[1]], [x[0] + scale * g0[0], x[1] + scale * g0[1]])
+        .color(FOREST)
+        .width(1.2);
 
     // contravariant base vector in s-direction
     let g1 = if normalize {
@@ -391,57 +378,48 @@ fn draw_ctr_vectors_2d(canvas: &mut Canvas, text: Option<&mut Text>, x: &Vector,
     } else {
         met.g_ctr[1].clone()
     };
-    canvas
-        .set_edge_color("orange")
-        .set_face_color("orange")
-        .draw_arrow(x[0], x[1], x[0] + scale * g1[0], x[1] + scale * g1[1]);
+    ax.arrow_data([x[0], x[1]], [x[0] + scale * g1[0], x[1] + scale * g1[1]])
+        .color(OCHRE)
+        .width(1.2);
 
-    if let Some(txt) = text {
-        txt.draw(x[0] + txt_scale * g0[0], x[1] + txt_scale * g0[1], "$2\\vec{g}^1$");
-        txt.draw(x[0] + txt_scale * g1[0], x[1] + txt_scale * g1[1], "$2\\vec{g}^2$");
+    if with_labels {
+        ax.text(x[0] + txt_scale * g0[0], x[1] + txt_scale * g0[1], r"$2\bm{g}^1$")
+            .font_size(12.0)
+            .box_fill(Color::WHITE.fill())
+            .box_border(Stroke::none())
+            .box_pad(2.0, 1.0);
+        ax.text(x[0] + txt_scale * g1[0], x[1] + txt_scale * g1[1], r"$2\bm{g}^2$")
+            .font_size(12.0)
+            .box_fill(Color::WHITE.fill())
+            .box_border(Stroke::none())
+            .box_pad(2.0, 1.0);
     }
 }
 
-fn draw_lines_2d(canvas: &mut Canvas, map: &mut Transfinite2d, np: usize, dot_size: f64) {
-    canvas.set_face_color("None");
+fn draw_lines_2d(ax: &mut Axes, map: &mut Transfinite2d, np: usize, dot_size: f64) {
     let mut x = Vector::new(2);
     let tt = linspace(-1.0, 1.0, np);
     // lines in r-direction
-    for j in 0..np {
-        let s = tt[j];
-        map.point(&mut x, tt[0], s);
-        canvas.polycurve_begin();
-        canvas.polycurve_add(x[0], x[1], PolyCode::MoveTo);
-        for i in 1..np {
-            let r = tt[i];
+    for &s in &tt {
+        let mut pts = Vec::with_capacity(np);
+        for &r in &tt {
             map.point(&mut x, r, s);
-            canvas.polycurve_add(x[0], x[1], PolyCode::LineTo);
+            pts.push([x[0], x[1]]);
         }
-        canvas.polycurve_end(false);
+        ax.polyline_data(&pts).color(GRAY_MID).width(0.7);
     }
     // lines in s-direction
-    for i in 0..np {
-        let r = tt[i];
-        map.point(&mut x, r, tt[0]);
-        canvas.polycurve_begin();
-        canvas.polycurve_add(x[0], x[1], PolyCode::MoveTo);
-        for j in 1..np {
-            let s = tt[j];
+    for &r in &tt {
+        let mut pts = Vec::with_capacity(np);
+        for &s in &tt {
             map.point(&mut x, r, s);
-            canvas.polycurve_add(x[0], x[1], PolyCode::LineTo);
+            pts.push([x[0], x[1]]);
         }
-        canvas.polycurve_end(false);
+        ax.polyline_data(&pts).color(GRAY_MID).width(0.7);
     }
-    // points at corners
-    map.point(&mut x, -1.0, -1.0);
-    canvas.draw_circle(x[0], x[1], dot_size);
-    map.point(&mut x, 1.0, -1.0);
-    canvas.draw_circle(x[0], x[1], dot_size);
-    map.point(&mut x, 1.0, 1.0);
-    canvas.draw_circle(x[0], x[1], dot_size);
-    map.point(&mut x, -1.0, 1.0);
-    canvas.draw_circle(x[0], x[1], dot_size);
-    // point in the center
-    map.point(&mut x, 0.0, 0.0);
-    canvas.draw_circle(x[0], x[1], dot_size);
+    // points at corners and center
+    for (r, s) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, 0.0)] {
+        map.point(&mut x, r, s);
+        ax.circle_data([x[0], x[1]], dot_size).color(GRAY_MID);
+    }
 }

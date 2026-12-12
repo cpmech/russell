@@ -616,8 +616,10 @@ mod tests {
     use crate::math::PI;
     use crate::{NoArgs, Vector, approx_eq, array_approx_eq, vec_approx_eq};
 
-    #[allow(unused)]
-    use plotpy::{Curve, Legend, Plot};
+    use figsvg::{Axes, LegendPos, Marker};
+    use std::path::Path;
+
+    const SAVE_FIGURE: bool = false;
 
     #[test]
     fn points_works() {
@@ -724,33 +726,26 @@ mod tests {
         approx_eq(err, 1.74, 1e-3);
 
         // plot f(x)
-        /*
-        let xx = Vector::linspace(xa, xb, 201).unwrap();
-        let yy_ana = xx.get_mapped(|x| f(x, args).unwrap());
-        let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-        let mut curve_ana = Curve::new();
-        let mut curve_int = Curve::new();
-        curve_ana.set_label("analytical");
-        curve_int
-            .set_label(&format!("interpolated,N={}", nn))
-            .set_line_style(":")
-            .set_marker_style(".")
-            .set_marker_every(5);
-        curve_ana.draw(xx.as_data(), yy_ana.as_data());
-        curve_int.draw(xx.as_data(), yy_int.as_data());
-        let mut plot = Plot::new();
-        let mut legend = Legend::new();
-        legend.set_num_col(4);
-        legend.set_outside(true);
-        legend.draw();
-        plot.add(&curve_ana)
-            .add(&curve_int)
-            .add(&legend)
-            .set_cross(0.0, 0.0, "gray", "-", 1.5)
-            .grid_and_labels("x", "f(x)")
-            .save("/tmp/russell_lab/test_interp_chebyshev_set_data.svg")
-            .unwrap();
-        */
+        if SAVE_FIGURE {
+            let xx = Vector::linspace(xa, xb, 201).unwrap();
+            let yy_ana = xx.get_mapped(|x| f(x, args).unwrap());
+            let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
+            let mut ax = Axes::new();
+            ax.plot(xx.as_data(), yy_ana.as_data()).label("analytical");
+            ax.plot(xx.as_data(), yy_int.as_data())
+                .label(&format!("interpolated, N={}", nn))
+                .dotted()
+                .marker(Marker::Circle)
+                .marker_size(3.0)
+                .marker_every(5);
+            ax.cross(0.0, 0.0)
+                .grid_and_labels("$x$", "$f(x)$")
+                .legend(LegendPos::OutsideTop)
+                .num_col(4);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(Path::new("/tmp/russell_lab/test_interp_chebyshev_set_data.svg"), 440.0, 300.0)
+                .unwrap();
+        }
     }
 
     #[test]
@@ -865,36 +860,26 @@ mod tests {
             }
 
             // plot f(x)
-            /*
-            let xx = Vector::linspace(xa, xb, 201).unwrap();
-            let yy_ana = xx.get_mapped(|x| f(x, args).unwrap());
-            let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-            let mut curve_ana = Curve::new();
-            let mut curve_int = Curve::new();
-            curve_ana.set_label("analytical");
-            curve_int
-                .set_label(&format!("interpolated,N={}", nn))
-                .set_line_style(":")
-                .set_marker_style(".")
-                .set_marker_every(5);
-            curve_ana.draw(xx.as_data(), yy_ana.as_data());
-            curve_int.draw(xx.as_data(), yy_int.as_data());
-            let mut plot = Plot::new();
-            let mut legend = Legend::new();
-            legend.set_num_col(4);
-            legend.set_outside(true);
-            legend.draw();
-            plot.add(&curve_ana)
-                .add(&curve_int)
-                .add(&legend)
-                .set_cross(0.0, 0.0, "gray", "-", 1.5)
-                .grid_and_labels("x", "f(x)")
-                .save(&format!(
-                    "/tmp/russell_lab/test_interp_chebyshev_adapt_function_{:0>3}.svg",
-                    index
-                ))
-                .unwrap();
-            */
+            if SAVE_FIGURE {
+                let xx = Vector::linspace(xa, xb, 201).unwrap();
+                let yy_ana = xx.get_mapped(|x| f(x, args).unwrap());
+                let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
+                let mut ax = Axes::new();
+                ax.plot(xx.as_data(), yy_ana.as_data()).label("analytical");
+                ax.plot(xx.as_data(), yy_int.as_data())
+                    .label(&format!("interpolated, N={}", nn))
+                    .dotted()
+                    .marker(Marker::Circle)
+                    .marker_size(3.0)
+                    .marker_every(5);
+                ax.cross(0.0, 0.0)
+                    .grid_and_labels("$x$", "$f(x)$")
+                    .legend(LegendPos::OutsideTop)
+                    .num_col(4);
+                let path = format!("/tmp/russell_lab/test_interp_chebyshev_adapt_function_{:0>3}.svg", index);
+                std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+                ax.save(Path::new(&path), 440.0, 300.0).unwrap();
+            }
         }
     }
 
@@ -987,42 +972,28 @@ mod tests {
             assert_eq!(nn, degrees_answer[index]);
 
             // plot f(x)
-            /*
-            let (nstation, fig_width) = if index == 7 { (1201, 1200.0) } else { (201, 600.0) };
-            let xx = Vector::linspace(xa, xb, nstation).unwrap();
-            let yy_ana = xx.get_mapped(|x| f(x));
-            let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-            let mut curve_ana = Curve::new();
-            let mut curve_int = Curve::new();
-            let mut curve_dat = Curve::new();
-            curve_ana.set_label("generator");
-            curve_int
-                .set_label(&format!("interpolated,N={}", nn))
-                .set_line_style(":")
-                .set_marker_style(".")
-                .set_marker_every(5);
-            curve_dat.set_label("data").set_line_style("None").set_marker_style("+");
-            curve_ana.draw(xx.as_data(), yy_ana.as_data());
-            curve_int.draw(xx.as_data(), yy_int.as_data());
-            curve_dat.draw(xx_dat.as_data(), uu.as_data());
-            let mut plot = Plot::new();
-            let mut legend = Legend::new();
-            legend.set_num_col(4);
-            legend.set_outside(true);
-            legend.draw();
-            plot.add(&curve_ana)
-                .add(&curve_int)
-                .add(&curve_dat)
-                .add(&legend)
-                .set_cross(0.0, 0.0, "gray", "-", 1.5)
-                .grid_and_labels("x", "f(x)")
-                .set_figure_size_points(fig_width, 500.0)
-                .save(&format!(
-                    "/tmp/russell_lab/test_interp_chebyshev_adapt_data_{:0>3}.svg",
-                    index
-                ))
-                .unwrap();
-            */
+            if SAVE_FIGURE {
+                let (nstation, fig_width) = if index == 7 { (1201, 1200.0) } else { (201, 600.0) };
+                let xx = Vector::linspace(xa, xb, nstation).unwrap();
+                let yy_ana = xx.get_mapped(f);
+                let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
+                let mut ax = Axes::new();
+                ax.plot(xx.as_data(), yy_ana.as_data()).label("generator");
+                ax.plot(xx.as_data(), yy_int.as_data())
+                    .label(&format!("interpolated, N={}", nn))
+                    .dotted()
+                    .marker(Marker::Circle)
+                    .marker_size(3.0)
+                    .marker_every(5);
+                ax.scatter(xx_dat.as_data(), uu.as_data()).label("data").marker(Marker::Plus);
+                ax.cross(0.0, 0.0)
+                    .grid_and_labels("$x$", "$f(x)$")
+                    .legend(LegendPos::OutsideTop)
+                    .num_col(4);
+                let path = format!("/tmp/russell_lab/test_interp_chebyshev_adapt_data_{:0>3}.svg", index);
+                std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+                ax.save(Path::new(&path), fig_width, 500.0).unwrap();
+            }
         }
     }
 
@@ -1104,45 +1075,28 @@ mod tests {
             assert_eq!(nn, degrees_answer[index]);
 
             // plot f(x)
-            /*
-            let (nstation, fig_width) = if index == 7 { (1201, 1200.0) } else { (201, 600.0) };
-            let xx = Vector::linspace(xa, xb, nstation).unwrap();
-            let yy_ana = xx.get_mapped(|x| f(x));
-            let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-            let mut curve_ana = Curve::new();
-            let mut curve_int = Curve::new();
-            let mut curve_dat = Curve::new();
-            curve_ana.set_label("generator");
-            curve_int
-                .set_label(&format!("interpolated,N={}", nn))
-                .set_line_style(":")
-                .set_marker_style(".")
-                .set_marker_every(5);
-            curve_dat
-                .set_label("noisy data")
-                .set_line_style("None")
-                .set_marker_style("+");
-            curve_ana.draw(xx.as_data(), yy_ana.as_data());
-            curve_int.draw(xx.as_data(), yy_int.as_data());
-            curve_dat.draw(xx_dat.as_data(), uu.as_data());
-            let mut plot = Plot::new();
-            let mut legend = Legend::new();
-            legend.set_num_col(4);
-            legend.set_outside(true);
-            legend.draw();
-            plot.add(&curve_ana)
-                .add(&curve_int)
-                .add(&curve_dat)
-                .add(&legend)
-                .set_cross(0.0, 0.0, "gray", "-", 1.5)
-                .grid_and_labels("x", "f(x)")
-                .set_figure_size_points(fig_width, 500.0)
-                .save(&format!(
-                    "/tmp/russell_lab/test_interp_chebyshev_adapt_data_noisy_{:0>3}.svg",
-                    index
-                ))
-                .unwrap();
-            */
+            if SAVE_FIGURE {
+                let (nstation, fig_width) = if index == 7 { (1201, 1200.0) } else { (201, 600.0) };
+                let xx = Vector::linspace(xa, xb, nstation).unwrap();
+                let yy_ana = xx.get_mapped(f);
+                let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
+                let mut ax = Axes::new();
+                ax.plot(xx.as_data(), yy_ana.as_data()).label("generator");
+                ax.plot(xx.as_data(), yy_int.as_data())
+                    .label(&format!("interpolated, N={}", nn))
+                    .dotted()
+                    .marker(Marker::Circle)
+                    .marker_size(3.0)
+                    .marker_every(5);
+                ax.scatter(xx_dat.as_data(), uu.as_data()).label("noisy data").marker(Marker::Plus);
+                ax.cross(0.0, 0.0)
+                    .grid_and_labels("$x$", "$f(x)$")
+                    .legend(LegendPos::OutsideTop)
+                    .num_col(4);
+                let path = format!("/tmp/russell_lab/test_interp_chebyshev_adapt_data_noisy_{:0>3}.svg", index);
+                std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+                ax.save(Path::new(&path), fig_width, 500.0).unwrap();
+            }
         }
     }
 
@@ -1198,28 +1152,28 @@ mod tests {
         assert_eq!(nn, 124);
 
         // plot
-        /*
-        let xx = Vector::linspace(xa, xb, 201).unwrap();
-        let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-        let mut curve_int = Curve::new();
-        curve_int
-            .set_label(&format!("interpolated,N={}", nn))
-            .set_line_style(":")
-            .set_marker_style(".")
-            .set_marker_every(5);
-        curve_int.draw(xx.as_data(), yy_int.as_data());
-        let mut plot = Plot::new();
-        let mut legend = Legend::new();
-        legend.set_num_col(4);
-        legend.set_outside(true);
-        legend.draw();
-        plot.add(&curve_int)
-            .add(&legend)
-            .set_cross(0.0, 0.0, "gray", "-", 1.5)
-            .grid_and_labels("x", "f(x)")
-            .save("/tmp/russell_lab/test_interp_chebyshev_case_with_discontinuity_1.svg")
+        if SAVE_FIGURE {
+            let xx = Vector::linspace(xa, xb, 201).unwrap();
+            let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
+            let mut ax = Axes::new();
+            ax.plot(xx.as_data(), yy_int.as_data())
+                .label(&format!("interpolated, N={}", nn))
+                .dotted()
+                .marker(Marker::Circle)
+                .marker_size(3.0)
+                .marker_every(5);
+            ax.cross(0.0, 0.0)
+                .grid_and_labels("$x$", "$f(x)$")
+                .legend(LegendPos::OutsideTop)
+                .num_col(4);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(
+                Path::new("/tmp/russell_lab/test_interp_chebyshev_case_with_discontinuity_1.svg"),
+                440.0,
+                300.0,
+            )
             .unwrap();
-        */
+        }
     }
 
     #[test]
@@ -1265,28 +1219,28 @@ mod tests {
         assert_eq!(nn, 30);
 
         // plot
-        /*
-        let xx = Vector::linspace(xa, xb, 201).unwrap();
-        let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-        let mut curve_int = Curve::new();
-        curve_int
-            .set_label(&format!("interpolated,N={}", nn))
-            .set_line_style(":")
-            .set_marker_style(".")
-            .set_marker_every(5);
-        curve_int.draw(xx.as_data(), yy_int.as_data());
-        let mut plot = Plot::new();
-        let mut legend = Legend::new();
-        legend.set_num_col(4);
-        legend.set_outside(true);
-        legend.draw();
-        plot.add(&curve_int)
-            .add(&legend)
-            .set_cross(0.0, 0.0, "gray", "-", 1.5)
-            .grid_and_labels("x", "f(x)")
-            .save("/tmp/russell_lab/test_interp_chebyshev_case_with_discontinuity_2.svg")
+        if SAVE_FIGURE {
+            let xx = Vector::linspace(xa, xb, 201).unwrap();
+            let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
+            let mut ax = Axes::new();
+            ax.plot(xx.as_data(), yy_int.as_data())
+                .label(&format!("interpolated, N={}", nn))
+                .dotted()
+                .marker(Marker::Circle)
+                .marker_size(3.0)
+                .marker_every(5);
+            ax.cross(0.0, 0.0)
+                .grid_and_labels("$x$", "$f(x)$")
+                .legend(LegendPos::OutsideTop)
+                .num_col(4);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(
+                Path::new("/tmp/russell_lab/test_interp_chebyshev_case_with_discontinuity_2.svg"),
+                440.0,
+                300.0,
+            )
             .unwrap();
-        */
+        }
     }
 
     #[test]
@@ -1315,29 +1269,20 @@ mod tests {
         ];
         vec_approx_eq(&yy_cheby, &yy_correct, 1e-15);
 
-        /*
-        let mut curve = Curve::new();
-        let mut curve_cheby = Curve::new();
-        curve.set_marker_style(".").draw(xx_gen.as_data(), yy_gen.as_data());
-        curve_cheby
-            .set_line_style(":")
-            .set_marker_style("*")
-            .draw(xx_cheby.as_data(), yy_cheby.as_data());
-        let xx = Vector::linspace(xa, xb, 201).unwrap();
-        let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-        let mut curve_int = Curve::new();
-        curve_int
-            .set_label(&format!("interpolated,N={}", interp.get_degree()))
-            .set_line_style("--");
-        curve_int.draw(xx.as_data(), yy_int.as_data());
-        let mut plot = Plot::new();
-        plot.add(&curve)
-            .add(&curve_cheby)
-            .add(&curve_int)
-            .grid_and_labels("x", "y")
-            .save("/tmp/russell_lab/test_interp_chebyshev_set_gen_data_works.svg")
-            .unwrap();
-        */
+        if SAVE_FIGURE {
+            let xx = Vector::linspace(xa, xb, 201).unwrap();
+            let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
+            let mut ax = Axes::new();
+            ax.plot(xx_gen.as_data(), yy_gen.as_data()).marker(Marker::Circle).marker_size(3.0);
+            ax.plot(xx_cheby.as_data(), yy_cheby.as_data()).dotted().marker(Marker::Star);
+            ax.plot(xx.as_data(), yy_int.as_data())
+                .label(&format!("interpolated, N={}", interp.get_degree()))
+                .dashed();
+            ax.grid_and_labels("$x$", "$y$");
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(Path::new("/tmp/russell_lab/test_interp_chebyshev_set_gen_data_works.svg"), 440.0, 300.0)
+                .unwrap();
+        }
     }
 
     #[test]

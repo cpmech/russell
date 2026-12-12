@@ -1,6 +1,8 @@
-use plotpy::{Curve, Plot};
+use figsvg::{FOREST, Figure, LegendPos, STEEL_BLUE, TERRACOTTA};
 use russell_lab::{StrError, Vector};
 use russell_ode::prelude::*;
+use std::fs;
+use std::path::Path;
 
 // This example solves Eq (1.1) of Hairer-Wanner' book (Part II) on page 2
 //
@@ -65,35 +67,24 @@ fn main() -> Result<(), StrError> {
         y_fn_x(&mut y_aux, x, &mut args);
         y_aux[0]
     });
-    let mut curve0 = Curve::new();
-    curve0.set_label("analytical").draw(x_ana.as_data(), y_ana.as_data());
-
-    // BwEuler curve
-    let mut curve1 = Curve::new();
-    curve1.set_label("BwEuler h = 0.5").draw(out1.step_x(), out1.step_y(0));
-
-    // FwEuler curves
-    let mut curve2 = Curve::new();
-    let mut curve3 = Curve::new();
-    curve2.set_label("FwEuler h = 1.974/50").draw(&out2_x, &out2_y);
-    curve3.set_label("FwEuler h = 1.875/50").draw(out3.step_x(), out3.step_y(0));
 
     // save figure
-    let mut plot = Plot::new();
-    plot.set_subplot(1, 2, 1)
-        .set_title("Backward Euler")
-        .grid_and_labels("$x$", "$y_0$")
-        .add(&curve0)
-        .add(&curve1)
-        .legend()
-        .set_subplot(1, 2, 2)
-        .set_title("Forward Euler")
-        .grid_and_labels("$x$", "$y_0$")
-        .add(&curve0)
-        .add(&curve2)
-        .add(&curve3)
-        .legend()
-        .set_super_title("Hairer-Wanner Part II Eq(1.1)", None)
-        .set_figure_size_points(800.0, 400.0)
-        .save("/tmp/russell_ode/hairer_wanner_eq1.svg")
+    let mut fig = Figure::new(800.0, 400.0);
+    fig.grid(1, 2).title("Hairer-Wanner Part II Eq(1.1)");
+    {
+        let ax = fig.axes(0, 0);
+        ax.plot(x_ana.as_data(), y_ana.as_data()).color(STEEL_BLUE).label("analytical");
+        ax.plot(out1.step_x(), out1.step_y(0)).color(TERRACOTTA).label("BwEuler h = 0.5");
+        ax.title("Backward Euler").grid_and_labels("$x$", "$y_0$").legend(LegendPos::Best);
+    }
+    {
+        let ax = fig.axes(0, 1);
+        ax.plot(x_ana.as_data(), y_ana.as_data()).color(STEEL_BLUE).label("analytical");
+        ax.plot(&out2_x, &out2_y).color(TERRACOTTA).label("FwEuler h = 1.974/50");
+        ax.plot(out3.step_x(), out3.step_y(0)).color(FOREST).label("FwEuler h = 1.875/50");
+        ax.title("Forward Euler").grid_and_labels("$x$", "$y_0$").legend(LegendPos::Best);
+    }
+    fs::create_dir_all("/tmp/russell_ode").map_err(|_| "cannot create output directory")?;
+    fig.save(Path::new("/tmp/russell_ode/hairer_wanner_eq1.svg"))
+        .map_err(|_| "cannot save figure")
 }

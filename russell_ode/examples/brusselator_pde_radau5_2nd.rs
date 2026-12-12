@@ -1,4 +1,4 @@
-use plotpy::StrError;
+use russell_lab::StrError;
 use russell_ode::prelude::*;
 use serde::Serialize;
 use std::fs::{self, File};

@@ -1,5 +1,6 @@
-use plotpy::{Curve, Legend, Plot};
+use figsvg::{Axes, LegendPos, Marker};
 use russell_lab::*;
+use std::path::Path;
 
 fn main() -> Result<(), StrError> {
     // data
@@ -24,27 +25,20 @@ fn main() -> Result<(), StrError> {
     // plot
     let xx = Vector::linspace(xa, xb, 201).unwrap();
     let yy_int = xx.get_mapped(|x| interp.eval(x).unwrap());
-    let mut curve_dat = Curve::new();
-    let mut curve_int = Curve::new();
-    curve_dat
-        .set_label("data")
-        .set_line_style("None")
-        .set_marker_style("o")
-        .set_marker_void(true);
-    curve_int.set_label(&format!("interpolated,N={}", nn)).set_marker_every(5);
-    curve_dat.draw(xx_dat.as_data(), uu.as_data());
-    curve_int.draw(xx.as_data(), yy_int.as_data());
-    let mut plot = Plot::new();
-    let mut legend = Legend::new();
-    legend.set_num_col(4);
-    legend.set_outside(true);
-    legend.draw();
-    plot.add(&curve_dat)
-        .add(&curve_int)
-        .add(&legend)
-        .set_cross(0.0, 0.0, "gray", "-", 1.5)
-        .grid_and_labels("x", "f(x)")
-        .save("/tmp/russell_lab/algo_interp_chebyshev_data.svg")
-        .unwrap();
+    let mut ax = Axes::new();
+    ax.scatter(xx_dat.as_data(), uu.as_data())
+        .label("data")
+        .marker(Marker::Circle)
+        .marker_hollow(true);
+    ax.plot(xx.as_data(), yy_int.as_data())
+        .label(&format!("interpolated, N={}", nn))
+        .marker_every(5);
+    ax.cross(0.0, 0.0)
+        .grid_and_labels("$x$", "$f(x)$")
+        .legend(LegendPos::OutsideTop)
+        .num_col(4);
+    std::fs::create_dir_all("/tmp/russell_lab").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new("/tmp/russell_lab/algo_interp_chebyshev_data.svg"), 440.0, 300.0)
+        .map_err(|_| "cannot save figure")?;
     Ok(())
 }

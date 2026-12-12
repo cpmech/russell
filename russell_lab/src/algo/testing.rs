@@ -599,10 +599,13 @@ pub fn get_test_functions() -> Vec<TestFunction> {
 #[cfg(test)]
 mod tests {
     use super::get_test_functions;
+    use crate::Vector;
     use crate::algo::Bracket;
     use crate::{approx_eq, deriv1_approx_eq, deriv2_approx_eq};
-    // use crate::Vector;
-    // use plotpy::{Curve, Legend, Plot, RayEndpoint};
+    use figsvg::{Axes, BoxAnchor, Color, FOREST, LegendPos, Marker, STEEL_BLUE, TERRACOTTA};
+    use std::path::Path;
+
+    const SAVE_FIGURE: bool = false;
 
     fn check_consistency_min(bracket: &Bracket) {
         assert!(bracket.a < bracket.xo);
@@ -676,100 +679,65 @@ mod tests {
             }
 
             // plot (do not delete the code below---to generate figures)
-            /*
-            if i > 0 {
-                let mut curve_origin = Curve::new();
-                let mut curve_f = Curve::new();
-                let mut curve_min1 = Curve::new();
-                let mut curve_min2 = Curve::new();
-                let mut curve_min3 = Curve::new();
-                let mut curve_root1 = Curve::new();
-                let mut curve_root2 = Curve::new();
-                let mut curve_root3 = Curve::new();
-                curve_origin.set_line_color("#5c5c5c");
-                curve_f.set_label("f(x)");
-                curve_min1
-                    .set_label("min1")
-                    .set_line_style("None")
-                    .set_marker_style("*")
-                    .set_marker_line_color("red")
-                    .set_marker_color("red");
-                curve_min2
-                    .set_label("min2")
-                    .set_line_style("None")
-                    .set_marker_style("*")
-                    .set_marker_line_color("green")
-                    .set_marker_color("green");
-                curve_min3
-                    .set_label("min3")
-                    .set_line_style("None")
-                    .set_marker_style("*")
-                    .set_marker_line_color("blue")
-                    .set_marker_color("blue");
-                curve_root1
-                    .set_label("root1")
-                    .set_line_style("None")
-                    .set_marker_style("o")
-                    .set_marker_line_color("red")
-                    .set_marker_void(true);
-                curve_root2
-                    .set_label("root2")
-                    .set_line_style("None")
-                    .set_marker_style("o")
-                    .set_marker_line_color("green")
-                    .set_marker_void(true);
-                curve_root3
-                    .set_label("root3")
-                    .set_line_style("None")
-                    .set_marker_style("o")
-                    .set_marker_line_color("blue")
-                    .set_marker_void(true);
+            if SAVE_FIGURE && i > 0 {
                 let npoint = if i == 9 || i == 13 { 1001 } else { 401 };
                 let xx = Vector::linspace(func.range.0, func.range.1, npoint).unwrap();
                 let yy = xx.get_mapped(|x| (func.f)(x, args).unwrap());
-                curve_origin.draw_ray(0.0, 0.0, RayEndpoint::Horizontal);
-                curve_origin.draw_ray(0.0, 0.0, RayEndpoint::Vertical);
-                curve_f.draw(xx.as_data(), yy.as_data());
-                let mut plot = Plot::new();
-                plot.add(&curve_origin).add(&curve_f);
+                let mut ax = Axes::new();
+                let origin_color = Color::new(0x5c, 0x5c, 0x5c);
+                ax.hline(0.0).color(origin_color);
+                ax.vline(0.0).color(origin_color);
+                ax.plot(xx.as_data(), yy.as_data()).label("$f(x)$");
                 if let Some(bracket) = &func.min1 {
-                    curve_min1.draw(&[bracket.xo], &[bracket.fxo]);
-                    plot.add(&curve_min1);
+                    ax.scatter(&[bracket.xo], &[bracket.fxo])
+                        .label("min1")
+                        .marker(Marker::Star)
+                        .color(TERRACOTTA);
                 }
                 if let Some(bracket) = &func.min2 {
-                    curve_min2.draw(&[bracket.xo], &[bracket.fxo]);
-                    plot.add(&curve_min2);
+                    ax.scatter(&[bracket.xo], &[bracket.fxo]).label("min2").marker(Marker::Star).color(FOREST);
                 }
                 if let Some(bracket) = &func.min3 {
-                    curve_min3.draw(&[bracket.xo], &[bracket.fxo]);
-                    plot.add(&curve_min3);
+                    ax.scatter(&[bracket.xo], &[bracket.fxo])
+                        .label("min3")
+                        .marker(Marker::Star)
+                        .color(STEEL_BLUE);
                 }
                 if let Some(bracket) = &func.root1 {
-                    curve_root1.draw(&[bracket.xo], &[bracket.fxo]);
-                    plot.add(&curve_root1);
+                    ax.scatter(&[bracket.xo], &[bracket.fxo])
+                        .label("root1")
+                        .marker(Marker::Circle)
+                        .marker_hollow(true)
+                        .color(TERRACOTTA);
                 }
                 if let Some(bracket) = &func.root2 {
-                    curve_root2.draw(&[bracket.xo], &[bracket.fxo]);
-                    plot.add(&curve_root2);
+                    ax.scatter(&[bracket.xo], &[bracket.fxo])
+                        .label("root2")
+                        .marker(Marker::Circle)
+                        .marker_hollow(true)
+                        .color(FOREST);
                 }
                 if let Some(bracket) = &func.root3 {
-                    curve_root3.draw(&[bracket.xo], &[bracket.fxo]);
-                    plot.add(&curve_root3);
+                    ax.scatter(&[bracket.xo], &[bracket.fxo])
+                        .label("root3")
+                        .marker(Marker::Circle)
+                        .marker_hollow(true)
+                        .color(STEEL_BLUE);
                 }
-                let mut legend = Legend::new();
-                if i == 13 {
-                    legend.set_location("center");
-                }
-                legend.draw();
+                let legend_pos = if i == 13 {
+                    LegendPos::Fractional {
+                        u: 0.5,
+                        v: 0.5,
+                        anchor: BoxAnchor::Center,
+                    }
+                } else {
+                    LegendPos::Best
+                };
+                ax.title(func.name).grid_and_labels("$x$", "$f(x)$").legend(legend_pos);
                 let path = format!("/tmp/russell_lab/test_function_{:0>3}.svg", i);
-                plot.set_title(&func.name)
-                    .add(&legend)
-                    .grid_and_labels("$x$", "$f(x)$")
-                    .set_figure_size_points(600.0, 350.0)
-                    .save(&path)
-                    .unwrap();
+                std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+                ax.save(Path::new(&path), 600.0, 350.0).unwrap();
             }
-            */
         }
         println!();
     }

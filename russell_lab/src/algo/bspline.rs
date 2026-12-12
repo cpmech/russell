@@ -674,7 +674,8 @@ mod tests {
     use super::Bspline;
     use crate::{AsArray2D, Matrix, Vector, deriv2_forward8};
     use crate::{approx_eq, deriv1_central5, mat_approx_eq, vec_approx_eq};
-    use plotpy::{Canvas, Curve, Plot, Text, linspace};
+    use figsvg::{Anchor, Axes, Color, Fill, GRAY_MID, Marker, linspace};
+    use std::path::Path;
 
     const SAVE_FIGURE: bool = false;
 
@@ -827,57 +828,26 @@ mod tests {
     }
 
     /// Draws the B-spline curve and control points
-    fn draw_curve<'a, T>(b: &mut Bspline, pp: &'a T, tangents_at_uu: Option<&[f64]>, tg_scale: f64) -> Plot
+    fn draw_curve<'a, T>(b: &mut Bspline, pp: &'a T, tangents_at_uu: Option<&[f64]>, tg_scale: f64) -> Axes
     where
         T: AsArray2D<'a, f64>,
     {
+        let mut ax = Axes::new();
+
         // draw control points
-        let mut curve_control = Curve::new();
-        let mut text_control = Text::new();
-        text_control
-            .set_fontsize(12.0)
-            .set_align_horizontal("center")
-            .set_align_vertical("center")
-            .set_bbox(true)
-            .set_bbox_facecolor("white")
-            .set_bbox_style("circle,pad=0.2");
-        curve_control.points_begin();
         let (npp, ndim) = pp.size();
+        let mut cx = Vec::with_capacity(npp);
+        let mut cy = Vec::with_capacity(npp);
         for i in 0..npp {
             let (x, y) = (pp.at(i, 0), pp.at(i, 1));
-            curve_control.points_add(x, y);
-            text_control.draw(x, y, &format!("${{\\bf P}}_{{{}}}$", i));
+            cx.push(x);
+            cy.push(y);
         }
-        curve_control.points_end();
-
-        // draw B-spline curve
-        let mut curve = Curve::new();
-        let n_station = 201;
-        let knots = linspace(0.0, 1.0, n_station);
-        let mut xx = vec![0.0; knots.len()];
-        let mut yy = vec![0.0; knots.len()];
-        let recursive = false;
-        let mut cc = Vector::new(ndim);
-        for i in 0..n_station {
-            b.calc_point(&mut cc, knots[i], recursive).unwrap();
-            xx[i] = cc[0];
-            yy[i] = cc[1];
-        }
-        curve.draw(&xx, &yy);
-
-        // draw spans
-        let mut curve_spans = Curve::new();
-        curve_spans.set_line_style("None").set_marker_style("o").set_marker_color("black");
-        let elements = b.get_elements(1e-14);
-        for e in &elements {
-            b.calc_point(&mut cc, b.uu[e[0]], false).unwrap();
-            curve_spans.draw(&[cc[0]], &[cc[1]]);
-        }
+        ax.plot(&cx, &cy);
 
         // tangent vectors
-        let mut tangent_vectors = Canvas::new();
+        let mut cc = Vector::new(ndim);
         if let Some(uu_tg) = tangents_at_uu {
-            tangent_vectors.set_edge_color("gray").set_face_color("gray").set_arrow_scale(15.0);
             for &u in uu_tg {
                 b.calc_point(&mut cc, u, false).unwrap();
                 b.calc_curve_derivs(u, 1, false);
@@ -886,22 +856,48 @@ mod tests {
                 if norm > 1e-14 {
                     let (xi, yi) = (cc[0], cc[1]);
                     let (xf, yf) = (xi + tg_scale * dx / norm, yi + tg_scale * dy / norm);
-                    tangent_vectors.draw_arrow(xi, yi, xf, yf);
+                    ax.arrow_data([xi, yi], [xf, yf]).color(GRAY_MID);
                 }
             }
         }
 
-        // generate figure
-        let mut plot = Plot::new();
-        plot.add(&curve_control)
-            .add(&tangent_vectors)
-            .add(&curve)
-            .add(&curve_spans)
-            .add(&text_control)
-            .set_hide_axes(true)
-            .set_equal_axes(true)
-            .set_figure_size_points(600.0, 600.0);
-        plot
+        // draw B-spline curve
+        let n_station = 201;
+        let knots = linspace(0.0, 1.0, n_station);
+        let mut xx = vec![0.0; knots.len()];
+        let mut yy = vec![0.0; knots.len()];
+        let recursive = false;
+        for i in 0..n_station {
+            b.calc_point(&mut cc, knots[i], recursive).unwrap();
+            xx[i] = cc[0];
+            yy[i] = cc[1];
+        }
+        ax.plot(&xx, &yy);
+
+        // draw spans
+        let elements = b.get_elements(1e-14);
+        let mut sx = Vec::with_capacity(elements.len());
+        let mut sy = Vec::with_capacity(elements.len());
+        for e in &elements {
+            b.calc_point(&mut cc, b.uu[e[0]], false).unwrap();
+            sx.push(cc[0]);
+            sy.push(cc[1]);
+        }
+        ax.scatter(&sx, &sy).marker(Marker::Circle).color(Color::BLACK);
+
+        // draw control point labels
+        for i in 0..npp {
+            ax.text(cx[i], cy[i], &format!("$\\mathbf{{P}}_{{{}}}$", i))
+                .font_size(12.0)
+                .anchor(Anchor::MiddleBaseline)
+                .boxed()
+                .box_fill(Fill::solid(Color::WHITE))
+                .box_radius(8.0);
+        }
+
+        // configure axes
+        ax.hide_axes(true).equal_axes(true);
+        ax
     }
 
     #[test]
@@ -1045,19 +1041,19 @@ mod tests {
         assert_eq!(b.calc_basis(-1.0).err(), Some("u is out of range"));
 
         // plot basis functions (enable this to generate figure)
-        /*
         if SAVE_FIGURE {
-            let mut curve_num = Curve::new();
+            let mut ax = Axes::new();
             let x = linspace(0.0, 5.0, 201);
             for i in 0..=7 {
-                let y_num = x.iter().map(|&u| {
-                    b.calc_basis(u).unwrap();
-                    b.get_basis(i)
-                });
-                curve_num.draw(&x, &y_num.collect());
+                let y_num: Vec<f64> = x
+                    .iter()
+                    .map(|&u| {
+                        b.calc_basis(u).unwrap();
+                        b.get_basis(i)
+                    })
+                    .collect();
+                ax.plot(&x, &y_num);
             }
-            let mut text = Text::new();
-            text.set_fontsize(12.0).set_align_horizontal("center");
             let i_x_y = [
                 (0, 0.1, 1.04),
                 (1, 0.7, 0.7),
@@ -1069,18 +1065,15 @@ mod tests {
                 (7, 5.0, 1.04),
             ];
             for (i, x, y) in i_x_y {
-                text.draw(x, y, &format!("$N_{{{},{}}}$", i, p));
+                ax.text(x, y, &format!("$N_{{{},{}}}$", i, p))
+                    .font_size(12.0)
+                    .anchor(Anchor::MiddleBaseline);
             }
-            let mut plot = Plot::new();
-            plot.add(&curve_num)
-                .add(&text)
-                .grid_and_labels("u", "Nᵢ,ₚ")
-                .set_ymax(1.1)
-                .set_figure_size_points(600.0, 350.0)
-                .save("/tmp/russell_lab/test_bspline_calc_basis_and_get_basis.svg")
+            ax.grid_and_labels("$u$", "$N_{i,p}$").ymax(1.1);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(Path::new("/tmp/russell_lab/test_bspline_calc_basis_and_get_basis.svg"), 600.0, 350.0)
                 .unwrap();
         }
-        */
     }
 
     #[test]
@@ -1259,9 +1252,14 @@ mod tests {
 
         // drawing
         if SAVE_FIGURE {
-            let plot = draw_curve(&mut b, pp, None, 1.0);
-            plot.save("/tmp/russell_lab/test_bspline_set_control_points_and_calc_point_1.svg")
-                .unwrap();
+            let ax = draw_curve(&mut b, pp, None, 1.0);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(
+                Path::new("/tmp/russell_lab/test_bspline_set_control_points_and_calc_point_1.svg"),
+                600.0,
+                600.0,
+            )
+            .unwrap();
         }
     }
 
@@ -1311,9 +1309,14 @@ mod tests {
 
         // drawing
         if SAVE_FIGURE {
-            let plot = draw_curve(&mut b, pp, None, 1.0);
-            plot.save("/tmp/russell_lab/test_bspline_set_control_points_and_calc_point_2.svg")
-                .unwrap();
+            let ax = draw_curve(&mut b, pp, None, 1.0);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(
+                Path::new("/tmp/russell_lab/test_bspline_set_control_points_and_calc_point_2.svg"),
+                600.0,
+                600.0,
+            )
+            .unwrap();
         }
     }
 
@@ -1373,32 +1376,24 @@ mod tests {
 
         // drawing
         if SAVE_FIGURE {
-            let mut plot = draw_curve(&mut b, pp, None, 1.0);
-            let mut canvas = Canvas::new();
-            let mut text = Text::new();
-            canvas.set_arrow_scale(10.0).set_face_color("gray").set_edge_color("gray");
-            text.set_fontsize(12.0).set_align_horizontal("left").set_align_vertical("center");
+            let mut ax = draw_curve(&mut b, pp, None, 1.0);
             let xi = cc0[0];
             let yi = cc0[1];
             let mut xf = cc0[0] + cc1[0] / sf;
             let mut yf = cc0[1] + cc1[1] / sf;
-            canvas.draw_arrow(xi, yi, xf, yf);
-            text.draw(xf, yf, "${\\bf C}^{(1)}$");
+            ax.arrow_data([xi, yi], [xf, yf]).color(GRAY_MID);
+            ax.text(xf, yf, "$\\mathbf{C}^{(1)}$").font_size(12.0).anchor(Anchor::StartBaseline);
             xf = cc0[0] + cc2[0] / sf;
             yf = cc0[1] + cc2[1] / sf;
-            canvas.draw_arrow(xi, yi, xf, yf);
-            text.set_align_vertical("top").draw(xf, yf, "${\\bf C}^{(2)}$");
+            ax.arrow_data([xi, yi], [xf, yf]).color(GRAY_MID);
+            ax.text(xf, yf, "$\\mathbf{C}^{(2)}$").font_size(12.0).anchor(Anchor::StartTop);
             xf = cc0[0] + cc3[0] / sf;
             yf = cc0[1] + cc3[1] / sf;
-            canvas.draw_arrow(xi, yi, xf, yf);
-            text.set_align_vertical("top").draw(xf, yf, "${\\bf C}^{(3)}$");
-            plot.add(&canvas)
-                .add(&text)
-                .set_xmax(2000.0)
-                .set_ymin(0.0)
-                .set_ymax(1700.0)
-                .set_equal_axes(true)
-                .save("/tmp/russell_lab/test_bspline_curve_derivs_1.svg")
+            ax.arrow_data([xi, yi], [xf, yf]).color(GRAY_MID);
+            ax.text(xf, yf, "$\\mathbf{C}^{(3)}$").font_size(12.0).anchor(Anchor::StartTop);
+            ax.xmax(2000.0).ymin(0.0).ymax(1700.0).equal_axes(true);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(Path::new("/tmp/russell_lab/test_bspline_curve_derivs_1.svg"), 600.0, 600.0)
                 .unwrap();
         }
     }
@@ -1437,9 +1432,11 @@ mod tests {
         assert_eq!(b.cc_ders[1][1] / b.cc_ders[1][0], 1.0);
 
         // drawing
-        let plot = draw_curve(&mut b, pp, Some(&[0.0, 1.0 / 5.0, 2.0 / 5.0, 3.0 / 5.0, 1.0]), 1.0);
         if SAVE_FIGURE {
-            plot.save("/tmp/russell_lab/test_bspline_curve_derivs_alg1.svg").unwrap();
+            let ax = draw_curve(&mut b, pp, Some(&[0.0, 1.0 / 5.0, 2.0 / 5.0, 3.0 / 5.0, 1.0]), 1.0);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(Path::new("/tmp/russell_lab/test_bspline_curve_derivs_alg1.svg"), 600.0, 600.0)
+                .unwrap();
         }
     }
 
@@ -1478,8 +1475,10 @@ mod tests {
 
         // drawing
         if SAVE_FIGURE {
-            let plot = draw_curve(&mut b, pp, Some(&[0.0, 1.0 / 5.0, 2.0 / 5.0, 3.0 / 5.0, 1.0]), 1.0);
-            plot.save("/tmp/russell_lab/test_bspline_curve_derivs_alg2.svg").unwrap();
+            let ax = draw_curve(&mut b, pp, Some(&[0.0, 1.0 / 5.0, 2.0 / 5.0, 3.0 / 5.0, 1.0]), 1.0);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(Path::new("/tmp/russell_lab/test_bspline_curve_derivs_alg2.svg"), 600.0, 600.0)
+                .unwrap();
         }
     }
 
@@ -1529,9 +1528,14 @@ mod tests {
 
         // drawing
         if SAVE_FIGURE {
-            let plot = draw_curve(&mut b, pp, Some(&[0.5]), 1.0);
-            plot.save("/tmp/russell_lab/test_calc_bspline_curve_derivs_and_get_curve_deriv_1.svg")
-                .unwrap();
+            let ax = draw_curve(&mut b, pp, Some(&[0.5]), 1.0);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(
+                Path::new("/tmp/russell_lab/test_calc_bspline_curve_derivs_and_get_curve_deriv_1.svg"),
+                600.0,
+                600.0,
+            )
+            .unwrap();
         }
     }
 
@@ -1581,9 +1585,14 @@ mod tests {
 
         // drawing
         if SAVE_FIGURE {
-            let plot = draw_curve(&mut b, pp, Some(&[0.5]), 1.0);
-            plot.save("/tmp/russell_lab/test_bspline_calc_curve_derivs_and_get_curve_deriv_2.svg")
-                .unwrap();
+            let ax = draw_curve(&mut b, pp, Some(&[0.5]), 1.0);
+            std::fs::create_dir_all("/tmp/russell_lab").unwrap();
+            ax.save(
+                Path::new("/tmp/russell_lab/test_bspline_calc_curve_derivs_and_get_curve_deriv_2.svg"),
+                600.0,
+                600.0,
+            )
+            .unwrap();
         }
     }
 

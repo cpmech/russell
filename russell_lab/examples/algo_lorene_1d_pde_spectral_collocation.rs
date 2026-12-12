@@ -1,6 +1,7 @@
-use plotpy::{Curve, Plot};
+use figsvg::{Axes, LegendPos, Marker};
 use russell_lab::math::NAPIER;
 use russell_lab::*;
+use std::path::Path;
 
 const PATH_KEY: &str = "/tmp/russell_lab/pde_1d_lorene_spectral_collocation";
 
@@ -92,34 +93,25 @@ fn main() -> Result<(), StrError> {
     println!("error = {}", format_scientific(max_diff.1, 10, 2));
 
     // plot
-    let mut curve_num1 = Curve::new();
-    let mut curve_num2 = Curve::new();
-    let mut curve_ana = Curve::new();
     let xx_plt = Vector::linspace(-1.0, 1.0, 201)?;
     let yy_num = xx_plt.get_mapped(|x| interp.eval(x, uu).unwrap());
     let yy_ana = xx_plt.get_mapped(analytical);
-    curve_ana
-        .set_label("analytical")
-        .set_line_width(7.0)
-        .set_line_alpha(0.35)
-        .draw(xx_plt.as_data(), yy_ana.as_data());
-    curve_num1
-        .set_label("numerical")
-        .draw(xx_plt.as_data(), yy_num.as_data());
-    curve_num2
-        .set_line_style("None")
-        .set_marker_style("o")
-        .set_marker_void(true)
-        .draw(xx.as_data(), uu.as_data());
-    let mut plot = Plot::new();
-    plot.add(&curve_ana)
-        .add(&curve_num1)
-        .add(&curve_num2)
-        .legend()
+    let mut ax = Axes::new();
+    ax.plot(xx_plt.as_data(), yy_ana.as_data())
+        .label("analytical")
+        .width(7.0)
+        .alpha(0.35);
+    ax.plot(xx_plt.as_data(), yy_num.as_data()).label("numerical");
+    ax.scatter(xx.as_data(), uu.as_data())
+        .marker(Marker::Circle)
+        .marker_hollow(true);
+    ax.title(&format!("N = {}, error ={}", nn, format_scientific(max_diff.1, 8, 1)))
         .grid_and_labels("$x$", "$u(x)$")
-        .set_title(&format!("N = {}, error ={}", nn, format_scientific(max_diff.1, 8, 1)))
-        .set_figure_size_points(500.0, 300.0)
-        .save(&format!("{}.svg", PATH_KEY))?;
+        .legend(LegendPos::Best);
+    std::fs::create_dir_all("/tmp/russell_lab").map_err(|_| "cannot create output directory")?;
+    let path = format!("{}.svg", PATH_KEY);
+    ax.save(Path::new(&path), 500.0, 300.0)
+        .map_err(|_| "cannot save figure")?;
 
     Ok(())
 }

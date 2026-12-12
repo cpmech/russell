@@ -1,6 +1,7 @@
-use plotpy::{Curve, Plot, RayEndpoint};
+use figsvg::{Axes, Marker, RayEndpoint, STEEL_BLUE, TERRACOTTA};
 use russell_lab::math::GOLDEN_RATIO;
 use russell_lab::*;
+use std::path::Path;
 
 const OUT_DIR: &str = "/tmp/russell_lab/";
 
@@ -19,22 +20,12 @@ fn main() -> Result<(), StrError> {
     approx_eq(m, 0.6949152542372882, 1e-15);
 
     // plot
-    let mut curve_dat = Curve::new();
-    let mut curve_fit = Curve::new();
-    curve_dat
-        .set_label("data")
-        .set_line_style("None")
-        .set_marker_style("o")
-        .set_marker_line_color("red")
-        .set_marker_color("red");
-    curve_fit.draw_ray(0.0, c, RayEndpoint::Slope(m));
-    curve_dat.draw(&x, &y);
-    let mut plot = Plot::new();
+    let mut ax = Axes::new();
+    ax.scatter(&x, &y).label("data").marker(Marker::Circle).color(TERRACOTTA);
+    ax.ray(0.0, c, RayEndpoint::Slope(m)).color(STEEL_BLUE);
+    ax.grid_and_labels("$x$", "$y$");
+    std::fs::create_dir_all(OUT_DIR).map_err(|_| "cannot create output directory")?;
     let path = format!("{}/algo_linear_fitting_1.svg", OUT_DIR);
-    plot.add(&curve_dat)
-        .add(&curve_fit)
-        .grid_and_labels("x", "y")
-        .set_figure_size_points(GOLDEN_RATIO * 280.0, 280.0)
-        .save(&path)?;
+    ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0).map_err(|_| "cannot save figure")?;
     Ok(())
 }

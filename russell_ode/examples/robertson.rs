@@ -1,6 +1,8 @@
-use plotpy::{Curve, Plot};
+use figsvg::{Axes, FOREST, LegendPos, Marker, STEEL_BLUE, TERRACOTTA};
 use russell_lab::StrError;
 use russell_ode::prelude::*;
+use std::fs;
+use std::path::Path;
 
 // This example solves Robertson's equation
 //
@@ -78,44 +80,32 @@ fn main() -> Result<(), StrError> {
     println!("\nTol = 1e-3\n{}", dopri5.stats());
     let n_accepted3 = dopri5.stats().n_accepted;
 
-    // Radau5 curve
-    let mut curve1 = Curve::new();
-    curve1
-        .set_label(&format!("Radau5, n_accepted = {}", n_accepted1))
-        .set_marker_style("o")
-        .draw(out_radau5.step_x(), out_radau5.step_y(sel));
-
-    // DoPri5 curves
-    let mut curve2 = Curve::new();
-    let mut curve3 = Curve::new();
-    let mut curve4 = Curve::new();
-    curve2
-        .set_label(&format!("DoPri5, Tol = 1e-2, n_accepted = {}", n_accepted2))
-        .draw(&out2_x, &out2_y);
-    curve3
-        .set_label(&format!("DoPri5, Tol = 1e-3, n_accepted = {}", n_accepted3))
-        .draw(out_dopri5b.step_x(), out_dopri5b.step_y(sel));
-    curve4.draw(out_dopri5b.step_x(), out_dopri5b.step_h());
-
     // save figures
-    let mut plot1 = Plot::new();
-    plot1
-        .set_title("Robertson - second element of the solution")
-        .add(&curve1)
-        .add(&curve2)
-        .add(&curve3)
-        .grid_and_labels("$x$", &format!("$y_{}$", sel))
-        .legend()
-        .set_ymin(0.000032)
-        .set_figure_size_points(600.0, 400.0)
-        .save("/tmp/russell_ode/robertson_a.svg")?;
+    fs::create_dir_all("/tmp/russell_ode").map_err(|_| "cannot create output directory")?;
 
-    let mut plot2 = Plot::new();
-    plot2
-        .set_title("Robertson - step sizes - DoPri5 - Tol = 1e-2")
-        .add(&curve4)
-        .set_ymin(0.001)
-        .grid_and_labels("$x$", "$h$")
-        .set_figure_size_points(600.0, 200.0)
-        .save("/tmp/russell_ode/robertson_b.svg")
+    let mut ax1 = Axes::new();
+    ax1.plot(out_radau5.step_x(), out_radau5.step_y(sel))
+        .color(STEEL_BLUE)
+        .marker(Marker::Circle)
+        .label(&format!("Radau5, n_accepted = {}", n_accepted1));
+    ax1.plot(&out2_x, &out2_y)
+        .color(TERRACOTTA)
+        .label(&format!("DoPri5, Tol = 1e-2, n_accepted = {}", n_accepted2));
+    ax1.plot(out_dopri5b.step_x(), out_dopri5b.step_y(sel))
+        .color(FOREST)
+        .label(&format!("DoPri5, Tol = 1e-3, n_accepted = {}", n_accepted3));
+    ax1.title("Robertson - second element of the solution")
+        .grid_and_labels("$x$", &format!("$y_{}$", sel))
+        .ymin(0.000032)
+        .legend(LegendPos::Best);
+    ax1.save(Path::new("/tmp/russell_ode/robertson_a.svg"), 600.0, 400.0)
+        .map_err(|_| "cannot save figure")?;
+
+    let mut ax2 = Axes::new();
+    ax2.plot(out_dopri5b.step_x(), out_dopri5b.step_h()).color(STEEL_BLUE);
+    ax2.title("Robertson - step sizes - DoPri5 - Tol = 1e-2")
+        .ymin(0.001)
+        .grid_and_labels("$x$", "$h$");
+    ax2.save(Path::new("/tmp/russell_ode/robertson_b.svg"), 600.0, 200.0)
+        .map_err(|_| "cannot save figure")
 }

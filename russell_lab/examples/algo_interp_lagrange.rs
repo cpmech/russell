@@ -1,5 +1,6 @@
-use plotpy::{Curve, Plot};
+use figsvg::{Axes, LegendPos, Marker};
 use russell_lab::*;
+use std::path::Path;
 
 fn main() -> Result<(), StrError> {
     // function
@@ -20,24 +21,20 @@ fn main() -> Result<(), StrError> {
     let xx = Vector::linspace(-1.0, 1.0, 101).unwrap();
     let y_original = xx.get_mapped(f);
     let y_approx = xx.get_mapped(|x| interp.eval(x, &uu).unwrap());
-    let mut curve1 = Curve::new();
-    let mut curve2 = Curve::new();
-    curve1.set_label("exact").set_line_width(2.0).draw(xx.as_data(), y_original.as_data());
-    curve2
-        .set_label("interpolated")
-        .set_line_style("--")
-        .set_marker_style(".")
-        .draw(xx.as_data(), y_approx.as_data());
-    let mut plot = Plot::new();
+    let mut ax = Axes::new();
+    ax.plot(xx.as_data(), y_original.as_data()).label("exact").width(2.0);
+    ax.plot(xx.as_data(), y_approx.as_data())
+        .label("interpolated")
+        .dashed()
+        .marker(Marker::Circle)
+        .marker_size(3.0);
     let grid = format!("{:?}", interp.get_grid_type());
-    let path = "/tmp/russell_lab/algo_interp_lagrange.svg";
-    plot.add(&curve1)
-        .add(&curve2)
-        .legend()
-        .set_title(&format!("N = {}; {}", degree, grid))
+    ax.title(&format!("N = {}; {}", degree, grid))
         .grid_and_labels("$x$", "$f(x)$")
-        .save(path)
-        .unwrap();
+        .legend(LegendPos::Best);
+    let path = "/tmp/russell_lab/algo_interp_lagrange.svg";
+    std::fs::create_dir_all("/tmp/russell_lab").map_err(|_| "cannot create output directory")?;
+    ax.save(Path::new(path), 440.0, 300.0).map_err(|_| "cannot save figure")?;
 
     Ok(())
 }

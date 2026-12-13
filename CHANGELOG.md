@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.8.3] - 2026-12-13
+
+`russell_nonlin` 5.8.3; `russell_lab`, `russell_sparse`, `russell_stat`, `russell_tensor`,
+`russell_pde`, and `russell_ode` 5.8.1.
+
+### Changed
+
+- `russell_lab` and `russell_sparse`: upgraded `algebra_linear` to `5.0`.
+- `russell_sparse`, `russell_pde`, `russell_ode`, and `russell_nonlin`: replaced `Genie::Faer`
+  (`SolverFaer`, `ComplexSolverFaer`) with `Genie::Iterative` (`SolverIterative`,
+  `ComplexSolverIterative`) backed by `algebra_linear::iterative` (dense LAPACK LU for `n <= 256`
+  under `Auto`, `AutoSpd` block-aware `PCG + SA-AMG`, `AutoGeneral` profile-driven
+  `GMRES`/`FGMRES` with `ILUTP` or parallel `RAS`, and native interleaved `K2` complex solves).
+- `russell_sparse`: added `IterativeMethod`, `LinSolParams::{iterative_method, iterative_rel_tol,
+  iterative_max_iterations, iterative_block_size, iterative_equilibrate}` (default tolerance
+  `1e-8`), and matching `solve_matrix_market` CLI flags.
+- Workspace dev-dependencies: replaced `plotpy` with `figsvg 2.2.0` across all crates.
+
 ## [5.8.2] - 2026-12-10
 
 `russell_nonlin` 5.8.2 (the other six crates remain 5.8.0).

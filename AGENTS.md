@@ -69,10 +69,11 @@ Every solver runs in three phases: `initialize` (COO → CSC/CSR, index widening
 `preprocess` (symbolic analysis and numeric factorization), and `solve`.
 
 **`SolverIterative` wraps one `algebra_linear::iterative::Solver`.** `preprocess` builds
-the CSC arrays and sets up the preconditioner (`PCG + SA-AMG` when `positive_definite` is set
-on a symmetric matrix, or `GMRES(50) + ILUTP` by default), validating that subsequent
-`preprocess` calls keep the same sparsity pattern. `ComplexSolverIterative` solves complex
-systems by assembling the exact `2n × 2n` real block system `[Re(A) -Im(A); Im(A) Re(A)]`.
+the CSC arrays and sets up the preconditioner (`DenseLu` for `n <= 256` under `Auto`,
+`AutoSpd` when `positive_definite` is set on a symmetric matrix, or `AutoGeneral` by
+default), validating that subsequent `preprocess` calls keep the same sparsity pattern.
+`ComplexSolverIterative` solves small `Auto` systems via dense complex LAPACK LU (`zgetrf`)
+and larger systems via `algebra_linear`'s native interleaved `K2` real formulation.
 
 `StatsLinSol::blas_lib` reports the compiled accelerator (`OpenBLAS` or `Intel MKL`) or
 `Native`; it no longer claims OpenBLAS for a pure-Rust build.

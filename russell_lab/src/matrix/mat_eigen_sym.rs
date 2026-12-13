@@ -12,15 +12,14 @@ use crate::{StrError, Vector};
 ///
 /// where `lj` is the component j of `l` and `vj` is the column j of `v`.
 ///
-/// The computed eigenvectors are normalized to have Euclidean norm
-/// equal to 1 and largest component real.
+/// The computed eigenvectors are orthonormal.
 ///
 /// See also: <https://netlib.org/lapack/explore-html/dd/d4c/dsyev_8f.html>
 ///
 /// # Input
 ///
-/// * `A` -- (modified on exit) matrix to compute eigenvalues (SYMMETRIC and SQUARE)
-/// * `upper` -- Whether the upper triangle of `A` must be considered instead
+/// * `a` -- (modified on exit) matrix to compute eigenvalues (SYMMETRIC and SQUARE)
+/// * `upper` -- Whether the upper triangle of `a` must be considered instead
 ///   of the lower triangle.
 ///
 /// # Output

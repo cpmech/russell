@@ -44,7 +44,7 @@ pub(crate) fn dgeev_data(v_real: &mut [f64], v_imag: &mut [f64], w_imag: &[f64],
     while j < n {
         // eigenvalue is complex
         if w_imag[j].abs() > 0.0 {
-            if j > n - 2 {
+            if j + 1 >= n {
                 return Err("last eigenvalue cannot be complex");
             }
             // loop over rows
@@ -120,7 +120,7 @@ pub(crate) fn dgeev_data_lr(
     while j < n {
         // eigenvalue is complex
         if w_imag[j].abs() > 0.0 {
-            if j > n - 2 {
+            if j + 1 >= n {
                 return Err("last eigenvalue cannot be complex");
             }
             // loop over rows
@@ -203,6 +203,16 @@ mod tests {
         let v = vec![0.0; n * n];
         assert_eq!(
             dgeev_data(&mut v_real, &mut v_imag, &w_imag, &v),
+            Err("last eigenvalue cannot be complex")
+        );
+
+        // n == 1 with nonzero imaginary part
+        let mut v_real_1 = vec![0.0; 1];
+        let mut v_imag_1 = vec![0.0; 1];
+        let w_imag_1 = [1.0];
+        let v_1 = vec![1.0; 1];
+        assert_eq!(
+            dgeev_data(&mut v_real_1, &mut v_imag_1, &w_imag_1, &v_1),
             Err("last eigenvalue cannot be complex")
         );
     }
@@ -299,6 +309,19 @@ mod tests {
         let vr = vec![0.0; n * n];
         assert_eq!(
             dgeev_data_lr(&mut vl_real, &mut vl_imag, &mut vr_real, &mut vr_imag, &w_imag, &vl, &vr,),
+            Err("last eigenvalue cannot be complex")
+        );
+
+        // n == 1 with nonzero imaginary part
+        let mut vl_real_1 = vec![0.0; 1];
+        let mut vl_imag_1 = vec![0.0; 1];
+        let mut vr_real_1 = vec![0.0; 1];
+        let mut vr_imag_1 = vec![0.0; 1];
+        let w_imag_1 = [1.0];
+        let vl_1 = vec![1.0; 1];
+        let vr_1 = vec![1.0; 1];
+        assert_eq!(
+            dgeev_data_lr(&mut vl_real_1, &mut vl_imag_1, &mut vr_real_1, &mut vr_imag_1, &w_imag_1, &vl_1, &vr_1,),
             Err("last eigenvalue cannot be complex")
         );
     }

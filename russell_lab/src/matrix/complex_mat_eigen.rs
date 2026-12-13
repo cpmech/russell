@@ -108,6 +108,9 @@ pub fn complex_mat_eigen(l: &mut ComplexVector, v: &mut ComplexMatrix, a: &mut C
     if v.nrow() != m || v.ncol() != m {
         return Err("matrices are incompatible");
     }
+    if m == 0 {
+        return Ok(());
+    }
     let m_i32 = to_i32(m);
     let lda = m_i32;
     let ldu = 1;
@@ -159,7 +162,7 @@ pub fn complex_mat_eigen(l: &mut ComplexVector, v: &mut ComplexMatrix, a: &mut C
     } else if info > 0 {
         println!(
             "LAPACK ERROR (zgeev): The QR algorithm failed. Elements {}+1:N of l contain eigenvalues which have converged",
-            info - 1
+            info
         );
         return Err("LAPACK ERROR (zgeev): The QR algorithm failed to compute all the eigenvalues, and no eigenvectors have been computed");
     }
@@ -178,7 +181,7 @@ pub fn complex_mat_eigen(l: &mut ComplexVector, v: &mut ComplexMatrix, a: &mut C
 /// ujᴴ ⋅ a = lj ⋅ ujᴴ
 /// ```
 ///
-/// where `lj` is the component j of `l` and `ujᴴ` is the column j of `uᴴ`,
+/// where `lj` is the component j of `l` and `ujᴴ` is the row j of `uᴴ`,
 /// with `uᴴ` being the conjugate-transpose of `u`.
 ///
 /// Also, computes the right eigenvectors `v`, such that:
@@ -266,6 +269,9 @@ pub fn complex_mat_eigen_lr(l: &mut ComplexVector, u: &mut ComplexMatrix, v: &mu
     if u.nrow() != m || u.ncol() != m || v.nrow() != m || v.ncol() != m {
         return Err("matrices are incompatible");
     }
+    if m == 0 {
+        return Ok(());
+    }
     let m_i32 = to_i32(m);
     let lda = m_i32;
     let ldu = m_i32;
@@ -316,7 +322,7 @@ pub fn complex_mat_eigen_lr(l: &mut ComplexVector, u: &mut ComplexMatrix, v: &mu
     } else if info > 0 {
         println!(
             "LAPACK ERROR (zgeev): The QR algorithm failed. Elements {}+1:N of l contain eigenvalues which have converged",
-            info - 1
+            info
         );
         return Err("LAPACK ERROR (zgeev): The QR algorithm failed to compute all the eigenvalues, and no eigenvectors have been computed");
     }
@@ -384,6 +390,16 @@ mod tests {
             complex_mat_eigen_lr(&mut l, &mut u, &mut v_wrong, &mut a,),
             Err("matrices are incompatible"),
         );
+    }
+
+    #[test]
+    fn complex_mat_eigen_0x0_works() {
+        let mut a = ComplexMatrix::new(0, 0);
+        let mut l = ComplexVector::new(0);
+        let mut u = ComplexMatrix::new(0, 0);
+        let mut v = ComplexMatrix::new(0, 0);
+        complex_mat_eigen(&mut l, &mut v, &mut a).unwrap();
+        complex_mat_eigen_lr(&mut l, &mut u, &mut v, &mut a).unwrap();
     }
 
     #[test]

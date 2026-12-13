@@ -4,7 +4,7 @@
 ///
 /// ```text
 ///           ⎧  1  if n is even
-/// (-1)ⁿ = = ⎨
+/// (-1)ⁿ = ⎨
 ///           ⎩ -1  if n is odd
 /// ```
 ///
@@ -161,7 +161,7 @@ pub fn heaviside(x: f64) -> f64 {
 ///
 /// # Panics
 ///
-/// **Warning:** This function panics if the `a ≥ b`.
+/// **Warning:** This function panics if `a ≥ b`.
 ///
 /// # Relation with the Heaviside function
 ///

@@ -1,9 +1,8 @@
-//! Wall-clock for the decompositions.
+//! Wall-clock for the native decompositions in `algebra_linear::lapack`.
 //!
-//! The native kernels are unblocked (dsytd2, dgebd2, dlahqr), so they make no
-//! BLAS-3 calls and cannot benefit from the blocked dgemm. This exists to put a
-//! number on what that costs, before deciding whether to port the blocked
-//! variants -- dlaqr0/zlaqr0, dsytrd, dgebrd.
+//! Measures `dsyev` (blocked `dsytrd`/`dsytd2` + `dsteqr`) and `dgesvd`
+//! (unblocked `dgebd2` + `dbdsqr`) directly so the cost of the native paths is
+//! quantified across matrix sizes.
 //!
 //! No criterion: these are milliseconds to seconds and the point is the order of
 //! magnitude.

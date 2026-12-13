@@ -132,21 +132,21 @@ pub fn complex_solve_lin_sys(b: &mut ComplexVector, a: &mut ComplexMatrix) -> Re
         // info > 0 branch), so both backends are indistinguishable to a caller.
         algebra_linear::lapack::complex::zgesv(a.as_mut_data(), b.as_mut_data()).map_err(|e| match e {
             algebra_linear::lapack::LapackError::Singular => {
-                "LAPACK ERROR (dgesv): The factorization has been completed, but the factor U is exactly singular"
+                "LAPACK ERROR (zgesv): The factorization has been completed, but the factor U is exactly singular"
             }
-            algebra_linear::lapack::LapackError::BadShape => "LAPACK ERROR (dgesv): An argument had an illegal value",
+            algebra_linear::lapack::LapackError::BadShape => "LAPACK ERROR (zgesv): An argument had an illegal value",
             // Unreachable: a direct solve has no iteration. Listed for
             // exhaustiveness.
-            algebra_linear::lapack::LapackError::Convergence => "LAPACK ERROR (dgesv): The algorithm failed to converge",
+            algebra_linear::lapack::LapackError::Convergence => "LAPACK ERROR (zgesv): The algorithm failed to converge",
             algebra_linear::lapack::LapackError::NotImplemented(r) => algebra_linear::lapack::not_implemented(r),
         })?;
     }
     if info < 0 {
-        println!("LAPACK ERROR (dgesv): Argument #{} had an illegal value", -info);
-        return Err("LAPACK ERROR (dgesv): An argument had an illegal value");
+        println!("LAPACK ERROR (zgesv): Argument #{} had an illegal value", -info);
+        return Err("LAPACK ERROR (zgesv): An argument had an illegal value");
     } else if info > 0 {
-        println!("LAPACK ERROR (dgesv): U({},{}) is exactly zero", info - 1, info - 1);
-        return Err("LAPACK ERROR (dgesv): The factorization has been completed, but the factor U is exactly singular");
+        println!("LAPACK ERROR (zgesv): U({},{}) is exactly zero", info - 1, info - 1);
+        return Err("LAPACK ERROR (zgesv): The factorization has been completed, but the factor U is exactly singular");
     }
     Ok(())
 }
@@ -247,7 +247,7 @@ mod tests {
         let mut b = ComplexVector::from(&[1.0, 1.0]);
         assert_eq!(
             complex_solve_lin_sys(&mut b, &mut a).err(),
-            Some("LAPACK ERROR (dgesv): The factorization has been completed, but the factor U is exactly singular")
+            Some("LAPACK ERROR (zgesv): The factorization has been completed, but the factor U is exactly singular")
         );
     }
 

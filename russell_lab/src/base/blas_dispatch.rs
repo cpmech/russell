@@ -331,7 +331,7 @@ pub fn dgemm_nt(alpha: f64, a: &[f64], b: &[f64], beta: f64, c: &mut [f64], m: u
 /// No call site yet: the crate's own products are `A B` and `A^T B`, so this is
 /// exercised by the tests only. It is here because the dispatcher is the surface a
 /// call site has to use, and leaving one of the three transposed combinations out
-/// would make the next `A B^T` call site reopen this file.
+/// would make the next `A^T B^T` call site reopen this file.
 ///
 /// # Panics
 ///
@@ -346,6 +346,11 @@ pub fn dgemm_tt(alpha: f64, a: &[f64], b: &[f64], beta: f64, c: &mut [f64], m: u
     }
     #[cfg(any(feature = "open_blas", feature = "intel_mkl"))]
     {
+        // Below this size the C call and the library's thread-team dispatch cost more than the multiply-adds.
+        if m.saturating_mul(n).saturating_mul(k) <= SMALL_DGEMM_MAX_OPS {
+            algebra_linear::blas::dgemm_tt(alpha, a, b, beta, c, m, n, k);
+            return;
+        }
         let m_i32 = to_i32(m);
         let n_i32 = to_i32(n);
         let k_i32 = to_i32(k);

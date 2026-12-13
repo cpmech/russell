@@ -137,7 +137,7 @@ pub fn mat_eigen(l_real: &mut Vector, l_imag: &mut Vector, v_real: &mut Matrix, 
 /// ujᴴ ⋅ a = lj ⋅ ujᴴ
 /// ```
 ///
-/// where `lj` is the component j of `l` and `ujᴴ` is the column j of `uᴴ`,
+/// where `lj` is the component j of `l` and `ujᴴ` is the row j of `uᴴ`,
 /// with `uᴴ` being the conjugate-transpose of `u`.
 ///
 /// Also, computes the right eigenvectors `v`, such that:

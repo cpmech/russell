@@ -45,8 +45,8 @@ unsafe extern "C" {
 /// # Output
 ///
 /// * `s` -- min(m,n) vector with the diagonal elements
-/// * `u` -- (m,m) orthogonal matrix
-/// * `vh` -- (n,n) orthogonal matrix with the conjugate-transpose of v
+/// * `u` -- (m,m) unitary matrix
+/// * `vh` -- (n,n) unitary matrix with the conjugate-transpose of v
 ///
 /// # Input
 ///

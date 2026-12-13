@@ -116,7 +116,7 @@ pub fn mat_gen_eigen(
     )
     .map_err(|e| match e {
         algebra_linear::lapack::LapackError::BadShape => "LAPACK ERROR (dggev): An argument had an illegal value",
-        _ => "LAPACK ERROR (dggev): Iterations failed ",
+        _ => "LAPACK ERROR (dggev): Iterations failed",
     })?;
     Ok(())
 }
@@ -127,7 +127,6 @@ pub fn mat_gen_eigen(
 /// or a ratio alpha/beta = lambda, such that A - lambda*B is singular.
 /// It is usually represented as the pair (alpha,beta), as there is a
 /// reasonable interpretation for beta=0, and even for both being zero.
-/// Performs the eigen-decomposition of a square matrix (left and right)
 ///
 /// Computes the eigenvalues `l` and left eigenvectors `u`, such that:
 ///
@@ -135,7 +134,7 @@ pub fn mat_gen_eigen(
 /// ujᴴ ⋅ a = lj ⋅ ujᴴ ⋅ b
 /// ```
 ///
-/// where `lj` is the component j of `l` and `ujᴴ` is the column j of `uᴴ`,
+/// where `lj` is the component j of `l` and `ujᴴ` is the row j of `uᴴ`,
 /// with `uᴴ` being the conjugate-transpose of `u`.
 ///
 /// Also, computes the right eigenvectors `v`, such that:
@@ -168,7 +167,7 @@ pub fn mat_gen_eigen(
 ///
 /// # Note
 ///
-/// * The matrix `a` will be modified
+/// * The matrices `a` and `b` will be modified
 ///
 /// # Examples
 ///
@@ -260,7 +259,7 @@ pub fn mat_gen_eigen_lr(
     )
     .map_err(|e| match e {
         algebra_linear::lapack::LapackError::BadShape => "LAPACK ERROR (dggev): An argument had an illegal value",
-        _ => "LAPACK ERROR (dggev): Iterations failed ",
+        _ => "LAPACK ERROR (dggev): Iterations failed",
     })?;
     Ok(())
 }

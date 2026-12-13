@@ -71,10 +71,6 @@ pub struct Stopwatch {
 impl Stopwatch {
     /// Creates and starts a new Stopwatch
     ///
-    /// # Input
-    ///
-    /// `label` -- used when displaying the elapsed time
-    ///
     /// # Note
     ///
     /// The method `stop` (or `stop_and_reset`) must be called to measure the elapsed time. Until then, the displayed elapsed time is zero, even though the stopwatch has already started.
@@ -174,8 +170,7 @@ impl Stopwatch {
 impl fmt::Display for Stopwatch {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let delta = self.final_time.duration_since(self.initial_time);
-        write!(f, "{}", format_nanoseconds(delta.as_nanos())).unwrap();
-        Ok(())
+        write!(f, "{}", format_nanoseconds(delta.as_nanos()))
     }
 }
 

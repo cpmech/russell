@@ -35,11 +35,11 @@
 //!
 //! ## Linear algebra
 //!
-//! For linear algebra, the main structures are [NumVector] and [NumMatrix], which are generic Vector and Matrix structures. The Matrix data is stored as **column-major**. The [Vector] and [Matrix] are `f64` and `Complex64` aliases of `NumVector` and `NumMatrix`, respectively.
+//! For linear algebra, the main structures are [NumVector] and [NumMatrix], which are generic Vector and Matrix structures. The Matrix data is stored as **column-major**. [Vector] and [Matrix] are `f64` aliases of `NumVector` and `NumMatrix`, respectively, while [ComplexVector] and [ComplexMatrix] are their `Complex64` aliases.
 //!
 //! Alternatively, for small data stored on the stack, the [SmallVector] and [SmallMatrix] type aliases are available.
 //!
-//! The figure below illustrates the base structures (struct) for linear algebra computations. The vector and matrix structures are generic but require the type parameter to implement a set of traits. The essential trait is the `Num` trait provided by the `num-traits` crate. This trait allows vectors and matrices in Russell to hold any numerical type. The `Copy` trait enables the possibility of cloning vectors and matrices directly; however, for efficiency, the BLAS functions can be called instead. `DeserializeOwned` and `Serialize` allow vectors and matrices to be serialized/deserialized, a feature that propagates for all other structures depending on `NumVector` and `NumMatrix`. This feature allows, for instance, writing and reading JSON files with simulation results. `NumCast` is required by `NumVector` because the `linspace` member function needs to cast the number of grid points to the final type (e.g., `f64`). `NumMatrix` requires the `AddAssign` and `MulAssign` traits to implement the convenience member functions named `add` and `mul`.
+//! The vector and matrix structures are generic but require the type parameter to implement a set of traits. The essential trait is the `Num` trait provided by the `num-traits` crate. This trait allows vectors and matrices in Russell to hold any numerical type. The `Copy` trait enables the possibility of cloning vectors and matrices directly; however, for efficiency, the BLAS functions can be called instead. `DeserializeOwned` and `Serialize` allow vectors and matrices to be serialized/deserialized, a feature that propagates for all other structures depending on `NumVector` and `NumMatrix`. This feature allows, for instance, writing and reading JSON files with simulation results. `NumCast` is required by `NumVector` because the `linspace` member function needs to cast the number of grid points to the final type (e.g., `f64`). `NumMatrix` requires the `AddAssign` and `MulAssign` traits to implement the convenience member functions named `add` and `mul`.
 //!
 //!
 //! `NumVector` has a single data member named `data` (a `Vec<T>`) holding all elements. Thus, `NumVector` wraps the native Rust vector struct. `NumVector` implements various methods, including functions for constructing and transforming vectors. One helpful method is `linspace` to generate a sequence of equally spaced numbers. `NumVector` implements the `Index` trait, allowing access to elements using the `[i]` notation where `i` is the index.
@@ -103,10 +103,10 @@
 //! * `num_complex::Complex64` -- Needed for ComplexMatrix, ComplexVector and complex functions
 //! * `num_complex::ComplexFloat` -- Needed for the intrinsic Complex64 operators such as `abs()` and others
 //!
-//! When using the [crate::cpx!] macro, the `Complex64` type must be imported as well. For example:
+//! The [crate::cpx!] macro provides a convenient shorthand for constructing a `Complex64` value. For example:
 //!
 //! ```
-//! use russell_lab::{cpx, Complex64};
+//! use russell_lab::cpx;
 //!
 //! println!("{}", cpx!(1.0, 2.0));
 //! ```
@@ -176,7 +176,9 @@
 //! (`intel_mkl` takes precedence); see `crate::base::blas_dispatch`.
 //!
 //! The `small::*` kernels for stack-allocated matrices are plain Rust in every
-//! configuration. The level-1/2/3 operations go through
+//! configuration, except [`small_mat_svd`], which calls `dgesvd` (native Rust
+//! by default, or the linked library when `open_blas` or `intel_mkl` is
+//! enabled). The level-1/2/3 operations go through
 //! `crate::base::blas_dispatch`, which reaches `algebra_linear`'s kernels when no
 //! external library is linked -- so they too are plain Rust on every target,
 //! wasm32 included.

@@ -1,3 +1,4 @@
+use criterion::BatchSize;
 use criterion::BenchmarkId;
 use criterion::Criterion;
 use criterion::Throughput;
@@ -28,15 +29,23 @@ fn bench_mat_eigen_sym(c: &mut Criterion) {
     for size in &sizes {
         group.throughput(Throughput::Elements(*size as u64));
         group.bench_with_input(BenchmarkId::new("JacobiRotation", size), size, |b, &size| {
-            let mut a = Matrix::filled(size, size, 2.0);
+            let a_init = Matrix::filled(size, size, 2.0);
             let mut v = Matrix::new(size, size);
             let mut l = Vector::new(size);
-            b.iter(|| mat_eigen_sym_jacobi(&mut l, &mut v, &mut a).unwrap());
+            b.iter_batched(
+                || a_init.clone(),
+                |mut a| mat_eigen_sym_jacobi(&mut l, &mut v, &mut a).unwrap(),
+                BatchSize::SmallInput,
+            );
         });
-        group.bench_with_input(BenchmarkId::new("OpenBLAS", size), size, |b, &size| {
-            let mut a = Matrix::filled(size, size, 2.0);
+        group.bench_with_input(BenchmarkId::new("DSYEV", size), size, |b, &size| {
+            let a_init = Matrix::filled(size, size, 2.0);
             let mut l = Vector::new(size);
-            b.iter(|| mat_eigen_sym(&mut l, &mut a, false).unwrap());
+            b.iter_batched(
+                || a_init.clone(),
+                |mut a| mat_eigen_sym(&mut l, &mut a, false).unwrap(),
+                BatchSize::SmallInput,
+            );
         });
     }
     group.finish();

@@ -72,7 +72,9 @@ where
     // create directory
     let path = Path::new(full_path);
     if let Some(p) = path.parent() {
-        fs::create_dir_all(p).map_err(|_| "cannot create directory")?;
+        if !p.as_os_str().is_empty() {
+            fs::create_dir_all(p).map_err(|_| "cannot create directory")?;
+        }
     }
 
     // write data to file

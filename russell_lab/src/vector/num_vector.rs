@@ -167,7 +167,7 @@ where
     ///      └    ┘"
     /// );
     ///
-    /// // stack-allocated (fixed-size) 2D array
+    /// // stack-allocated (fixed-size) 1D array
     /// let w_data = [100.0, 200.0, 300.0];
     /// let w = NumVector::<f64>::from(&w_data);
     /// assert_eq!(
@@ -240,7 +240,7 @@ where
     ///                    └      ┘";
     ///     assert_eq!(format!("{}", x), correct);
     ///     let indices = NumVector::<usize>::linspace(0, 10, 4)?;
-    ///     assert_eq!(*indices.as_data(), [0, 3, 6, 9]);
+    ///     assert_eq!(*indices.as_data(), [0, 3, 6, 10]);
     ///     Ok(())
     /// }
     /// ```
@@ -259,7 +259,7 @@ where
         }
         let den = cast::<usize, T>(count - 1).unwrap();
         let step = (stop - start) / den;
-        for i in 1..count {
+        for i in 1..(count - 1) {
             let p = cast::<usize, T>(i).unwrap();
             res.data[i] = start + p * step;
         }
@@ -310,7 +310,7 @@ where
         }
         let den = cast::<usize, T>(count - 1).unwrap();
         let step = (stop - start) / den;
-        for i in 1..count {
+        for i in 1..(count - 1) {
             let p = cast::<usize, T>(i).unwrap();
             res.data[i] = function(start + p * step);
         }
@@ -349,6 +349,7 @@ where
     ///                │ 8.8 │\n\
     ///                └     ┘";
     /// assert_eq!(format!("{}", u), correct);
+    /// ```
     pub fn fill(&mut self, value: T) {
         self.data.iter_mut().map(|x| *x = value).count();
     }
@@ -455,7 +456,7 @@ where
     ///
     /// # Panics
     ///
-    /// This function may panic if the sum of the lengths of u and v are different that this vector's length
+    /// This function may panic if the sum of the lengths of u and v differs from this vector's length
     ///
     /// # Examples
     ///
@@ -484,7 +485,7 @@ where
     ///
     /// # Panics
     ///
-    /// This function may panic if the sum of the lengths of u and v are different that this vector's length
+    /// This function may panic if the sum of the lengths of u and v differs from this vector's length
     ///
     /// # Examples
     ///
@@ -983,7 +984,7 @@ mod tests {
         let i = NumVector::<usize>::linspace(0, 10, 3).unwrap();
         assert_eq!(i.data, [0, 5, 10]);
         let i = NumVector::<usize>::linspace(0, 10, 4).unwrap();
-        assert_eq!(i.data, [0, 3, 6, 9]);
+        assert_eq!(i.data, [0, 3, 6, 10]);
     }
 
     #[test]
@@ -1007,7 +1008,7 @@ mod tests {
         assert_eq!(x.data[1], 27.0);
 
         let i = NumVector::<usize>::mapped_linspace(0, 10, 4, |v| v * 2).unwrap();
-        assert_eq!(i.data, [0, 6, 12, 18]);
+        assert_eq!(i.data, [0, 6, 12, 20]);
     }
 
     #[test]

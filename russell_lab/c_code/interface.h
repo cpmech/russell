@@ -3,26 +3,19 @@
 // Prototypes for the C shim, `interface_blas.c`.
 //
 // The shim is the crate's only C layer: `build.rs` compiles this one source
-// against OpenBLAS, Intel MKL or a locally built reference LAPACK, and the Rust
-// side declares the `c_*` entry points it calls in
-// `src/base/blas_dispatch.rs` and `src/base/lapack_dispatch.rs`.
+// against OpenBLAS or Intel MKL, and the Rust side declares the `c_*` entry
+// points it calls in `src/base/blas_dispatch.rs`, `src/base/lapack_dispatch.rs`,
+// and the per-file `#[cfg]` wrappers.
 //
 // Two things are centralized here rather than repeated in the shim:
 //
 // 1. The include of the vendor headers, which is also what decides the
-//    `COMPLEX64` type. MKL spells it `MKL_Complex16`; the reference LAPACK's
-//    `lapack.h` spells it `lapack_complex_double`. Both are two `double`s in
-//    sequence, which is what `Complex64` is on the Rust side.
+//    `COMPLEX64` type. MKL spells it `MKL_Complex16`; `lapack.h` spells it
+//    `lapack_complex_double`. Both are two `double`s in sequence, which is
+//    what `Complex64` is on the Rust side.
 // 2. The prototypes themselves, so a definition that drifts from its callers'
 //    expectation is a compile error in this translation unit rather than a
 //    stack corruption at run time.
-//
-// Note for the `dev_lapack` build: `build.rs` derives a copy of the shim with
-// every `c_*` identifier renamed to `dev_lapack_c_*`. That copy includes this
-// header too and therefore also sees the unprefixed declarations; they are
-// simply never defined or called in that translation unit, which C allows. Do
-// not make these `static inline` or otherwise give them a definition here, or
-// the two copies would collide.
 
 #include <inttypes.h>
 
@@ -46,7 +39,7 @@ void c_set_num_threads(int32_t n);
 int32_t c_get_num_threads(void);
 
 // ---------------------------------------------------------------------------------------------
-// BLAS entry points routed by src/base/blas_dispatch.rs
+// BLAS and matrix-norm entry points (routed by src/base/blas_dispatch.rs, except c_zlange)
 // ---------------------------------------------------------------------------------------------
 
 void c_dgemm(double alpha,
@@ -207,7 +200,7 @@ double c_zlange(int32_t norm_code,
                 double *work);
 
 // ---------------------------------------------------------------------------------------------
-// LAPACK entry points routed by src/base/lapack_dispatch.rs
+// LAPACK entry points (dispatched via src/base/lapack_dispatch.rs or per-file wrappers)
 // ---------------------------------------------------------------------------------------------
 //
 // These are the Fortran routines, not CBLAS, so their arguments are LAPACK's:
@@ -219,8 +212,9 @@ double c_zlange(int32_t norm_code,
 //
 // `info` is LAPACK's convention, not the crate's: `info < 0` names an illegal
 // argument (as `-info`), `info > 0` means the routine could not finish.
-// Translating it is done in `lapack_dispatch.rs`, once, so that the accelerated
-// path and the native path report the same error.
+// Translating it is done in `lapack_dispatch.rs` (for the nine dispatched
+// drivers) or in the per-file `#[cfg]` wrappers, so that the accelerated path
+// and the native path report the same error.
 
 void c_dgesv(const int32_t *n,
              const int32_t *nrhs,

@@ -18,24 +18,20 @@ use crate::base::lapack_dispatch;
 ///
 /// where `lj` is the component j of `l` and `vj` is the column j of `v`.
 ///
-/// The eigenvalues are returned in two parts, α (alpha_real, alpha_imag) and β (beta).
-///
-/// - If alpha_imag(j) = 0, then the j-th eigenvalue is real.
-/// - If alpha_imag(j) > 0, then the j-th and (j+1)-th eigenvalues are a complex conjugate pair.
+/// The eigenvalues are returned in two parts, α (`alpha`) and β (`beta`), such that `lj = αj / βj`.
 ///
 /// See also: <https://www.netlib.org/lapack/explore-html/d3/d47/zggev_8f.html>
 ///
 /// # Output
 ///
-/// * `alpha_real` -- (m) real part to compose the eigenvalues
-/// * `alpha_imag` -- (m) imaginary part to compose the eigenvalues
-/// * `beta` -- (m) coefficients to compose the eigenvalues
+/// * `alpha` -- (m) numerators to compose the eigenvalues
+/// * `beta` -- (m) denominators to compose the eigenvalues
 /// * `v` -- (m,m) **right** eigenvectors (as columns)
 ///
 /// # Input
 ///
-/// * `a` -- (m,m) general matrix (will be modified)
-/// * `b` -- (m,m) general matrix (will be modified)
+/// * `a` -- (m,m) general matrix
+/// * `b` -- (m,m) general matrix
 ///
 /// # Examples
 ///
@@ -114,7 +110,7 @@ pub fn complex_mat_gen_eigen(
     )
     .map_err(|e| match e {
         algebra_linear::lapack::LapackError::BadShape => "LAPACK ERROR (zggev): An argument had an illegal value",
-        _ => "LAPACK ERROR (zggev): Iterations failed ",
+        _ => "LAPACK ERROR (zggev): Iterations failed",
     })?;
     Ok(())
 }
@@ -125,7 +121,6 @@ pub fn complex_mat_gen_eigen(
 /// or a ratio alpha/beta = lambda, such that A - lambda*B is singular.
 /// It is usually represented as the pair (alpha,beta), as there is a
 /// reasonable interpretation for beta=0, and even for both being zero.
-/// Performs the eigen-decomposition of a square matrix (left and right)
 ///
 /// Computes the eigenvalues `l` and left eigenvectors `u`, such that:
 ///
@@ -133,7 +128,7 @@ pub fn complex_mat_gen_eigen(
 /// ujᴴ ⋅ a = lj ⋅ ujᴴ ⋅ b
 /// ```
 ///
-/// where `lj` is the component j of `l` and `ujᴴ` is the column j of `uᴴ`,
+/// where `lj` is the component j of `l` and `ujᴴ` is the row j of `uᴴ`,
 /// with `uᴴ` being the conjugate-transpose of `u`.
 ///
 /// Also, computes the right eigenvectors `v`, such that:
@@ -144,29 +139,21 @@ pub fn complex_mat_gen_eigen(
 ///
 /// where `vj` is the column j of `v`.
 ///
-/// The eigenvalues are returned in two parts, α (alpha_real, alpha_imag) and β (beta).
-///
-/// - If alpha_imag(j) = 0, then the j-th eigenvalue is real.
-/// - If alpha_imag(j) > 0, then the j-th and (j+1)-th eigenvalues are a complex conjugate pair.
+/// The eigenvalues are returned in two parts, α (`alpha`) and β (`beta`), such that `lj = αj / βj`.
 ///
 /// See also: <https://www.netlib.org/lapack/explore-html/d3/d47/zggev_8f.html>
 ///
 /// # Output
 ///
-/// * `alpha_real` -- (m) real part to compose the eigenvalues
-/// * `alpha_imag` -- (m) imaginary part to compose the eigenvalues
-/// * `beta` -- (m) coefficients to compose the eigenvalues
+/// * `alpha` -- (m) numerators to compose the eigenvalues
+/// * `beta` -- (m) denominators to compose the eigenvalues
 /// * `u` -- (m,m) **left** eigenvectors (as columns)
 /// * `v` -- (m,m) **right** eigenvectors (as columns)
 ///
 /// # Input
 ///
-/// * `a` -- (m,m) general matrix (will be modified)
-/// * `b` -- (m,m) general matrix (will be modified)
-///
-/// # Note
-///
-/// * The matrix `a` will be modified
+/// * `a` -- (m,m) general matrix
+/// * `b` -- (m,m) general matrix
 ///
 /// # Examples
 ///
@@ -249,7 +236,7 @@ pub fn complex_mat_gen_eigen_lr(
     )
     .map_err(|e| match e {
         algebra_linear::lapack::LapackError::BadShape => "LAPACK ERROR (zggev): An argument had an illegal value",
-        _ => "LAPACK ERROR (zggev): Iterations failed ",
+        _ => "LAPACK ERROR (zggev): Iterations failed",
     })?;
     Ok(())
 }

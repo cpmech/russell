@@ -41,16 +41,4 @@ Median times (Intel MKL).
 | `distinct` | 46.18 ns | 35.95 ns | 37.35 ns | 193.39 ns |
 | `coalescent` | 47.00 ns | 31.20 ns | 35.16 ns | 192.77 ns |
 
-### Eigenprojectors — `EigenProjsT2::calculate_mx`
-
-| case | `analytical_hz` | `analytical_ha22` | `analytical_ha23` | `iterative` |
-| --- | --- | --- | --- | --- |
-| `distinct` | 60.81 ns | 52.36 ns | 54.12 ns | 193.92 ns |
-| `coalescent` | 63.18 ns | 51.47 ns | 53.61 ns | 193.41 ns |
-
-### Eigenprojector derivatives (distinct) — `EigenProjDerivsT2`
-
-| algorithm | time |
-| --- | --- |
-| `char_poly` | 133.15 ns |
-| `with_inv` | 146.90 ns |
+> **Note:** Run `python3 run_all.py` to regenerate the full table including `eigen_projectors` / `eigen_projectors_sorted` and `spectral_hessian_t2`.

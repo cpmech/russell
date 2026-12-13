@@ -1,5 +1,5 @@
-use crate::ADD;
 use crate::Tensor4;
+use crate::TensorOp;
 
 use russell_lab::{small_mat_add, small_mat_mat_mul};
 
@@ -23,15 +23,15 @@ pub fn t4_add<const N: usize>(c: &mut Tensor4<N>, alpha: f64, a: &Tensor4<N>, be
 /// With Cartesian components (example with SET):
 ///
 /// ```text
-/// Eᵢⱼₖₗ = α Σ Σ Cᵢⱼₛₜ : Dₛₜₖₗ
+/// Eᵢⱼₖₗ = α Σ Σ Cᵢⱼₛₜ Dₛₜₖₗ
 ///           s t
 /// ```
 ///
 /// Or, in Kelvin-Mandel basis:
 ///
 /// ```text
-/// Eₘₙ = α Σ Cₘₐ  Dₐₙ
-///         a
+/// Eₘₙ = α Σ Cₘₚ Dₚₙ
+///         p
 /// ```
 ///
 /// # Output
@@ -40,7 +40,7 @@ pub fn t4_add<const N: usize>(c: &mut Tensor4<N>, alpha: f64, a: &Tensor4<N>, be
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `alpha` -- the scalar multiplier
 /// * `cc` -- the input fourth-order tensor
 /// * `dd` -- the fourth-order tensor
@@ -92,8 +92,11 @@ pub fn t4_add<const N: usize>(c: &mut Tensor4<N>, alpha: f64, a: &Tensor4<N>, be
 ///     Ok(())
 /// }
 /// ```
-pub fn t4_ddot_t4<const N: usize>(ee: &mut Tensor4<N>, op: u8, alpha: f64, cc: &Tensor4<N>, dd: &Tensor4<N>) {
-    let beta = if op == ADD { 1.0 } else { 0.0 };
+pub fn t4_ddot_t4<const N: usize>(ee: &mut Tensor4<N>, op: TensorOp, alpha: f64, cc: &Tensor4<N>, dd: &Tensor4<N>) {
+    let beta = match op {
+        TensorOp::Add => 1.0,
+        TensorOp::Set => 0.0,
+    };
     small_mat_mat_mul(&mut ee.mat, alpha, &cc.mat, &dd.mat, beta, N);
 }
 

@@ -1,4 +1,4 @@
-use crate::{ADD, SQRT_2};
+use crate::{SQRT_2, TensorOp};
 use crate::{Tensor2, Tensor4};
 
 /// Performs the underbar dyadic product between two Tensor2 resulting in a (general) Tensor4
@@ -24,20 +24,21 @@ use crate::{Tensor2, Tensor4};
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `s` -- the multiplier
 /// * `aa` -- first tensor
 /// * `bb` -- second tensor
-pub fn t2_udyad_t2<const N: usize>(dd: &mut Tensor4<9>, op: u8, s: f64, aa: &Tensor2<N>, bb: &Tensor2<N>) {
+pub fn t2_udyad_t2<const N: usize>(dd: &mut Tensor4<9>, op: TensorOp, s: f64, aa: &Tensor2<N>, bb: &Tensor2<N>) {
     t2_udyad_t2_vec::<N>(dd, op, s, aa.as_vec(), bb.as_vec());
 }
 
 /// Internal (unrolled) underbar dyadic product on raw Kelvin-Mandel vectors.
 #[rustfmt::skip]
 #[inline]
-pub(crate) fn t2_udyad_t2_vec<const N:usize>(dd: &mut Tensor4<9>, op: u8, s: f64, a: &[f64; N], b: &[f64; N]) {
+pub(crate) fn t2_udyad_t2_vec<const N:usize>(dd: &mut Tensor4<9>, op: TensorOp, s: f64, a: &[f64; N], b: &[f64; N]) {
     let tsq2 = 2.0 * SQRT_2;
-    if op == ADD {
+    match op {
+        TensorOp::Add => {
         if N == 4 {
             dd.add(0, 0, s*a[0]*b[0]);
             dd.add(0, 1, s*(a[3]*b[3])/2.0);
@@ -311,7 +312,8 @@ pub(crate) fn t2_udyad_t2_vec<const N:usize>(dd: &mut Tensor4<9>, op: u8, s: f64
             dd.add(8, 7, s*(-(SQRT_2*(a[3] + a[6])*b[2]) - SQRT_2*a[2]*(b[3] + b[6]) + (a[5] + a[8])*(b[4] - b[7]) + (a[4] - a[7])*(b[5] + b[8]))/4.0);
             dd.add(8, 8, s*(-(a[2]*b[0]) - a[0]*b[2] + a[5]*b[5] - a[8]*b[8])/2.0);
         }
-    } else {
+        }
+        TensorOp::Set => {
         if N == 4 {
             dd.set(0, 0, s*a[0]*b[0]);
             dd.set(0, 1, s*(a[3]*b[3])/2.0);
@@ -584,6 +586,7 @@ pub(crate) fn t2_udyad_t2_vec<const N:usize>(dd: &mut Tensor4<9>, op: u8, s: f64
             dd.set(8, 6, s*(-(SQRT_2*(a[4] - a[7])*b[0]) + (a[5] - a[8])*(b[3] + b[6]) - SQRT_2*a[0]*(b[4] - b[7]) + (a[3] + a[6])*(b[5] - b[8]))/4.0);
             dd.set(8, 7, s*(-(SQRT_2*(a[3] + a[6])*b[2]) - SQRT_2*a[2]*(b[3] + b[6]) + (a[5] + a[8])*(b[4] - b[7]) + (a[4] - a[7])*(b[5] + b[8]))/4.0);
             dd.set(8, 8, s*(-(a[2]*b[0]) - a[0]*b[2] + a[5]*b[5] - a[8]*b[8])/2.0);
+        }
         }
     }
 }

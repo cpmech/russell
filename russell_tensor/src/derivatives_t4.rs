@@ -770,7 +770,8 @@ impl<const N: usize> WorkspaceDeriv2Lode<N> {
 ///
 /// # Output
 ///
-/// * If `J2 > TOL_J2`, returns `J2`; otherwise, returns None.
+/// * If `J2 > TOL_J2`, returns `J2`; otherwise, returns `None`.
+/// * `d2` -- a fourth-order tensor to hold the resulting second derivative
 /// * `work` -- auxiliary workspace
 ///
 /// # Input

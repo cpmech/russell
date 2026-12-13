@@ -1,4 +1,4 @@
-use crate::{ADD, SQRT_2};
+use crate::{SQRT_2, TensorOp};
 use crate::{Tensor2, Tensor4};
 
 /// Performs the overbar dyadic product between two Tensor2 resulting in a (general) Tensor4
@@ -24,20 +24,21 @@ use crate::{Tensor2, Tensor4};
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `s` -- the multiplier
 /// * `aa` -- first tensor
 /// * `bb` -- second tensor
-pub fn t2_odyad_t2<const N: usize>(dd: &mut Tensor4<9>, op: u8, s: f64, aa: &Tensor2<N>, bb: &Tensor2<N>) {
+pub fn t2_odyad_t2<const N: usize>(dd: &mut Tensor4<9>, op: TensorOp, s: f64, aa: &Tensor2<N>, bb: &Tensor2<N>) {
     t2_odyad_t2_slice::<N>(dd, op, s, aa.as_vec(), bb.as_vec());
 }
 
 /// Internal (unrolled) overbar dyadic product on raw Kelvin-Mandel vectors.
 #[rustfmt::skip]
 #[inline]
-pub(crate) fn t2_odyad_t2_slice<const N: usize>(dd: &mut Tensor4<9>, op: u8, s: f64, a: &[f64], b: &[f64]) {
+pub(crate) fn t2_odyad_t2_slice<const N: usize>(dd: &mut Tensor4<9>, op: TensorOp, s: f64, a: &[f64], b: &[f64]) {
     let tsq2 = 2.0 * SQRT_2;
-    if op == ADD {
+    match op {
+        TensorOp::Add => {
         if N == 4 {
             dd.add(0, 0, s*a[0]*b[0]);
             dd.add(0, 1, s*(a[3]*b[3])/2.0);
@@ -311,7 +312,8 @@ pub(crate) fn t2_odyad_t2_slice<const N: usize>(dd: &mut Tensor4<9>, op: u8, s: 
             dd.add(8, 7, s*(SQRT_2*(a[3] + a[6])*b[2] + SQRT_2*a[2]*(b[3] + b[6]) - (a[5] + a[8])*(b[4] - b[7]) - (a[4] - a[7])*(b[5] + b[8]))/4.0);
             dd.add(8, 8, s*(a[2]*b[0] + a[0]*b[2] - a[5]*b[5] + a[8]*b[8])/2.0);
         }
-    } else {
+        }
+        TensorOp::Set => {
         if N == 4 {
             dd.set(0, 0, s*a[0]*b[0]);
             dd.set(0, 1, s*(a[3]*b[3])/2.0);
@@ -585,6 +587,7 @@ pub(crate) fn t2_odyad_t2_slice<const N: usize>(dd: &mut Tensor4<9>, op: u8, s: 
             dd.set(8, 7, s*(SQRT_2*(a[3] + a[6])*b[2] + SQRT_2*a[2]*(b[3] + b[6]) - (a[5] + a[8])*(b[4] - b[7]) - (a[4] - a[7])*(b[5] + b[8]))/4.0);
             dd.set(8, 8, s*(a[2]*b[0] + a[0]*b[2] - a[5]*b[5] + a[8]*b[8])/2.0);
         }
+        }
     }
 }
 
@@ -675,13 +678,13 @@ mod tests {
 
         // symmetric generalized plane odyad symmetric generalized plane
         #[rustfmt::skip]
-        let a = Tensor2::<6>::from_std_matrix(&[
+        let a = Tensor2::<4>::from_std_matrix(&[
             [1.0, 4.0, 0.0],
             [4.0, 2.0, 0.0],
             [0.0, 0.0, 3.0],
         ]).unwrap();
         #[rustfmt::skip]
-        let b = Tensor2::<6>::from_std_matrix(&[
+        let b = Tensor2::<4>::from_std_matrix(&[
             [3.0, 4.0, 0.0],
             [4.0, 2.0, 0.0],
             [0.0, 0.0, 1.0],

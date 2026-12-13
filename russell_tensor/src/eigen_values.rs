@@ -46,10 +46,10 @@ pub struct EigenValuesT2 {
     tt: [f64; 6],
 
     /// Input tensor as a 3x3 matrix (for Jacobi method)
-    pub(crate) aa: [[f64; 3]; 3],
+    aa: [[f64; 3]; 3],
 
     /// Matrix whose columns are the eigenvectors (for Jacobi method)
-    pub(crate) vv: [[f64; 3]; 3],
+    vv: [[f64; 3]; 3],
 }
 
 impl EigenValuesT2 {
@@ -69,7 +69,7 @@ impl EigenValuesT2 {
     ///
     /// Returns `true` if spherical, `false` otherwise.
     ///
-    /// In the spherical case, `ll := [λ, λ, λ]` where `λ = λ1 = λ2 = λ3 = trace(A)`.
+    /// In the spherical case, `ll := [λ, λ, λ]` where `λ = λ1 = λ2 = λ3 = trace(A) / 3`.
     ///
     /// Uses the default method: [EigenValMethod::AnalyticalHZ]
     #[inline]
@@ -83,7 +83,7 @@ impl EigenValuesT2 {
     ///
     /// Returns `true` if spherical, `false` otherwise.
     ///
-    /// In the spherical case, `ll := [λ, λ, λ]` where `λ = λ1 = λ2 = λ3 = trace(A)`.
+    /// In the spherical case, `ll := [λ, λ, λ]` where `λ = λ1 = λ2 = λ3 = trace(A) / 3`.
     pub fn calculate_mx(&mut self, ll: &mut [f64; 3], aa: &Tensor2<6>, method: EigenValMethod) -> Result<bool, StrError> {
         // detect a (numerically) spherical tensor, i.e., J2 at the rounding level
         let ii1 = aa.invariant_ii1();
@@ -164,7 +164,7 @@ impl EigenValuesT2 {
                 tt[5] = (ss[0] + ss[2]) * ss[5] + ss[3] * ss[4] / SQRT_2;
                 let num = sq_norm_diff(tt, -fac2, ss);
                 let den = sq_norm_diff(tt, fac2, ss);
-                // this is not d in Eq (70) of Ref #1; it is the newly defined d in Box 1 of Ref #1
+                // this is not d in Eq (70) of Ref #2; it is the newly defined d in Box 1 of Ref #2
                 let d_box = f64::sqrt(num / den);
                 let sj = f64::signum(1.0 - d_box);
                 if sj * (1.0 - d_box) < TOL_ZERO_DEV_LAMBDA {

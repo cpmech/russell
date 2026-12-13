@@ -1,4 +1,4 @@
-use crate::{ADD, SQRT_2};
+use crate::{SQRT_2, TensorOp};
 use crate::{Tensor2, Tensor4};
 
 /// Performs the self-sum-dyadic (ssd) operation with a Tensor2 yielding a minor-symmetric Tensor4
@@ -27,17 +27,19 @@ use crate::{Tensor2, Tensor4};
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
+/// * `s` -- the scalar multiplier
 /// * `aa` -- Second-order tensor, symmetric or not.
-pub fn ssd_fn<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, aa: &Tensor2<N>) {
+pub fn ssd_fn<const N: usize>(dd: &mut Tensor4<N>, op: TensorOp, s: f64, aa: &Tensor2<N>) {
     ssd_fn_vec::<N>(dd, op, s, aa.as_vec());
 }
 
 /// Internal (unrolled) self-sum-dyadic operation on raw Kelvin-Mandel vectors.
 #[rustfmt::skip]
 #[inline]
-pub(crate) fn ssd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, a: &[f64; N]) {
-    if op == ADD {
+pub(crate) fn ssd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: TensorOp, s: f64, a: &[f64; N]) {
+    match op {
+        TensorOp::Add => {
         if N == 4 {
             dd.add(0, 0, s*(2.0*a[0]*a[0]));
             dd.add(0, 1, s*(a[3]*a[3]));
@@ -145,7 +147,8 @@ pub(crate) fn ssd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, a:
             dd.add(5, 4, s*(SQRT_2*a[2]*(a[3] + a[6]) + (a[4] - a[7])*(a[5] + a[8])));
             dd.add(5, 5, s*(2.0*a[0]*a[2] + a[5]*a[5] - a[8]*a[8]));
         }
-    } else {
+        }
+        TensorOp::Set => {
         if N == 4 {
             dd.set(0, 0, s*(2.0*a[0]*a[0]));
             dd.set(0, 1, s*(a[3]*a[3]));
@@ -210,6 +213,7 @@ pub(crate) fn ssd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, a:
             dd.set(5, 5, s*(2.0*a[0]*a[2] + a[5]*a[5]));
         } else {
             debug_assert!(N == 9);
+            dd.clear();
 
             dd.set(0, 0, s*(2.0*a[0]*a[0]));
             dd.set(0, 1, s*((a[3] + a[6])*(a[3] + a[6])));
@@ -252,6 +256,7 @@ pub(crate) fn ssd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, a:
             dd.set(5, 3, s*(SQRT_2*a[0]*(a[4] - a[7]) + (a[3] + a[6])*(a[5] - a[8])));
             dd.set(5, 4, s*(SQRT_2*a[2]*(a[3] + a[6]) + (a[4] - a[7])*(a[5] + a[8])));
             dd.set(5, 5, s*(2.0*a[0]*a[2] + a[5]*a[5] - a[8]*a[8]));
+        }
         }
     }
 }
@@ -406,5 +411,23 @@ mod tests {
         ssd_fn(&mut dd, SET, 2.0, &a);
         ssd_fn(&mut dd, ADD, 3.0, &a);
         check_ssd(5.0, &a, &dd, 1e-12);
+    }
+
+    #[test]
+    fn ssd_fn_set_clears_dirty_skew_n9() {
+        #[rustfmt::skip]
+        let a = Tensor2::<9>::from_std_matrix(&[
+            [1.0, 2.0, 3.0],
+            [4.0, 5.0, 6.0],
+            [7.0, 8.0, 9.0],
+        ]).unwrap();
+        let mut dd = Tensor4::<9>::new();
+        for m in 0..9 {
+            for n in 0..9 {
+                dd.set(m, n, 999.0);
+            }
+        }
+        ssd_fn(&mut dd, SET, 2.0, &a);
+        check_ssd(2.0, &a, &dd, 1e-12);
     }
 }

@@ -1,5 +1,5 @@
 //! Evaluates the reconstruction error of the rank-one eigenprojector functions across
-//! the coalescent-limit benchmark cases from Habera & Zilian (2026).
+//! the coalescent-limit benchmark cases from Habera & Zilian (2025).
 //!
 //! The symmetric tensors are built as `A = Q ⋅ diag(d) ⋅ Qᵀ` for two diagonal families
 //! that approach repeated eigenvalues as `δ → 0`:

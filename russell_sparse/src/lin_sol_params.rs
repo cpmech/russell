@@ -3,8 +3,11 @@ use super::{Ordering, Scaling};
 /// Chooses the Krylov method and preconditioner used by [`crate::SolverIterative`]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IterativeMethod {
-    /// Automatic selection: `PCG + SA-AMG` when `positive_definite` is set on a symmetric matrix,
-    /// otherwise right-preconditioned `GMRES(50) + ILUTP`
+    /// Automatic selection: dense LAPACK LU for small systems (`n <= 256`), `AutoSpd`
+    /// (`PCG` + block-aware `SA-AMG` with automatic block-size detection and selective
+    /// equilibration) when `positive_definite` is set on a symmetric matrix, otherwise
+    /// `AutoGeneral` (profile-driven equilibration, `MC64`-lite/`RCM` ordering, `GMRES`/`FGMRES`
+    /// with `ILUTP` or parallel `RAS`)
     #[default]
     Auto,
 
@@ -77,7 +80,7 @@ pub struct LinSolParams {
     /// Chooses the Krylov driver and preconditioner for the Iterative solver (`Genie::Iterative` only)
     pub iterative_method: IterativeMethod,
 
-    /// Relative residual tolerance `||b - A x||_2 / ||b||_2` (`Genie::Iterative` only; default `1e-12`)
+    /// Relative residual tolerance `||b - A x||_2 / ||b||_2` (`Genie::Iterative` only; default `1e-8`)
     pub iterative_rel_tol: f64,
 
     /// Maximum Krylov iterations (`Genie::Iterative` only; `0` chooses an automatic cap)
@@ -108,7 +111,7 @@ impl LinSolParams {
             mumps_num_threads: 0,
             umfpack_enforce_unsymmetric_strategy: false,
             iterative_method: IterativeMethod::default(),
-            iterative_rel_tol: 1.0e-12,
+            iterative_rel_tol: 1.0e-8,
             iterative_max_iterations: 0,
             iterative_block_size: 1,
             iterative_equilibrate: false,
@@ -145,7 +148,7 @@ mod tests {
         assert_eq!(params.mumps_num_threads, 0);
         assert!(!params.umfpack_enforce_unsymmetric_strategy);
         assert_eq!(params.iterative_method, IterativeMethod::Auto);
-        assert_eq!(params.iterative_rel_tol, 1.0e-12);
+        assert_eq!(params.iterative_rel_tol, 1.0e-8);
         assert_eq!(params.iterative_max_iterations, 0);
         assert_eq!(params.iterative_block_size, 1);
         assert!(!params.iterative_equilibrate);

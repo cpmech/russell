@@ -64,77 +64,15 @@ fn solve_dense_complex_lu(lu: &[Complex64], ipiv: &[usize], rhs: &[Complex64], x
 }
 
 enum ComplexBackend {
-    Iterative {
-        solver: Box<Solver>,
-        rhs_real: Vec<f64>,
-        x_real: Vec<f64>,
-    },
-    DenseLu {
-        lu: Vec<Complex64>,
-        ipiv: Vec<usize>,
-        stats: Stats,
-    },
-}
-
-/// Converts an `n x n` complex CSC matrix `A = R + i I` into the exact `2n x 2n` real block
-/// CSC matrix `[R, -I; I, R]`.
-fn complex_csc_to_real_block_csc(n: usize, col_ptr: &[usize], row_idx: &[usize], values: &[Complex64]) -> (Vec<usize>, Vec<usize>, Vec<f64>) {
-    let n2 = 2 * n;
-    let mut r_col_ptr = Vec::with_capacity(n2 + 1);
-    let mut r_row_idx = Vec::with_capacity(values.len() * 4);
-    let mut r_values = Vec::with_capacity(values.len() * 4);
-    r_col_ptr.push(0);
-
-    // First n columns: [R; I].
-    for col in 0..n {
-        let start = col_ptr[col];
-        let end = col_ptr[col + 1];
-        for k in start..end {
-            let re = values[k].re;
-            if re != 0.0 {
-                r_row_idx.push(row_idx[k]);
-                r_values.push(re);
-            }
-        }
-        for k in start..end {
-            let im = values[k].im;
-            if im != 0.0 {
-                r_row_idx.push(row_idx[k] + n);
-                r_values.push(im);
-            }
-        }
-        r_col_ptr.push(r_row_idx.len());
-    }
-
-    // Second n columns: [-I; R].
-    for col in 0..n {
-        let start = col_ptr[col];
-        let end = col_ptr[col + 1];
-        for k in start..end {
-            let im = values[k].im;
-            if im != 0.0 {
-                r_row_idx.push(row_idx[k]);
-                r_values.push(-im);
-            }
-        }
-        for k in start..end {
-            let re = values[k].re;
-            if re != 0.0 {
-                r_row_idx.push(row_idx[k] + n);
-                r_values.push(re);
-            }
-        }
-        r_col_ptr.push(r_row_idx.len());
-    }
-
-    (r_col_ptr, r_row_idx, r_values)
+    Iterative(Box<Solver>),
+    DenseLu { lu: Vec<Complex64>, ipiv: Vec<usize>, stats: Stats },
 }
 
 /// Solves complex sparse linear systems with the pure-Rust iterative solver from `algebra_linear`
 ///
-/// Complex twin of [`SolverIterative`](crate::SolverIterative). Solves `A z = b` (`A = R + i I`)
-/// by forming the exact `2n x 2n` real block equivalent `[R, -I; I, R] [x_r; x_i] = [b_r; b_i]`
-/// and solving via [`algebra_linear::iterative::Solver`] (`GMRES + ILUTP` by default).
+/// Complex twin of [`SolverIterative`](crate::SolverIterative). Uses dense complex LAPACK LU
+/// (`zgetrf`) for small `Auto` systems (`n <= 256`), and [`algebra_linear::iterative::Solver`]'s
+/// interleaved `K2` real formulation (Day & Heroux 2001) for larger systems.
 ///
 /// # Examples
 ///
@@ -234,7 +172,7 @@ impl ComplexSolverIterative {
     /// Returns the statistics of the last setup/solve, if any
     pub fn stats(&self) -> Option<&Stats> {
         match self.backend.as_ref()? {
-            ComplexBackend::Iterative { solver, .. } => solver.stats(),
+            ComplexBackend::Iterative(solver) => solver.stats(),
             ComplexBackend::DenseLu { stats, .. } => Some(stats),
         }
     }
@@ -266,10 +204,10 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
                 return Err("the structure of the matrix changed; allocate a new solver");
             }
             match self.backend.as_mut().unwrap() {
-                ComplexBackend::Iterative { solver, .. } => {
-                    let (r_col_ptr, r_row_idx, r_values) =
-                        complex_csc_to_real_block_csc(mat.nrow, &col_pointers, &row_indices, &csc.get_values()[..nnz]);
-                    solver.setup_csc(&r_col_ptr, &r_row_idx, &r_values).map_err(iterative_error)?;
+                ComplexBackend::Iterative(solver) => {
+                    solver
+                        .setup_complex_csc(&col_pointers, &row_indices, &csc.get_values()[..nnz])
+                        .map_err(iterative_error)?;
                     self.time_preprocess_ns = self.stopwatch.stop();
                 }
                 ComplexBackend::DenseLu { lu, ipiv, stats } => {
@@ -305,16 +243,6 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
             let nnz = csc.get_info().2;
             let col_pointers: Vec<usize> = csc.get_col_pointers()[..=mat.ncol].iter().map(|&p| p as usize).collect();
             let row_indices: Vec<usize> = csc.get_row_indices()[..nnz].iter().map(|&i| i as usize).collect();
-            let real_block = if use_dense {
-                None
-            } else {
-                Some(complex_csc_to_real_block_csc(
-                    mat.nrow,
-                    &col_pointers,
-                    &row_indices,
-                    &csc.get_values()[..nnz],
-                ))
-            };
             self.time_initialize_ns = self.stopwatch.stop();
 
             self.stopwatch.reset();
@@ -331,18 +259,12 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
                 self.time_preprocess_ns = elapsed;
                 (ComplexBackend::DenseLu { lu, ipiv, stats }, "DenseLu")
             } else {
-                let (r_col_ptr, r_row_idx, r_values) = real_block.unwrap();
                 let mut solver = Solver::new(cfg);
-                solver.setup_csc(&r_col_ptr, &r_row_idx, &r_values).map_err(iterative_error)?;
+                solver
+                    .setup_complex_csc(&col_pointers, &row_indices, &csc.get_values()[..nnz])
+                    .map_err(iterative_error)?;
                 self.time_preprocess_ns = self.stopwatch.stop();
-                (
-                    ComplexBackend::Iterative {
-                        solver: Box::new(solver),
-                        rhs_real: vec![0.0; 2 * mat.nrow],
-                        x_real: vec![0.0; 2 * mat.nrow],
-                    },
-                    label,
-                )
+                (ComplexBackend::Iterative(Box::new(solver)), label)
             };
 
             self.initialized_params = effective_params;
@@ -374,19 +296,10 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
             return Err("the dimension of the right-hand side vector is incorrect");
         }
         match self.backend.as_mut().unwrap() {
-            ComplexBackend::Iterative { solver, rhs_real, x_real } => {
-                let rhs_data = rhs.as_data();
-                for i in 0..n {
-                    rhs_real[i] = rhs_data[i].re;
-                    rhs_real[i + n] = rhs_data[i].im;
-                }
+            ComplexBackend::Iterative(solver) => {
                 self.stopwatch.reset();
-                solver.solve(rhs_real, x_real).map_err(iterative_error)?;
+                solver.solve_complex(rhs.as_data(), x.as_mut_data()).map_err(iterative_error)?;
                 self.time_solve_ns = self.stopwatch.stop();
-                let x_data = x.as_mut_data();
-                for i in 0..n {
-                    x_data[i] = Complex64::new(x_real[i], x_real[i + n]);
-                }
             }
             ComplexBackend::DenseLu { lu, ipiv, stats } => {
                 self.stopwatch.reset();

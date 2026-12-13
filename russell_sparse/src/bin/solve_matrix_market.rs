@@ -78,7 +78,7 @@ struct Options {
     #[structopt(long)]
     iterative_method: Option<String>,
 
-    /// Relative residual tolerance for the Iterative solver (must be finite and > 0; default `1e-12`)
+    /// Relative residual tolerance for the Iterative solver (must be finite and > 0; default `1e-8`)
     #[structopt(long)]
     iterative_rel_tol: Option<f64>,
 

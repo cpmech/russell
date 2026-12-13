@@ -61,17 +61,18 @@ Extra features:
 
 `russell_sparse` selects a backend with `Genie`:
 
-- `Genie::Faer` — the pure-Rust sparse LU from `algebra_linear`; always available.
+- `Genie::Iterative` — the pure-Rust iterative sparse solver from `algebra_linear::iterative`; always available.
 - `Genie::Mumps` — MUMPS, behind the `mumps` feature.
 - `Genie::Umfpack` — UMFPACK, behind the `umfpack` feature.
 
 Every solver runs in three phases: `initialize` (COO → CSC/CSR, index widening),
 `preprocess` (symbolic analysis and numeric factorization), and `solve`.
 
-**`SolverFaer` wraps one `algebra_linear::sparse::faer::SparseLu`.** The CSC arrays are widened on
-**every** `preprocess` and handed to `SparseLu::factorize`, which compares them with the
-analyzed pattern. That comparison is what rejects a reordered matrix with
-`StructureMismatch`; passing cached arrays would make it a no-op. Do not cache them.
+**`SolverIterative` wraps one `algebra_linear::iterative::Solver`.** `preprocess` builds
+the CSC arrays and sets up the preconditioner (`PCG + SA-AMG` when `positive_definite` is set
+on a symmetric matrix, or `GMRES(50) + ILUTP` by default), validating that subsequent
+`preprocess` calls keep the same sparsity pattern. `ComplexSolverIterative` solves complex
+systems by assembling the exact `2n × 2n` real block system `[Re(A) -Im(A); Im(A) Re(A)]`.
 
 `StatsLinSol::blas_lib` reports the compiled accelerator (`OpenBLAS` or `Intel MKL`) or
 `Native`; it no longer claims OpenBLAS for a pure-Rust build.
@@ -79,7 +80,7 @@ analyzed pattern. That comparison is what rejects a reordered matrix with
 ## WebAssembly
 
 The default features must compile for `wasm32-unknown-unknown` and
-`wasm32-wasip1`: the Faer solver (pure Rust) is used, and `russell_lab` uses
+`wasm32-wasip1`: the Iterative solver (pure Rust) is used, and `russell_lab` uses
 `web-time` for the browser clock and `getrandom/wasm_js` for `russell_stat`'s
 random numbers. Do not enable `umfpack` or `mumps` in a wasm build. File-based
 helpers (Matrix Market, JSON stats) compile on both targets but return errors in
@@ -374,13 +375,13 @@ the Rust builds are cached with `Swatinem/rust-cache`.
 
 - **Ubuntu** compiles MUMPS and SuiteSparse via `zscripts/debian-compile-*.bash`
   (into `/usr/local`, with `RUSSELL_LOCAL_PREFIX` set), then runs the suite four
-  ways: default (Faer), `umfpack`, `mumps`, and both. Nightly enforces the
+  ways: default (Iterative), `umfpack`, `mumps`, and both. Nightly enforces the
   coverage threshold shown above. A second job installs the packaged
   `libsuitesparse-dev` and runs `umfpack` with `RUSSELL_LOCAL_PREFIX=/nonexistent`,
   exercising the system fallback; `russell_sparse/src/library_info.rs` asserts which source was linked.
 - **Windows** is a matrix over two toolchains: MSYS2 with the GNU toolchain
-  builds MUMPS from source and runs Faer, `umfpack`, `mumps` and both; MSVC
-  takes UMFPACK from vcpkg and runs Faer and `umfpack`, because the Windows
+  builds MUMPS from source and runs Iterative, `umfpack`, `mumps` and both; MSVC
+  takes UMFPACK from vcpkg and runs Iterative and `umfpack`, because the Windows
   MUMPS build is MinGW objects plus gfortran. vcpkg's install tree is cached.
 - **macOS** runs the default suite and `--features umfpack` against Homebrew's
   SuiteSparse, and a second job compiles MUMPS with Homebrew's gfortran (see

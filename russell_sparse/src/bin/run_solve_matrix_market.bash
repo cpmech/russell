@@ -38,7 +38,7 @@ SYSTEM=${SYSTEM:-arch}
 OUTPUT_DIR=${OUTPUT_DIR:-/tmp/russell_sparse/results/$SYSTEM}
 FEATURES=${FEATURES-intel_mkl,umfpack,mumps}
 MATRICES_JSON=${MATRICES_JSON:-"$RUSSELL_DIR/russell_sparse/data/matrix_market/matrices.json"}
-SOLVER=FAER
+SOLVER=ITERATIVE
 
 # The CPU topology and the thread counts come from `machine_info --cpu-plan`
 # once the binary has been built below. The Rust plan also honors P_CORES,
@@ -51,7 +51,7 @@ usage() {
     echo ""
     echo "  -i, --information  only print the matrix information (default)"
     echo "  -s, --solve        solve the linear systems"
-    echo "  -g, --genie <name> solver (default FAER)"
+    echo "  -g, --genie <name> solver (default ITERATIVE)"
     echo "  -G, --all-genies   run all available solvers"
     echo "  -f, --first <n>    only run the first <n> REAL_MATS"
     echo "  -F, --first-complex <n>  only run the first <n> COMPLEX_MATS"
@@ -166,11 +166,11 @@ if ((ALL_GENIES)); then
     if [[ "$FEATURES" == *umfpack* ]]; then
         GENIES+=(umfpack)
     fi
-    GENIES+=(faer)
+    GENIES+=(iterative)
 else
     shopt -s nocasematch
-    if [[ ! "$SOLVER" =~ ^(faer|mumps|umfpack)$ ]]; then
-        echo "invalid solver: $SOLVER (choose one of: faer, mumps, umfpack)" >&2
+    if [[ ! "$SOLVER" =~ ^(iterative|mumps|umfpack)$ ]]; then
+        echo "invalid solver: $SOLVER (choose one of: iterative, mumps, umfpack)" >&2
         exit 1
     fi
     shopt -u nocasematch

@@ -40,7 +40,7 @@ struct Options {
     write_matrix: bool,
 
     /// Solver selection
-    #[structopt(short = "g", long, default_value = "Faer")]
+    #[structopt(short = "g", long, default_value = "Iterative")]
     genie: String,
 
     /// Ordering strategy

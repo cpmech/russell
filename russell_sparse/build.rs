@@ -70,10 +70,10 @@ fn main() {
     println!("cargo:rerun-if-env-changed=MSYS2_PREFIX");
 
     // Mirror the dense-crate notice: with neither external solver enabled the
-    // Faer backend is the only direct solver, and that choice should be visible in the
+    // pure-Rust iterative backend is the only solver, and that choice should be visible in the
     // build log.
     #[cfg(not(any(feature = "umfpack", feature = "mumps")))]
-    println!("cargo:warning=russell_sparse: using the Faer pure-Rust sparse solver (no external library)");
+    println!("cargo:warning=russell_sparse: using the pure-Rust iterative sparse solver (no external library)");
 
     #[cfg(target_os = "windows")]
     windows::compile();

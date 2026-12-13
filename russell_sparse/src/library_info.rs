@@ -50,7 +50,7 @@ pub struct SparseCpuPlan {
     pub cpu: CpuPlan,
     /// Threads for MUMPS: one per physical core, P and E together
     pub mumps_threads: usize,
-    /// Threads for the BLAS work of Faer and UMFPACK: one per physical P-core
+    /// Threads for the BLAS work of Iterative and UMFPACK: one per physical P-core
     pub blas_threads: usize,
 }
 

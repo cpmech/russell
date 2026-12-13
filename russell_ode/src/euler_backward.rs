@@ -290,9 +290,9 @@ mod tests {
 
         // compare with Mathematica results
         array_approx_eq(&xx, &XX_MATH, 1e-15);
-        array_approx_eq(&yy0_num, &YY0_MATH, 1e-15);
+        array_approx_eq(&yy0_num, &YY0_MATH, 2e-15);
         array_approx_eq(&yy1_num, &YY1_MATH, 1e-14);
-        array_approx_eq(&err_y0, &ERR_Y0_MATH, 1e-15);
+        array_approx_eq(&err_y0, &ERR_Y0_MATH, 2e-15);
         array_approx_eq(&err_y1, &ERR_Y1_MATH, 1e-14);
     }
 

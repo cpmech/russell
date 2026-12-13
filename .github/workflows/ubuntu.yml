@@ -46,7 +46,7 @@ jobs:
       - name: Compile SuiteSparse
         run: |
           bash zscripts/debian-compile-suitesparse.bash
-      - name: Run tests (Faer, default features)
+      - name: Run tests (Iterative, default features)
         run: cargo test
       - name: Run tests (UMFPACK)
         run: cargo test --features umfpack

@@ -171,7 +171,7 @@ impl MinBracketing {
 
         // check
         if !converged {
-            return Err("try_bracket_min failed to converge");
+            return Err("MinBracketing::basic failed to converge");
         }
 
         // done
@@ -296,6 +296,6 @@ mod tests {
         assert!(f(1.0, args).unwrap() > 0.0);
         let mut solver = MinBracketing::new();
         solver.n_iteration_max = 2;
-        assert_eq!(solver.basic(0.0, args, f).err(), Some("try_bracket_min failed to converge"));
+        assert_eq!(solver.basic(0.0, args, f).err(), Some("MinBracketing::basic failed to converge"));
     }
 }

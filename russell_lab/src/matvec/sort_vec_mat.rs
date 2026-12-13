@@ -3,7 +3,7 @@ use crate::{Matrix, Vector};
 
 /// Sorts (descending) the components of a vector and corresponding columns of a matrix
 ///
-/// For example, this function is useful to sorts the eigenvalues in descending order
+/// For example, this function is useful to sort the eigenvalues in descending order
 /// and, at the same time, rearrange the corresponding eigenvectors (columns).
 ///
 /// # Input
@@ -24,6 +24,9 @@ pub fn sort_vec_mat(l: &mut Vector, v: &mut Matrix) -> Result<(), StrError> {
     }
     if l.dim() != n {
         return Err("vector must have the same dimension as matrix");
+    }
+    if n <= 1 {
+        return Ok(());
     }
     for i in 0..(n - 1) {
         let mut p = l[i];
@@ -65,6 +68,19 @@ mod tests {
             sort_vec_mat(&mut l, &mut v).err(),
             Some("vector must have the same dimension as matrix")
         );
+    }
+
+    #[test]
+    fn sort_vec_mat_0x0_and_1x1_work() {
+        let mut l0 = Vector::new(0);
+        let mut v0 = Matrix::new(0, 0);
+        sort_vec_mat(&mut l0, &mut v0).unwrap();
+
+        let mut l1 = Vector::from(&[42.0]);
+        let mut v1 = Matrix::from(&[[7.0]]);
+        sort_vec_mat(&mut l1, &mut v1).unwrap();
+        assert_eq!(l1[0], 42.0);
+        assert_eq!(v1.get(0, 0), 7.0);
     }
 
     #[test]

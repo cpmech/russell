@@ -83,17 +83,17 @@ unsafe extern "C" {
 ///     ]);
 ///     complex_mat_approx_eq(&l, &l_correct, 1e-15);
 ///
-///     // check:  l ⋅ lᵀ = a
+///     // check:  l ⋅ lᴴ = a
 ///     let m = a.nrow();
-///     let mut l_lt = ComplexMatrix::new(m, m);
+///     let mut l_lh = ComplexMatrix::new(m, m);
 ///     for i in 0..m {
 ///         for j in 0..m {
 ///             for k in 0..m {
-///                 l_lt.add(i, j, l.get(i, k) * l.get(j, k));
+///                 l_lh.add(i, j, l.get(i, k) * l.get(j, k).conj());
 ///             }
 ///         }
 ///     }
-///     complex_mat_approx_eq(&l_lt, &a_original, 1e-15);
+///     complex_mat_approx_eq(&l_lh, &a_original, 1e-15);
 ///     Ok(())
 /// }
 /// ```
@@ -101,6 +101,9 @@ pub fn complex_mat_cholesky(a: &mut ComplexMatrix, upper: bool) -> Result<(), St
     let (m, n) = a.dims();
     if m != n {
         return Err("the matrix must be square");
+    }
+    if m == 0 {
+        return Ok(());
     }
     let c_upper = if upper { C_TRUE } else { C_FALSE };
     let m_i32 = to_i32(m);
@@ -174,6 +177,13 @@ mod tests {
     fn complex_mat_cholesky_fails_on_wrong_dims() {
         let mut a_wrong = ComplexMatrix::new(2, 3);
         assert_eq!(complex_mat_cholesky(&mut a_wrong, false), Err("the matrix must be square"));
+    }
+
+    #[test]
+    fn complex_mat_cholesky_0x0_works() {
+        let mut a = ComplexMatrix::new(0, 0);
+        complex_mat_cholesky(&mut a, false).unwrap();
+        complex_mat_cholesky(&mut a, true).unwrap();
     }
 
     #[test]

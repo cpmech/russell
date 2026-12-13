@@ -13,7 +13,7 @@ use crate::deriv1_approx_eq;
 /// ds │s=at_s
 /// ```
 ///
-/// The numerical derivative is computed using a using central differences with 5 points
+/// The numerical derivative is computed using central differences with 5 points
 ///
 /// # Arguments
 ///

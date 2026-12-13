@@ -10,7 +10,7 @@ use crate::{StrError, deriv2_backward8};
 /// dx² │x=at_x
 /// ```
 ///
-/// The numerical derivative is computed using a using backward differences with 8 points
+/// The numerical derivative is computed using backward differences with 8 points
 ///
 /// # Panics
 ///

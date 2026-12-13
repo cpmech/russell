@@ -2,10 +2,6 @@ use crate::matrix::ComplexMatrix;
 use crate::vector::ComplexVector;
 use crate::{Complex64, StrError};
 
-#[cfg_attr(
-    not(any(feature = "open_blas", feature = "intel_mkl")),
-    allow(unused_variables, unused_mut, unreachable_code, unused_assignments)
-)]
 /// (zgemv) Performs the vector-matrix multiplication resulting in a vector
 ///
 /// ```text

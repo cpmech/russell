@@ -16,9 +16,9 @@
 //! Run it two ways and read the columns:
 //!
 //! ```text
-//! cargo bench --bench backends_benchmark
-//! cargo bench --features open_blas --bench backends_benchmark
-//! cargo bench --features intel_mkl --bench backends_benchmark
+//! cargo bench --features bench --bench backends_benchmark
+//! cargo bench --features bench,open_blas --bench backends_benchmark
+//! cargo bench --features bench,intel_mkl --bench backends_benchmark
 //! ```
 //!
 //! The third configuration (`--all-features`, which is MKL) is the one the

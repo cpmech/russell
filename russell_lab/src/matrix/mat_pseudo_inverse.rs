@@ -89,7 +89,7 @@ pub fn mat_pseudo_inverse(ai: &mut Matrix, a: &mut Matrix) -> Result<(), StrErro
     }
 
     // handle zero-sized matrix
-    if m == 0 && n == 0 {
+    if m == 0 || n == 0 {
         return Ok(());
     }
 
@@ -144,6 +144,16 @@ mod tests {
         let mut ai = Matrix::new(0, 0);
         mat_pseudo_inverse(&mut ai, &mut a).unwrap();
         assert_eq!(ai.as_data().len(), 0);
+
+        let mut a_0x3 = Matrix::new(0, 3);
+        let mut ai_3x0 = Matrix::new(3, 0);
+        mat_pseudo_inverse(&mut ai_3x0, &mut a_0x3).unwrap();
+        assert_eq!(ai_3x0.as_data().len(), 0);
+
+        let mut a_3x0 = Matrix::new(3, 0);
+        let mut ai_0x3 = Matrix::new(0, 3);
+        mat_pseudo_inverse(&mut ai_0x3, &mut a_3x0).unwrap();
+        assert_eq!(ai_0x3.as_data().len(), 0);
     }
 
     #[test]

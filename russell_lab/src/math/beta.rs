@@ -47,7 +47,7 @@ const ASYMPTOTIC_FACTOR: f64 = 1e6;
 /// B(a, b) = Γ(a) Γ(b) [Γ(c)]⁻¹
 ///         = exp{ln(Γ(a))} exp{ln(Γ(b))} exp{ln([Γ(c)]⁻¹)}
 ///         = exp{ln(Γ(a))} exp{ln(Γ(b))} exp{-ln([Γ(c)])}
-///         = exp(la + lb - lb)
+///         = exp(la + lb - lc)
 /// ```
 ///
 /// where `la = ln(Γ(a))`, `lb = ln(Γ(b))`, and `lc = ln(Γ(a + b))`
@@ -55,7 +55,7 @@ const ASYMPTOTIC_FACTOR: f64 = 1e6;
 /// Now, fixing the sign:
 ///
 /// ```text
-/// B(a, b) = sign(la) sign(lb) sign(lc) exp(la + lb - lb)
+/// B(a, b) = sign(la) sign(lb) sign(lc) exp(la + lb - lc)
 /// ```
 ///
 /// Note: `B` is the greek capital beta; although we use the latin character B.

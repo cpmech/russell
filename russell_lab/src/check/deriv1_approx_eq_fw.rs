@@ -10,7 +10,7 @@ use crate::{StrError, deriv1_forward7};
 /// dx │x=at_x
 /// ```
 ///
-/// The numerical derivative is computed using a using forward differences with 7 points
+/// The numerical derivative is computed using forward differences with 7 points
 ///
 /// # Panics
 ///

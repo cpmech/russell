@@ -168,12 +168,12 @@ pub fn complex_mat_inverse(ai: &mut ComplexMatrix, a: &ComplexMatrix) -> Result<
         // the two paths' outputs in exactly the same representation.
         let pivots = algebra_linear::lapack::complex::zgetrf(ai.as_mut_data(), m).map_err(|e| match e {
             algebra_linear::lapack::LapackError::Singular => {
-                "LAPACK ERROR (dgetrf): The factorization has been completed, but the factor U is exactly singular"
+                "LAPACK ERROR (zgetrf): The factorization has been completed, but the factor U is exactly singular"
             }
-            algebra_linear::lapack::LapackError::BadShape => "LAPACK ERROR (dgetrf): An argument had an illegal value",
+            algebra_linear::lapack::LapackError::BadShape => "LAPACK ERROR (zgetrf): An argument had an illegal value",
             // LU has no iteration to converge, so this is unreachable; listed so
             // the match stays exhaustive if a variant is added.
-            algebra_linear::lapack::LapackError::Convergence => "LAPACK ERROR (dgetrf): The algorithm failed to converge",
+            algebra_linear::lapack::LapackError::Convergence => "LAPACK ERROR (zgetrf): The algorithm failed to converge",
             algebra_linear::lapack::LapackError::NotImplemented(r) => algebra_linear::lapack::not_implemented(r),
         })?;
         for (slot, p) in ipiv.iter_mut().zip(pivots) {
@@ -181,14 +181,14 @@ pub fn complex_mat_inverse(ai: &mut ComplexMatrix, a: &ComplexMatrix) -> Result<
         }
     }
     if info < 0 {
-        println!("LAPACK ERROR (dgetrf): Argument #{} had an illegal value", -info);
-        return Err("LAPACK ERROR (dgetrf): An argument had an illegal value");
+        println!("LAPACK ERROR (zgetrf): Argument #{} had an illegal value", -info);
+        return Err("LAPACK ERROR (zgetrf): An argument had an illegal value");
     } else if info > 0 {
-        println!("LAPACK ERROR (dgetrf): U({},{}) is exactly zero", info - 1, info - 1);
-        return Err("LAPACK ERROR (dgetrf): The factorization has been completed, but the factor U is exactly singular");
+        println!("LAPACK ERROR (zgetrf): U({},{}) is exactly zero", info - 1, info - 1);
+        return Err("LAPACK ERROR (zgetrf): The factorization has been completed, but the factor U is exactly singular");
     }
 
-    // first, compute the determinant ai.data from dgetrf
+    // first, compute the determinant from zgetrf
     let mut det = cpx!(1.0, 0.0);
     for i in 0..m_i32 {
         let iu = i as usize;
@@ -214,6 +214,13 @@ pub fn complex_mat_inverse(ai: &mut ComplexMatrix, a: &ComplexMatrix) -> Result<
                 &lwork,
                 &mut info,
             );
+        }
+        if info < 0 {
+            println!("LAPACK ERROR (zgetri): Argument #{} had an illegal value", -info);
+            return Err("LAPACK ERROR (zgetri): An argument had an illegal value");
+        } else if info > 0 {
+            println!("LAPACK ERROR (zgetri): U({},{}) is exactly zero", info - 1, info - 1);
+            return Err("LAPACK ERROR (zgetri): U is exactly singular and the inverse could not be computed");
         }
     }
     #[cfg(not(any(feature = "open_blas", feature = "intel_mkl")))]

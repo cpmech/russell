@@ -1,6 +1,6 @@
 use crate::{ComplexVector, StrError, Vector};
 
-/// Zips two arrays (real and imag) to make a new ComplexVector
+/// Unzips a ComplexVector into two real vectors (real and imag)
 ///
 /// # Examples
 ///

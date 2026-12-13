@@ -1,8 +1,6 @@
 /// Allocates a new Complex64 number
 ///
-/// This macro simply calls `Complex64::new(real, imag)`
-///
-/// **Note:** When using this macro, the `Complex64` type must be imported as well.
+/// This macro simply calls `Complex64::new(real, imag)`.
 ///
 /// # Examples
 ///

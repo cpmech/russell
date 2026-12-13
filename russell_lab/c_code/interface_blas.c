@@ -1,6 +1,3 @@
-#include <inttypes.h>
-#include <stdio.h>
-
 // The vendor headers, the `COMPLEX64` type and the prototypes of every entry
 // point in this file live in `interface.h`. Including it here is what makes a
 // definition that drifts from the declaration a compile error.
@@ -45,8 +42,6 @@
 #define FN_ZGETRF LAPACK_zgetrf
 #define FN_ZGETRI LAPACK_zgetri
 #endif
-
-#include "constants.h"
 
 // Here, we assume that:
 //
@@ -94,7 +89,7 @@ void c_set_num_threads(int32_t n) {
 #endif
 }
 
-int32_t c_get_num_threads() {
+int32_t c_get_num_threads(void) {
 #ifdef USE_INTEL_MKL
     return mkl_get_max_threads();
 #else
@@ -543,7 +538,7 @@ void c_dgesv(const int32_t *n,
     FN_DGESV(n, nrhs, a, lda, ipiv, b, ldb, info);
 }
 
-// Computes the solution to a real system of linear equations
+// Computes the solution to a complex system of linear equations
 // <https://www.netlib.org/lapack/explore-html/d1/ddc/zgesv_8f.html>
 void c_zgesv(const int32_t *n,
              const int32_t *nrhs,
@@ -672,7 +667,7 @@ void c_zgeev(
     FN_ZGEEV(jobvl, jobvr, n, a, lda, w, vl, ldvl, vr, ldvr, work, lwork, rwork, info);
 }
 
-// Computes the eigenvalues and, optionally, the left and/or right eigenvectors for HE matrices
+// Computes all eigenvalues and, optionally, eigenvectors of a complex Hermitian matrix
 // <https://www.netlib.org/lapack/explore-html/d6/dee/zheev_8f.html>
 void c_zheev(
     C_BOOL calc_v,
@@ -690,7 +685,7 @@ void c_zheev(
     FN_ZHEEV(jobz, uplo, n, a, lda, w, work, lwork, rwork, info);
 }
 
-// Computes the eigenvalues and, optionally, the left and/or right eigenvectors for GE matrices
+// Computes the generalized eigenvalues and, optionally, the left and/or right eigenvectors for a pair of real nonsymmetric matrices
 // <https://www.netlib.org/lapack/explore-html/d9/d52/dggev_8f.html>
 void c_dggev(
     C_BOOL calc_vl,
@@ -715,7 +710,7 @@ void c_dggev(
     FN_DGGEV(jobvl, jobvr, n, a, lda, b, ldb, alphar, alphai, beta, vl, ldvl, vr, ldvr, work, lwork, info);
 }
 
-// Computes the eigenvalues and, optionally, the left and/or right eigenvectors for GE matrices
+// Computes the generalized eigenvalues and, optionally, the left and/or right eigenvectors for a pair of complex nonsymmetric matrices
 // <https://www.netlib.org/lapack/explore-html/d3/d47/zggev_8f.html>
 void c_zggev(
     C_BOOL calc_vl,

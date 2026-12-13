@@ -7,7 +7,8 @@ PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SUPPRESSIONS="$PROJECT_DIR/zscripts/valgrind-mumps.supp"
 
 FEATURES="intel_mkl,umfpack,mumps"
-BINARY="$HOME/rust_modules/debug/mem_check"
+TARGET_DIR="${CARGO_TARGET_DIR:-$PROJECT_DIR/../target}"
+BINARY="$TARGET_DIR/debug/mem_check"
 
 cd "$PROJECT_DIR"
 

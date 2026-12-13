@@ -99,9 +99,6 @@ enum ComplexBackend {
 /// }
 /// ```
 pub struct ComplexSolverIterative {
-    /// Holds the complex CSC matrix used in the last preprocess
-    csc: Option<ComplexCscMatrix>,
-
     /// Underlying backend (`2n x 2n` real iterative solver or dense complex LU for small `Auto` systems)
     backend: Option<ComplexBackend>,
 
@@ -136,7 +133,7 @@ pub struct ComplexSolverIterative {
     /// Stopwatch to measure computation times
     stopwatch: Stopwatch,
 
-    /// Time spent converting COO -> real block CSC in nanoseconds
+    /// Time spent converting COO -> CSC in nanoseconds
     time_initialize_ns: u128,
 
     /// Time spent building the preconditioner in nanoseconds
@@ -150,7 +147,6 @@ impl ComplexSolverIterative {
     /// Allocates a new instance
     pub fn new() -> Result<Self, StrError> {
         Ok(ComplexSolverIterative {
-            csc: None,
             backend: None,
             effective_method: "",
             effective_equilibrate: false,
@@ -184,7 +180,7 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
             if mat.symmetric != self.initialized_sym {
                 return Err("subsequent factorizations must use the same matrix (symmetric differs)");
             }
-            if mat.nrow != self.initialized_ndim {
+            if mat.nrow != self.initialized_ndim || mat.ncol != self.initialized_ndim {
                 return Err("subsequent factorizations must use the same matrix (ndim differs)");
             }
             if mat.nnz != self.initialized_nnz {
@@ -203,6 +199,7 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
             if col_pointers != self.initialized_col_ptr || row_indices != self.initialized_row_idx {
                 return Err("the structure of the matrix changed; allocate a new solver");
             }
+            self.preprocessed = false;
             match self.backend.as_mut().unwrap() {
                 ComplexBackend::Iterative(solver) => {
                     solver
@@ -218,7 +215,6 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
                     stats.nnz_precond = mat.nrow * mat.nrow;
                 }
             }
-            self.csc = Some(csc);
         } else {
             if mat.nrow != mat.ncol {
                 return Err("the matrix must be square");
@@ -233,7 +229,7 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
             if effective_params.compute_determinant {
                 return Err("determinant evaluation is not available for this Genie");
             }
-            // The real block form [R, -I; I, R] is generally unsymmetric, so Auto selects GMRES+ILUTP.
+            // The interleaved K2 real formulation is generally unsymmetric, so Auto selects AutoGeneral.
             let (cfg, label) = resolve_iterative_config(&effective_params, false, true)?;
 
             let use_dense = effective_params.iterative_method == IterativeMethod::Auto && mat.nrow <= SMALL_DENSE_THRESHOLD;
@@ -275,7 +271,6 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
             self.initialized_row_idx = row_indices;
             self.effective_method = effective_label;
             self.effective_equilibrate = !use_dense && cfg.equilibrate;
-            self.csc = Some(csc);
             self.backend = Some(backend);
             self.initialized = true;
         }
@@ -505,5 +500,28 @@ mod tests {
         coo.put(0, 0, cpx!(1.0, 0.0)).unwrap();
         coo.put(1, 1, cpx!(0.0, 0.0)).unwrap();
         assert_eq!(solver.preprocess(&coo, None), Err("the matrix is singular"));
+    }
+
+    #[test]
+    fn failed_refactorization_clears_preprocessed_flag() {
+        let mut solver = ComplexSolverIterative::new().unwrap();
+        let mut coo = ComplexCooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        coo.put(0, 0, cpx!(2.0, 0.0)).unwrap();
+        coo.put(1, 1, cpx!(0.0, 5.0)).unwrap();
+        solver.preprocess(&coo, None).unwrap();
+        assert!(solver.preprocessed);
+
+        let mut singular = ComplexCooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        singular.put(0, 0, cpx!(2.0, 0.0)).unwrap();
+        singular.put(1, 1, cpx!(0.0, 0.0)).unwrap();
+        assert_eq!(solver.preprocess(&singular, None), Err("the matrix is singular"));
+        assert!(!solver.preprocessed);
+
+        let rhs = ComplexVector::from(&[cpx!(1.0, 0.0), cpx!(2.0, 0.0)]);
+        let mut x = ComplexVector::new(2);
+        assert_eq!(
+            solver.solve(&mut x, &rhs, false),
+            Err("the function preprocess must be called before solve")
+        );
     }
 }

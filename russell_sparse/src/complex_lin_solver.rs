@@ -13,8 +13,8 @@ pub trait ComplexLinSolTrait: Send {
     ///
     /// # Input
     ///
-    /// * `mat` -- The sparse matrix (COO, CSC, or CSR).
-    /// * `params` -- configuration parameters; None => use default
+    /// * `mat` -- the coefficient matrix A (COO format).
+    /// * `params` -- configuration parameters; None => use default (or keep initial params on refactorization)
     ///
     /// # Notes
     ///
@@ -33,20 +33,17 @@ pub trait ComplexLinSolTrait: Send {
     ///
     /// ```text
     ///   A   · x = rhs
-    /// (m,n)  (n)  (m)
+    /// (m,m)  (m)  (m)
     /// ```
     ///
     /// # Output
     ///
-    /// * `x` -- the vector of unknown values with dimension equal to mat.ncol
+    /// * `x` -- the vector of unknown values with dimension equal to `mat.nrow`
     ///
     /// # Input
     ///
-    /// * `mat` -- the coefficient matrix A.
-    /// * `rhs` -- the right-hand side vector with know values an dimension equal to mat.ncol
+    /// * `rhs` -- the right-hand side vector with known values and dimension equal to `mat.nrow`
     /// * `verbose` -- shows messages
-    ///
-    /// **Warning:** the matrix must be same one used in `preprocess`.
     fn solve(&mut self, x: &mut ComplexVector, rhs: &ComplexVector, verbose: bool) -> Result<(), StrError>;
 
     /// Updates the stats structure (should be called after solve)
@@ -98,26 +95,26 @@ impl<'a> ComplexLinSolver<'a> {
     ///
     /// ```text
     ///   A   · x = rhs
-    /// (m,n)  (n)  (m)
+    /// (m,m)  (m)  (m)
     /// ```
     ///
     /// # Output
     ///
-    /// * `x` -- the vector of unknown values with dimension equal to mat.ncol
+    /// * `x` -- the vector of unknown values with dimension equal to `mat.nrow`
     ///
     /// # Input
     ///
     /// * `genie` -- the actual implementation that does all the magic
     /// * `mat` -- the matrix representing the sparse coefficient matrix A (see Notes below)
-    /// * `rhs` -- the right-hand side vector with know values an dimension equal to coo.nrow
-    /// * `verbose` -- shows messages
+    /// * `rhs` -- the right-hand side vector with known values and dimension equal to `mat.nrow`
+    /// * `params` -- configuration parameters; `None` uses the defaults
     ///
     /// # Notes
     ///
     /// 1. For symmetric matrices, `MUMPS` requires [crate::Sym::YesLower]
-    /// 2. For symmetric matrices, `UMFPACK` requires [crate::Sym::YesFull]
-    /// 4. This function calls the actual implementation (genie) via the functions `preprocess`, and `solve`.
-    /// 5. This function is best for a **single-use**, whereas the actual
+    /// 2. For symmetric matrices, `UMFPACK` and `Iterative` require [crate::Sym::YesFull]
+    /// 3. This function calls the actual implementation (genie) via the functions `preprocess` and `solve`.
+    /// 4. This function is best for a **single-use**, whereas the actual
     ///    solver should be considered for a recurrent use (e.g., inside a loop).
     ///
     /// # Examples

@@ -26,7 +26,7 @@
 /// let y: &[f64] = &[10.0, 20.0, 30.0];
 /// assert_eq!(sum(&y), 60.0);
 ///
-/// // stack-allocated (fixed-size) 2D array
+/// // stack-allocated (fixed-size) 1D array
 /// let z = [100.0, 200.0, 300.0];
 /// assert_eq!(sum(&z), 600.0);
 /// ```
@@ -40,13 +40,13 @@
 /// Subscripts start at zero.
 ///
 /// ```text
-/// let x = [1.0, 2.0, 3.0]; // a: [f64; 3]
+/// let x = [1.0, 2.0, 3.0]; // x: [f64; 3]
 /// ```
 ///
 /// Shorthand for initializing each element to 0.0:
 ///
 /// ```text
-/// let x = [0.0; 20]; // a: [f64; 20]
+/// let x = [0.0; 20]; // x: [f64; 20]
 /// ```
 ///
 /// ## Vectors
@@ -64,7 +64,7 @@
 /// Slices have type `&[T]` and are a reference to (or "view" into) an array.
 /// Slices allow efficient access to a portion of an array without copying.
 /// A slice is not created directly, but from an existing variable.
-/// Slices have a length, can be mutable or not, and in behave like arrays:
+/// Slices have a length, can be mutable or not, and behave like arrays:
 ///
 /// ```text
 /// let a = [0.0, 1.0, 2.0, 3.0, 4.0];
@@ -301,7 +301,7 @@ mod tests {
         let y_data: &[f64] = &[10.0, 20.0, 30.0];
         assert_eq!(array_1d_str(&y_data), "10,20,30,\n");
 
-        // stack-allocated (fixed-size) 2D array
+        // stack-allocated (fixed-size) 1D array
         let z_data = [100.0, 200.0, 300.0];
         assert_eq!(array_1d_str(&z_data), "100,200,300,\n");
     }

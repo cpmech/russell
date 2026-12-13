@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # Configuration
-PREFIX="/ucrt64"
+PREFIX="${RUSSELL_LOCAL_PREFIX:-/ucrt64}"
 INCDIR="$PREFIX/include/mumps"
 LIBDIR="$PREFIX/lib/mumps"
 PDIR="$(pwd)/zscripts/makefiles-mumps"

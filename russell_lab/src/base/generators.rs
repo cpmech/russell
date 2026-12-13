@@ -6,8 +6,8 @@ use crate::Matrix;
 ///
 /// * `xmin`, `xmax` -- range along x
 /// * `ymin`, `ymax` -- range along y
-/// * `nx` -- is the number of points along x (must be `>= 2`)
-/// * `ny` -- is the number of points along y (must be `>= 2`)
+/// * `nx` -- is the number of points along x (`>= 1`; returns empty matrices if `0`)
+/// * `ny` -- is the number of points along y (`>= 1`; returns empty matrices if `0`)
 ///
 /// # Output
 ///
@@ -42,8 +42,8 @@ pub fn generate2d(xmin: f64, xmax: f64, ymin: f64, ymax: f64, nx: usize, ny: usi
     if nx == 0 || ny == 0 {
         return (x, y);
     }
-    let dx = if nx == 1 { xmin } else { (xmax - xmin) / ((nx - 1) as f64) };
-    let dy = if ny == 1 { ymin } else { (ymax - ymin) / ((ny - 1) as f64) };
+    let dx = if nx == 1 { 0.0 } else { (xmax - xmin) / ((nx - 1) as f64) };
+    let dy = if ny == 1 { 0.0 } else { (ymax - ymin) / ((ny - 1) as f64) };
     for i in 0..ny {
         let v = ymin + (i as f64) * dy;
         for j in 0..nx {
@@ -61,8 +61,8 @@ pub fn generate2d(xmin: f64, xmax: f64, ymin: f64, ymax: f64, nx: usize, ny: usi
 ///
 /// * `xmin`, `xmax` -- range along x
 /// * `ymin`, `ymax` -- range along y
-/// * `nx` -- is the number of points along x (must be `>= 2`)
-/// * `ny` -- is the number of points along y (must be `>= 2`)
+/// * `nx` -- is the number of points along x (`>= 1`; returns empty matrices if `0`)
+/// * `ny` -- is the number of points along y (`>= 1`; returns empty matrices if `0`)
 /// * `calc_z` -- is a function of (xij, yij) that calculates zij
 ///
 /// # Output
@@ -110,8 +110,8 @@ where
     if nx == 0 || ny == 0 {
         return (x, y, z);
     }
-    let dx = if nx == 1 { xmin } else { (xmax - xmin) / ((nx - 1) as f64) };
-    let dy = if ny == 1 { ymin } else { (ymax - ymin) / ((ny - 1) as f64) };
+    let dx = if nx == 1 { 0.0 } else { (xmax - xmin) / ((nx - 1) as f64) };
+    let dy = if ny == 1 { 0.0 } else { (ymax - ymin) / ((ny - 1) as f64) };
     for i in 0..ny {
         let v = ymin + (i as f64) * dy;
         for j in 0..nx {

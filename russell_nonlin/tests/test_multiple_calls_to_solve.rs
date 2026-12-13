@@ -28,7 +28,7 @@ fn test_multiple_calls_to_solve_1() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -50,7 +50,7 @@ fn test_multiple_calls_to_solve_1() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -88,7 +88,7 @@ fn test_multiple_calls_to_solve_2() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -110,7 +110,7 @@ fn test_multiple_calls_to_solve_2() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -145,7 +145,7 @@ fn test_multiple_calls_to_solve_1_auto() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -167,7 +167,7 @@ fn test_multiple_calls_to_solve_1_auto() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -205,7 +205,7 @@ fn test_multiple_calls_to_solve_2_auto() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -227,7 +227,7 @@ fn test_multiple_calls_to_solve_2_auto() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);

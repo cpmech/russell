@@ -10,6 +10,7 @@ struct MatrixMarketData {
     // header
     complex: bool,
     symmetric: bool,
+    hermitian: bool,
 
     // dimensions
     m: i32,   // number of rows
@@ -29,6 +30,7 @@ impl MatrixMarketData {
         MatrixMarketData {
             complex: false,
             symmetric: false,
+            hermitian: false,
             m: 0,
             n: 0,
             nnz: 0,
@@ -82,13 +84,20 @@ impl MatrixMarketData {
 
         match data.next() {
             Some(v) => match v {
-                "general" => self.symmetric = false,
-                "symmetric" => self.symmetric = true,
+                "general" => {
+                    self.symmetric = false;
+                    self.hermitian = false;
+                }
+                "symmetric" => {
+                    self.symmetric = true;
+                    self.hermitian = false;
+                }
                 "Hermitian" => {
                     if !self.complex {
                         return Err("\"Hermitian\" keyword can only be used with the \"complex\" type");
                     }
                     self.symmetric = false;
+                    self.hermitian = true;
                 }
                 _ => {
                     return Err("after %%MatrixMarket, the fourth option must be \"general\", \"symmetric\", or \"Hermitian\"");
@@ -102,7 +111,7 @@ impl MatrixMarketData {
 
     #[inline]
     fn parse_dimensions(&mut self, line: &str) -> Result<bool, StrError> {
-        let maybe_data = line.trim_start().trim_end_matches("\n");
+        let maybe_data = line.trim();
         if maybe_data.starts_with("%") || maybe_data.is_empty() {
             return Ok(false); // ignore comments or empty lines; returns false == not parsed
         }
@@ -111,7 +120,7 @@ impl MatrixMarketData {
 
         self.m = data
             .next()
-            .unwrap() // must panic because no error expected here
+            .ok_or("cannot read number of rows")?
             .parse()
             .map_err(|_| "cannot parse number of rows")?;
 
@@ -134,7 +143,7 @@ impl MatrixMarketData {
 
     #[inline]
     fn parse_values(&mut self, line: &str) -> Result<bool, StrError> {
-        let maybe_data = line.trim_start().trim_end_matches("\n");
+        let maybe_data = line.trim();
         if maybe_data.starts_with("%") || maybe_data.is_empty() {
             return Ok(false); // ignore comments or empty lines
         }
@@ -145,11 +154,7 @@ impl MatrixMarketData {
 
         let mut data = maybe_data.split_whitespace();
 
-        self.i = data
-            .next()
-            .unwrap() // must panic because no error expected here
-            .parse()
-            .map_err(|_| "cannot parse i")?;
+        self.i = data.next().ok_or("cannot read i")?.parse().map_err(|_| "cannot parse i")?;
 
         match data.next() {
             Some(v) => self.j = v.parse().map_err(|_| "cannot parse j")?,
@@ -246,11 +251,11 @@ impl MatrixMarketData {
 /// ## Remarks
 ///
 /// * The first line is the **header line**, in the following format:
-///     * `%%MatrixMarket matrix coordinate {real, complex} {general, symmetric}` where only
+///     * `%%MatrixMarket matrix coordinate {real, complex} {general, symmetric, Hermitian}` where only
 ///       one option within curly braces is present
 /// * After the header line, the percentage character begins a comment line
 /// * After the header line, a line with dimensions `m n nnz` must follow
-/// * `m`, `n`, and `nnz` are the number of columns, rows, and non-zero values
+/// * `m`, `n`, and `nnz` are the number of rows, columns, and non-zero values
 /// * After the dimensions line, `nnz` data lines containing either `i j aij` (real) or `i j aij bij` (complex)
 ///   must follow. For the complex case, `aij` is the real part and `bij` is the imaginary part
 /// * The indices start at one (1-based indices)
@@ -355,7 +360,7 @@ where
 
     // read first line
     let header = match lines_iter.next() {
-        Some(v) => v.unwrap(), // must panic because no error expected here
+        Some(v) => v.map_err(|_| "cannot read header line")?,
         None => return Err("the file is empty"),
     };
 
@@ -364,7 +369,10 @@ where
 
     // read and parse dimensions
     loop {
-        let line = lines_iter.next().unwrap().unwrap(); // must panic because no error expected here
+        let line = match lines_iter.next() {
+            Some(v) => v.map_err(|_| "cannot read dimensions line")?,
+            None => return Err("cannot find the dimensions line"),
+        };
         if data.parse_dimensions(&line)? {
             break;
         }
@@ -380,39 +388,55 @@ where
             MMsym::SwapToUpper => Sym::YesUpper,
             MMsym::MakeItFull => Sym::YesFull,
         }
+    } else if data.hermitian {
+        if data.m != data.n {
+            return Err("MatrixMarket data is invalid: the number of rows must equal the number of columns for Hermitian matrices");
+        }
+        Sym::No
     } else {
         Sym::No
     };
 
     // set max number of entries
     let mut max = data.nnz;
-    if data.symmetric && symmetric_handling == MMsym::MakeItFull {
+    if (data.symmetric && symmetric_handling == MMsym::MakeItFull) || data.hermitian {
         max = 2 * data.nnz;
     }
 
     // read and parse values
     if data.complex {
-        let mut coo = ComplexCooMatrix::new(data.m as usize, data.n as usize, max as usize, sym).unwrap();
+        let mut coo = ComplexCooMatrix::new(data.m as usize, data.n as usize, max as usize, sym)?;
         for v in lines_iter {
-            let line = v.unwrap(); // must panic because no error expected here
+            let line = v.map_err(|_| "cannot read data line")?;
             if data.parse_values(&line)? {
                 if data.symmetric {
+                    if data.j > data.i {
+                        return Err("MatrixMarket data is invalid: symmetric matrix must store only the lower triangle");
+                    }
                     match symmetric_handling {
                         MMsym::LeaveAsLower => {
-                            coo.put(data.i as usize, data.j as usize, cpx!(data.aij, data.bij)).unwrap();
+                            coo.put(data.i as usize, data.j as usize, cpx!(data.aij, data.bij))?;
                         }
                         MMsym::SwapToUpper => {
-                            coo.put(data.j as usize, data.i as usize, cpx!(data.aij, data.bij)).unwrap();
+                            coo.put(data.j as usize, data.i as usize, cpx!(data.aij, data.bij))?;
                         }
                         MMsym::MakeItFull => {
-                            coo.put(data.i as usize, data.j as usize, cpx!(data.aij, data.bij)).unwrap();
+                            coo.put(data.i as usize, data.j as usize, cpx!(data.aij, data.bij))?;
                             if data.i != data.j {
-                                coo.put(data.j as usize, data.i as usize, cpx!(data.aij, data.bij)).unwrap();
+                                coo.put(data.j as usize, data.i as usize, cpx!(data.aij, data.bij))?;
                             }
                         }
                     }
+                } else if data.hermitian {
+                    if data.j > data.i {
+                        return Err("MatrixMarket data is invalid: Hermitian matrix must store only the lower triangle");
+                    }
+                    coo.put(data.i as usize, data.j as usize, cpx!(data.aij, data.bij))?;
+                    if data.i != data.j {
+                        coo.put(data.j as usize, data.i as usize, cpx!(data.aij, -data.bij))?;
+                    }
                 } else {
-                    coo.put(data.i as usize, data.j as usize, cpx!(data.aij, data.bij)).unwrap();
+                    coo.put(data.i as usize, data.j as usize, cpx!(data.aij, data.bij))?;
                 };
             }
         }
@@ -421,27 +445,30 @@ where
         }
         Ok((None, Some(coo)))
     } else {
-        let mut coo = CooMatrix::new(data.m as usize, data.n as usize, max as usize, sym).unwrap();
+        let mut coo = CooMatrix::new(data.m as usize, data.n as usize, max as usize, sym)?;
         for v in lines_iter {
-            let line = v.unwrap(); // must panic because no error expected here
+            let line = v.map_err(|_| "cannot read data line")?;
             if data.parse_values(&line)? {
                 if data.symmetric {
+                    if data.j > data.i {
+                        return Err("MatrixMarket data is invalid: symmetric matrix must store only the lower triangle");
+                    }
                     match symmetric_handling {
                         MMsym::LeaveAsLower => {
-                            coo.put(data.i as usize, data.j as usize, data.aij).unwrap();
+                            coo.put(data.i as usize, data.j as usize, data.aij)?;
                         }
                         MMsym::SwapToUpper => {
-                            coo.put(data.j as usize, data.i as usize, data.aij).unwrap();
+                            coo.put(data.j as usize, data.i as usize, data.aij)?;
                         }
                         MMsym::MakeItFull => {
-                            coo.put(data.i as usize, data.j as usize, data.aij).unwrap();
+                            coo.put(data.i as usize, data.j as usize, data.aij)?;
                             if data.i != data.j {
-                                coo.put(data.j as usize, data.i as usize, data.aij).unwrap();
+                                coo.put(data.j as usize, data.i as usize, data.aij)?;
                             }
                         }
                     }
                 } else {
-                    coo.put(data.i as usize, data.j as usize, data.aij).unwrap();
+                    coo.put(data.i as usize, data.j as usize, data.aij)?;
                 };
             }
         }
@@ -817,6 +844,7 @@ mod tests {
         assert!(coo_real.is_none());
         let coo = coo_cpx.unwrap();
         assert_eq!(coo.symmetric, Sym::No);
+        assert_eq!(coo.get_nnz(), 4);
         let dense = coo.as_dense();
         assert_eq!(
             format!("{}", dense),
@@ -824,6 +852,59 @@ mod tests {
              │ 4+0i 1+2i │\n\
              │ 1-2i 5+0i │\n\
              └           ┘"
+        );
+    }
+
+    #[test]
+    fn read_matrix_market_handles_eof_and_out_of_triangle_without_panic() {
+        use std::fs;
+        let dir = "/tmp/russell_sparse";
+        fs::create_dir_all(dir).unwrap();
+
+        // EOF before dimensions line
+        let eof_path = format!("{}/test_mm_eof_before_dims.mtx", dir);
+        fs::write(&eof_path, "%%MatrixMarket matrix coordinate real general\n% only comment\n").unwrap();
+        assert_eq!(
+            read_matrix_market(&eof_path, MMsym::LeaveAsLower).err(),
+            Some("cannot find the dimensions line")
+        );
+
+        // Out-of-triangle entry in real symmetric matrix
+        let sym_upper_path = format!("{}/test_mm_sym_upper_entry.mtx", dir);
+        fs::write(
+            &sym_upper_path,
+            "%%MatrixMarket matrix coordinate real symmetric\n2 2 2\n1 1 1.0\n1 2 2.0\n",
+        )
+        .unwrap();
+        for mode in [MMsym::LeaveAsLower, MMsym::SwapToUpper, MMsym::MakeItFull] {
+            assert_eq!(
+                read_matrix_market(&sym_upper_path, mode).err(),
+                Some("MatrixMarket data is invalid: symmetric matrix must store only the lower triangle")
+            );
+        }
+
+        // Out-of-triangle entry in complex Hermitian matrix
+        let herm_upper_path = format!("{}/test_mm_herm_upper_entry.mtx", dir);
+        fs::write(
+            &herm_upper_path,
+            "%%MatrixMarket matrix coordinate complex Hermitian\n2 2 2\n1 1 4.0 0.0\n1 2 1.0 2.0\n",
+        )
+        .unwrap();
+        assert_eq!(
+            read_matrix_market(&herm_upper_path, MMsym::MakeItFull).err(),
+            Some("MatrixMarket data is invalid: Hermitian matrix must store only the lower triangle")
+        );
+
+        // Rectangular Hermitian matrix
+        let herm_rect_path = format!("{}/test_mm_herm_rect.mtx", dir);
+        fs::write(
+            &herm_rect_path,
+            "%%MatrixMarket matrix coordinate complex Hermitian\n2 3 1\n1 1 4.0 0.0\n",
+        )
+        .unwrap();
+        assert_eq!(
+            read_matrix_market(&herm_rect_path, MMsym::MakeItFull).err(),
+            Some("MatrixMarket data is invalid: the number of rows must equal the number of columns for Hermitian matrices")
         );
     }
 }

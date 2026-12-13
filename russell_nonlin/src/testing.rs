@@ -9,6 +9,10 @@ const CHECK_GGL_H_REL: f64 = 6.0e-6;
 
 /// Checks `Gu = ∂G/∂u` at `(u_at, l_at)` against central finite differences
 pub fn check_ggu<'a, A>(system: &System<'a, A>, l_at: f64, u_at: &Vector, args: &mut A, tol: f64) -> Result<(), StrError> {
+    if u_at.dim() != system.ndim {
+        return Err("u_at.dim() must be equal to ndim");
+    }
+
     // analytical Gu
     let mut ggu = CooMatrix::new(system.ndim, system.ndim, system.nnz_ggu, system.sym_ggu).unwrap();
     let mut ggl = Vector::new(system.ndim);
@@ -246,6 +250,10 @@ mod tests {
         let u = Vector::from(&[1.3, -0.4]);
         check_ggu(&system, 0.75, &u, &mut 0u8, 1e-10).unwrap();
         check_ggl(&system, 0.75, &u, &mut 0u8, 1e-9).unwrap();
+        assert_eq!(
+            check_ggu(&system, 0.75, &Vector::new(3), &mut 0u8, 1e-10),
+            Err("u_at.dim() must be equal to ndim")
+        );
 
         // 2. Stateful path-dependent system: σ₁ = σ₀ + E (u₁ - u₀) - (1 - λ₁)² c₀ when plastic
         #[derive(Clone, Debug, PartialEq)]

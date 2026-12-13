@@ -62,7 +62,7 @@ use russell_lab::Vector;
 ///   also the minimum number of entries in the `{y}`. Despite allowing larger matrices and vectors,
 ///   the numerical Jacobian is always computed for the first `ndim` rows and columns (and is a square matrix).
 /// * `alpha` -- A coefficient to multiply all elements of the Jacobian
-/// * `x` -- The station (e.g., time) where the `f` function is called. Requirement: `x.dim() ≥ ndim`
+/// * `x` -- The station (e.g., time) where the `f` function is called
 /// * `y` -- The vector `{y}` for which the `f` function is called. Requirement: `y.dim() ≥ ndim`
 ///   **Note:** Although this variable is mutable, the original values are restored on exit
 /// * `w1` -- A workspace vector. Requirement: `w1.dim() ≥ ndim`

@@ -5,4 +5,4 @@ echo
 echo "cargo install cargo-criterion"
 echo
 
-cargo criterion
+cargo criterion --features bench "$@"

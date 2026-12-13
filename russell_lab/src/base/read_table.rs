@@ -56,8 +56,8 @@ where
 /// # Input
 ///
 /// * `full_path` -- may be a String, &str, or Path
-/// * `labels` -- if provided, it is used to check the header labels,
-///   otherwise, the labels will be named "col0", "col1", "col2", ...
+/// * `labels` -- if provided, it is used to verify the header labels in the first non-comment row;
+///   otherwise, the column labels are taken directly from that header row.
 ///
 /// # Notes
 ///
@@ -188,6 +188,11 @@ where
 
         // set or check the number of columns
         if first_row {
+            if let Some(ls) = &labels {
+                if column_index != ls.len() {
+                    return Err("column data is missing");
+                }
+            }
             number_of_columns = column_index; // the first row determines the number of columns
             first_row = false;
         } else {
@@ -250,6 +255,9 @@ mod tests {
         assert_eq!(table.err(), Some("column data is missing"));
 
         table = read_table("./data/tables/ok1.txt", Some(&["column_0", "wrong"]));
+        assert_eq!(table.err(), Some("column data is missing"));
+
+        table = read_table("./data/tables/ok1.txt", Some(&["column_0", "column_1", "extra"]));
         assert_eq!(table.err(), Some("column data is missing"));
 
         table = read_table("./data/tables/bad_duplicate_labels.txt", None);

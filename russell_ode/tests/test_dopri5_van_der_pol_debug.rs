@@ -3,7 +3,7 @@ use russell_ode::{Method, OdeSolver, Output, Params, Samples};
 
 #[test]
 fn test_dopri5_van_der_pol_debug() {
-    // get get ODE system
+    // get ODE system
     const EPS: f64 = 0.003;
     let (system, _, _, _, mut args) = Samples::van_der_pol(EPS, false);
 

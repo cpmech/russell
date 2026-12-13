@@ -23,7 +23,7 @@ use num_traits::{Num, NumCast};
 /// ```
 /// use russell_stat::quantile;
 ///
-/// // Python Numpy example:
+/// // Python NumPy example:
 /// // np.quantile([1,2,3,4,5,6,7,8,9,10], [0.0, 0.25, 0.5, 0.75, 1.0])
 ///
 /// // Define the dataset
@@ -57,7 +57,7 @@ where
     if n == 0 {
         panic!("Input data slice must not be empty");
     }
-    if q < 0.0 || q > 1.0 {
+    if !(0.0..=1.0).contains(&q) {
         panic!("Quantile q must be in the range [0.0, 1.0]");
     }
 
@@ -100,6 +100,13 @@ mod tests {
     fn calculate_quantile_panics_on_greater_than_one_q() {
         let data: Vec<i32> = vec![1];
         quantile(&data, 1.1);
+    }
+
+    #[test]
+    #[should_panic(expected = "Quantile q must be in the range [0.0, 1.0]")]
+    fn calculate_quantile_panics_on_nan_q() {
+        let data: Vec<i32> = vec![1];
+        quantile(&data, f64::NAN);
     }
 
     #[test]

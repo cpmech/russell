@@ -29,7 +29,7 @@
 //!   `G(u, λ) = 0` at each step. Simple and efficient on regular branches, but **cannot pass
 //!   folds** (limit points) where `∂λ/∂s = 0`.
 //!
-//! * [`Method::Arclength`] — Pseudo-arclength continuation. Parametrizes the solution curve by
+//! * [`Method::Arclength`] — Pseudo-arclength continuation. Parameterizes the solution curve by
 //!   an arclength-like variable `s` and solves `G(u(s), λ(s)) = 0`. Can navigate **folds,
 //!   turning points, and other singularities**.
 //!

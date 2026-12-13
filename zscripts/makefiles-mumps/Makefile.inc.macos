@@ -1,11 +1,10 @@
 #
-#  This file is part of MUMPS 5.9.0
+#  MUMPS 5.9.2 (cpmech/MUMPS_592 thread-safe fork)
 #
 #  macOS variant: Homebrew gfortran, Apple's Accelerate framework for the BLAS
 #  and LAPACK calls, sequential build (libseq, no MPI), PORD ordering only, and
-#  shared libraries only. The object code is the stock MUMPS source; this file
-#  selects the compiler, the library naming and the link flags the way the
-#  platform needs them.
+#  shared libraries only. This file selects the compiler, the library naming,
+#  and the link flags the way the platform needs them.
 #
 
 # must be at the top

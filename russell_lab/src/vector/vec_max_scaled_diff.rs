@@ -10,11 +10,11 @@ use super::Vector;
 ///
 /// # Panics
 ///
-/// This function will panic of u.dim() != v.dim() or s.dim() != v.dim()
+/// This function will panic if u.dim() != v.dim() or s.dim() != v.dim()
 pub fn vec_max_scaled_diff(u: &Vector, v: &Vector, s: &Vector) -> f64 {
     let n = v.dim();
     assert!(u.dim() == n, "u.dim() != v.dim()");
-    assert!(s.dim() == n, "d.dim() != v.dim()");
+    assert!(s.dim() == n, "s.dim() != v.dim()");
     if n == 0 {
         return 0.0;
     }

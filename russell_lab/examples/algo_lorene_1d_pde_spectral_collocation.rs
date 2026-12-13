@@ -3,7 +3,7 @@ use russell_lab::math::NAPIER;
 use russell_lab::*;
 use std::path::Path;
 
-const PATH_KEY: &str = "/tmp/russell_lab/pde_1d_lorene_spectral_collocation";
+const PATH_KEY: &str = "/tmp/russell_lab/algo_lorene_1d_pde_spectral_collocation";
 
 /// Runs the simulation
 ///
@@ -89,7 +89,7 @@ fn main() -> Result<(), StrError> {
     let uu_ana = xx.get_mapped(analytical);
     let max_diff = vec_max_abs_diff(uu, &uu_ana)?;
     println!("U (numerical) =\n{}", uu);
-    println!("U (analytical) =\n{}", uu);
+    println!("U (analytical) =\n{}", uu_ana);
     println!("error = {}", format_scientific(max_diff.1, 10, 2));
 
     // plot

@@ -37,9 +37,9 @@ use crate::{Matrix, Vector, deriv1_central5};
 ///
 /// Returns a matrix of dimension `ndim × ndim` with the (scaled) Jacobian.
 ///
-/// # Panics
+/// # Errors
 ///
-/// A panic will occur if `function` returns an error.
+/// Returns an error if `function` returns an error.
 ///
 /// # Examples
 ///

@@ -1,10 +1,7 @@
 FROM archlinux:base-devel
 
 # Update keyring first to avoid GPG errors on a fresh Arch image,
-# then upgrade the system and install Rust and core dependencies;
-# blas-openblas must be in the same transaction as suitesparse so that
-# pacman resolves suitesparse's blas dependency via blas-openblas instead
-# of first installing the default blas package (which would then conflict)
+# then upgrade the system and install Rust and OpenBLAS
 RUN pacman -Sy --noconfirm archlinux-keyring && \
     pacman -Syu --noconfirm rust blas-openblas
 

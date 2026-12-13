@@ -103,7 +103,7 @@ impl fmt::Display for VoigtReussHill {
 ///
 /// # Errors
 ///
-/// Returns an error if `ss` or `cc` is not symmetric, or if `cc` cannot be inverted.
+/// Returns an error if `cc` cannot be inverted.
 ///
 /// # Reference
 ///

@@ -9,7 +9,7 @@ use russell_lab::*;
 // or, if running with:
 //
 // ```bash
-// cargo run --example base_auxiliary_blas --features intel_mk
+// cargo run --example base_auxiliary_blas --features intel_mkl
 // ```
 //
 // Then, the output looks like this:

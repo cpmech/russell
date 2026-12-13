@@ -5,6 +5,90 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.0] - 2026-12-14
+
+All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `russell_stat`,
+`russell_pde`, `russell_ode`, and `russell_nonlin`) unified at `6.0.0`.
+
+### Breaking Changes
+
+- `russell_tensor`: replaced the raw `u8` `op` parameter in tensor operators and `spectral_hessian_t2`
+  with the type-safe `TensorOp` enum (`TensorOp::Set` / `TensorOp::Add`, keeping `SET` and `ADD` as
+  typed constants).
+- `russell_pde`: unified `Spc1d::get_matrices_sps`, `Spc2d::get_matrices_sps`, and
+  `SpcMap2d::get_matrices_sps` to return `(CooMatrix, Option<CooMatrix>)` (matching `Fdm1d` and
+  `Fdm2d`) so problems without essential boundary conditions (`np == 0`) do not panic.
+- `russell_nonlin`: removed dead/unreachable APIs (`Status::Rejection`, `Status::ContinuedRejection`,
+  `Config::{get,set}_n_cont_rejection_max`, `N_EQUAL_STEPS`) and dead internal workspace fields.
+- `russell_lab`: `NumVector::linspace` and `NumVector::mapped_linspace` now preserve the exact `stop`
+  endpoint for all `count >= 2` instead of overwriting the final element with `start + (count - 1) * step`.
+
+### Added
+
+- `russell_lab`: added `using_open_blas()` alongside `using_intel_mkl()`.
+
+### Changed
+
+- Workspace manifests: forwarded `open_blas` to `russell_sparse/open_blas` from `russell_pde`,
+  `russell_ode`, and `russell_nonlin`; removed unused dependencies (`serde`, `serde_json`, `structopt`,
+  `rayon` where unused) and redundant `russell_ode` feature forwarding from `russell_nonlin`;
+  standardized `exclude = ["rustfmt.toml"]` across all crates.
+- `russell_sparse`: removed unused `csc` buffer from `SolverIterative` and `ComplexSolverIterative`,
+  and removed all remaining `Faer` benchmark result files and plots (`data/results/x*.txt`,
+  `data/figures/plot_speedup_umfpack.{svg,png}`).
+- Figures & documentation: regenerated committed test and example SVG figures with `figsvg`
+  (dev-dependency only), pruned orphaned unreferenced matplotlib SVGs, and organized figure galleries
+  across crate READMEs and the root `README.md`.
+- CI, Docker, and scripts: fixed unquoted matrix variables in `.github/workflows/arch.yml`, honored
+  `RUSSELL_LOCAL_PREFIX` in compile/removal scripts, fixed `zscripts/remove-local-suitesparse.bash`,
+  `zscripts/debian-remove-mkl.bash`, `zscripts/bench.bash`, `zscripts/coverage.bash`,
+  `zscripts/compare-figures.py`, and `run-examples.bash` scripts.
+
+### Fixed
+
+- `russell_lab`: checked `c_zgetri` `info` on accelerated backends; guarded unsigned underflows in
+  `Quadrature`, `sort_vec_mat`, and `dgeev_data`; fixed `i32::MIN` overflow in `i_pow_n` /
+  `x_times_i_pow_n`; handled bare filenames in `mat_write_vismatrix`, `0×0` matrices in complex
+  eigensolvers/Cholesky, and `0×n`/`m×0` in `mat_pseudo_inverse`; fixed off-by-one LAPACK `INFO > 0`
+  diagnostics and `zgesv`/`zgetrf` error strings; clamped `nn == 1` Chebyshev roots; validated missing
+  columns in `read_table`; resolved `open_blas` Clippy warnings in `build.rs`.
+- `russell_sparse`: fixed dangling/stale `mat.values` pointer in MUMPS by owning a value buffer updated
+  on every `preprocess`; fixed inverted `positive_definite` / `general_symmetric` logic in MUMPS; fixed
+  inverted `< tol` check in `ComplexCscMatrix::write_matrix_market`; added lower-triangle conjugate
+  mirroring and panic-free error handling in `read_matrix_market` for Hermitian files; fixed UMFPACK and
+  MUMPS C wrapper error-code clobbering, `verbose`, `factorization_completed`, and `ICNTL(8)` restore;
+  reset solver factorized state on failed refactorization and preserved `initialized_params` when
+  `params = None`; added `ncol` refactorization checks, `Ordering::from("btfcolamd")`, structural
+  validations in `CooMatrix::from` / `CscMatrix::new` / `CsrMatrix::new`, and `using_open_blas()` in
+  `StatsLinSol`.
+- `russell_tensor`: fixed Step 2 pivot selection and `subspa` diagonal comparison plus zero-matrix
+  handling in `polar_higham`; cleared skew rows/columns `6..9` on `SET` for `N = 9` in `qsd`/`ssd`;
+  allowed nonzero `T₂₂` in `t1_dyad_t1` for `N = 4`; fixed `NaN` range checks, `examples/push_forward.rs`,
+  tautological doctests/tests, and Kelvin-Mandel/Cartesian index documentation conventions.
+- `russell_stat`: validated finite/positive parameters in `DistributionNormal` and
+  `DistributionLognormal`; fixed tail overflows in `DistributionGumbel`/`DistributionFrechet` PDFs;
+  removed scale-dependent `1e-15` cutoffs; switched Normal/Lognormal CDFs to `0.5 * erfc(-z)` to avoid
+  left-tail cancellation; fixed `NaN` handling across `DistributionUniform`, `Histogram`, `quantile`,
+  and `Statistics`; fixed `Histogram::fmt` fractional station precision and `fmt::Error` propagation;
+  removed redundant re-sorting in `outliers`.
+- `russell_pde`: fixed unreachable corner checks in `NaturalBcs2d::enabled_ij`; fixed `np == 0` panics;
+  fixed double-halved corner NBC flux under mixed periodic + Neumann BCs in `Fdm2d`; added cross-derivative
+  Neumann BC terms on non-orthogonal grids in `SpcMap2d`; aligned matrix and RHS predicates on default
+  zero-flux boundaries in `Spc1d`/`Spc2d`/`SpcMap2d`; scaled `Grid1d::get_dx` / `Grid2d::get_dx_dy`
+  uniformity tolerances; validated `xmax > xmin` / `ymax > ymin` in `Spc1d`/`Spc2d`.
+- `russell_ode`: fixed `DoPri8` dense output to evaluate stage 13 `f(x + h, w)` instead of `k[11]`;
+  stopped `sw_step` on every variable-stepping iteration and reset `sw_total` in `Stats::reset()`;
+  prevented dense-output panic on failed variable stepping; reset `Radau5` state across repeated
+  `solve()` calls; fixed equal-stepping `ceil` overshoot; removed `.unwrap()` panics in `Radau5` and
+  `EulerBackward`; fixed `Method::Fehlberg7` `order_of_estimator` (`8 -> 7`), `update_params`,
+  step-0 modified Newton in `EulerBackward`, `Output::initialize` file counters, and `NaN` validation.
+- `russell_nonlin`: fixed `NaN` masking in `IterationError::analyze_residual`; fixed `Stop::Steps`
+  overshoot on rejected attempts; fixed broken matrix dump blocks; fixed `SolverNatural` Euler predictor
+  Jacobian evaluation at `(u₀, λ₀)` and retry reset; removed exact `assert_eq!(self.x[ndim], 0.0)`
+  under `Genie::Iterative`; prevented fold tangent overflow with `hypot`; fixed `SolverArclength::step`
+  target-mode/ahead step capping, failed `polish` step accounting, `Logger::iteration` stale delta
+  printing, `Output::execute` recording on graceful stop, and `Config`/`Stop`/`DeltaLambda` validations.
+
 ## [5.8.3] - 2026-12-13
 
 `russell_nonlin` 5.8.3; `russell_lab`, `russell_sparse`, `russell_stat`, `russell_tensor`,
@@ -20,7 +104,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GMRES`/`FGMRES` with `ILUTP` or parallel `RAS`, and native interleaved `K2` complex solves).
 - `russell_sparse`: added `IterativeMethod`, `LinSolParams::{iterative_method, iterative_rel_tol,
   iterative_max_iterations, iterative_block_size, iterative_equilibrate}` (default tolerance
-  `1e-8`), and matching `solve_matrix_market` CLI flags.
+  `1e-8`), and matching `solve_matrix_market` CLI flags (`--iterative-method`, `--iterative-rel-tol`,
+  `--iterative-block-size`, `--iterative-equilibrate`).
 - Workspace dev-dependencies: replaced `plotpy` with `figsvg 2.2.0` across all crates.
 
 ## [5.8.2] - 2026-12-10

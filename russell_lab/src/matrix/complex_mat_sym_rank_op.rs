@@ -31,7 +31,7 @@ use crate::{Complex64, StrError};
 /// * `a` -- the (n,k) matrix on the first case or (k,n) on the second case
 /// * `alpha` -- the α coefficient
 /// * `beta` -- the β coefficient
-/// * `upper` -- whether the upper triangle of `a` must be considered instead of the lower triangle
+/// * `upper` -- whether the upper triangle of `c` must be considered instead of the lower triangle
 /// * `second_case` -- indicates the second case illustrated above
 ///
 /// # Examples

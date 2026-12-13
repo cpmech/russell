@@ -39,7 +39,7 @@
 //! build with the message that names the fork and the script that installs it.
 //! There is no fallback: `src/solver_mumps.rs` calls MUMPS directly on the
 //! caller's thread, and the library is what serializes and dispatches the calls.
-//! A successful build prints a warning saying so.
+//! A successful probe completes silently; only a failure stops the build.
 
 // Cargo forbids optional build-dependencies, so keep `pkg_config` referenced when
 // `umfpack` is disabled or on Windows.
@@ -68,6 +68,14 @@ fn main() {
     // The prefix decides which installation is linked, so changing it must rebuild.
     println!("cargo:rerun-if-env-changed=RUSSELL_LOCAL_PREFIX");
     println!("cargo:rerun-if-env-changed=MSYS2_PREFIX");
+    println!("cargo:rerun-if-env-changed=VCPKG_ROOT");
+    println!("cargo:rerun-if-env-changed=VCPKG_INSTALLATION_ROOT");
+    println!("cargo:rerun-if-env-changed=RUSSELL_VCPKG_TRIPLET");
+    println!("cargo:rerun-if-env-changed=VCPKG_DEFAULT_TRIPLET");
+    println!("cargo:rerun-if-changed=c_code/constants.h");
+    for file in shim_files() {
+        println!("cargo:rerun-if-changed={file}");
+    }
 
     // Mirror the dense-crate notice: with neither external solver enabled the
     // pure-Rust iterative backend is the only solver, and that choice should be visible in the

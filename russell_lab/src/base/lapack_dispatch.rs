@@ -34,13 +34,14 @@
 //! `mat_inverse` uses them: the factorization hands back the pivots and the
 //! determinant, and the inversion consumes both.
 //!
-//! Still native, and untouched by this module: every remaining complex routine
-//! (`zgesv`, `zgetrf`, `zgetri`, `zpotrf`, `zheev`, `zgeev`, `zgesvd`), `dlange`,
-//! and `small_mat_svd`, which is a const-generic entry over stack arrays rather
-//! than a driver -- routing it would hand LAPACK the workspace allocation that
-//! the point of the `small_` API is to avoid. Their C wrappers are already in the
-//! shim, so routing one of the others later is an entry here plus a call-site
-//! edit, not new C code.
+//! Still on the per-file `#[cfg]` dispatch path (not routed through this module):
+//! the remaining complex routines (`zgesv`, `zgetrf`, `zgetri`, `zpotrf`, `zheev`,
+//! `zgeev`, `zgesvd`) and `small_mat_svd`, which is a const-generic entry over
+//! stack arrays rather than a driver -- routing it would hand LAPACK the workspace
+//! allocation that the point of the `small_` API is to avoid. (`zlange` stays
+//! native inside `blas_dispatch` because the library kernel was measured slower.)
+//! Their C wrappers are already in the shim, so centralizing any of the complex
+//! drivers here later is an entry here plus a call-site edit, not new C code.
 //!
 //! # `info` is translated here, once
 //!
@@ -403,7 +404,7 @@ pub fn dsyev(a: &mut [f64], w: &mut [f64], n: usize, upper: bool) -> Result<(), 
             return Err(lapack_error("dsyev", info, LapackError::Convergence, || {
                 println!(
                     "LAPACK ERROR (dsyev): {} off-diagonal elements of an intermediate tri-diagonal form did not converge to zero",
-                    info - 1
+                    info
                 );
             }));
         }
@@ -428,7 +429,7 @@ pub fn dsyev(a: &mut [f64], w: &mut [f64], n: usize, upper: bool) -> Result<(), 
             return Err(lapack_error("dsyev", info, LapackError::Convergence, || {
                 println!(
                     "LAPACK ERROR (dsyev): {} off-diagonal elements of an intermediate tri-diagonal form did not converge to zero",
-                    info - 1
+                    info
                 );
             }));
         }
@@ -602,7 +603,7 @@ pub fn dgeev(v_real: &mut [f64], v_imag: &mut [f64], a: &mut [f64], n: usize) ->
             return Err(lapack_error("dgeev", info, LapackError::Convergence, || {
                 println!(
                     "LAPACK ERROR (dgeev): The QR algorithm failed. Elements {}+1:N of l_real and l_imag contain eigenvalues which have converged",
-                    info - 1
+                    info
                 );
             }));
         }
@@ -632,7 +633,7 @@ pub fn dgeev(v_real: &mut [f64], v_imag: &mut [f64], a: &mut [f64], n: usize) ->
             return Err(lapack_error("dgeev", info, LapackError::Convergence, || {
                 println!(
                     "LAPACK ERROR (dgeev): The QR algorithm failed. Elements {}+1:N of l_real and l_imag contain eigenvalues which have converged",
-                    info - 1
+                    info
                 );
             }));
         }
@@ -711,7 +712,7 @@ pub fn dgeev_lr(
             return Err(lapack_error("dgeev", info, LapackError::Convergence, || {
                 println!(
                     "LAPACK ERROR (dgeev): The QR algorithm failed. Elements {}+1:N of l_real and l_imag contain eigenvalues which have converged",
-                    info - 1
+                    info
                 );
             }));
         }
@@ -741,7 +742,7 @@ pub fn dgeev_lr(
             return Err(lapack_error("dgeev", info, LapackError::Convergence, || {
                 println!(
                     "LAPACK ERROR (dgeev): The QR algorithm failed. Elements {}+1:N of l_real and l_imag contain eigenvalues which have converged",
-                    info - 1
+                    info
                 );
             }));
         }
@@ -756,9 +757,9 @@ pub fn dgeev_lr(
 /// `dgeev` with no eigenvectors: the eigenvalues only (`JOBVL = JOBVR = 'N'`).
 ///
 /// `wr` and `wi` receive the real and imaginary parts, `a` is `n x n` and is
-/// destroyed. This exists as its own entry because skipping `dtrevc3` is most of
-/// what makes it cheap, and the native path does the same -- [`crate::mat_eigenvalues`]
-/// discards the vectors it is given.
+/// destroyed. This exists as its own entry because on the accelerated path
+/// skipping `dtrevc3` (`JOBVL = JOBVR = 'N'`) avoids most of the cost; the
+/// native driver always computes the vectors and this wrapper discards them.
 ///
 /// # Panics
 ///
@@ -811,7 +812,7 @@ pub fn dgeev_eigenvalues(wr: &mut [f64], wi: &mut [f64], a: &mut [f64], n: usize
             return Err(lapack_error("dgeev", info, LapackError::Convergence, || {
                 println!(
                     "LAPACK ERROR (dgeev): The QR algorithm failed. Elements {}+1:N of l_real and l_imag contain eigenvalues which have converged",
-                    info - 1
+                    info
                 );
             }));
         }
@@ -841,7 +842,7 @@ pub fn dgeev_eigenvalues(wr: &mut [f64], wi: &mut [f64], a: &mut [f64], n: usize
             return Err(lapack_error("dgeev", info, LapackError::Convergence, || {
                 println!(
                     "LAPACK ERROR (dgeev): The QR algorithm failed. Elements {}+1:N of l_real and l_imag contain eigenvalues which have converged",
-                    info - 1
+                    info
                 );
             }));
         }
@@ -1088,8 +1089,8 @@ pub fn dggev(
 /// `zggev`: complex generalized eigenvalues and, optionally, eigenvectors.
 ///
 /// Same arguments as [`algebra_linear::lapack::qz::zggev`], with `alpha`/`beta`
-/// carrying the eigenvalues and the same compact eigenvector layout as
-/// [`dggev`].
+/// carrying the eigenvalues and each column of `vl`/`vr` storing one complex
+/// eigenvector directly.
 ///
 /// LAPACK's `ZGGEV` has one argument the native signature does not: `RWORK`, a
 /// **real** workspace of dimension `8*N` used by `zggbal` for the row and column

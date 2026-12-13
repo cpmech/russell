@@ -2,7 +2,7 @@ use crate::StrError;
 use crate::math::{chebyshev_gauss_points, chebyshev_lobatto_points, neg_one_pow_n};
 use crate::{Matrix, Vector};
 
-/// Tiny number to consider x an Xⱼ identical
+/// Tiny number to consider x and Xⱼ identical
 const DX_EPSILON: f64 = 10.0 * f64::EPSILON;
 
 /// Defines the type of the interpolation grid in 1D
@@ -152,9 +152,9 @@ impl InterpParams {
 /// Then, the lambda weights are computed as:
 ///
 /// ```text
-///      aⱼ ⋅ bⱼ          
+///      aⱼ ⋅ bⱼ
 /// λⱼ = ———————
-///        lf0
+///        c0
 /// ```
 ///
 /// with:

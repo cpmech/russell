@@ -59,7 +59,9 @@ impl<'a, A> OdeSolverTrait<A> for EulerForward<'a, A> {
     fn dense_output(&self, _y_out: &mut Vector, _x_out: f64, _x: f64, _y: &Vector, _h: f64) {}
 
     /// Update the parameters (e.g., for sensitive analyses)
-    fn update_params(&mut self, _params: Params) {}
+    fn update_params(&mut self, _params: Params) -> Result<(), StrError> {
+        Ok(())
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -170,6 +172,6 @@ mod tests {
         solver.dense_output(&mut y_out, x_out, x, &y, h);
 
         let params = Params::new(Method::FwEuler);
-        solver.update_params(params);
+        solver.update_params(params).unwrap();
     }
 }

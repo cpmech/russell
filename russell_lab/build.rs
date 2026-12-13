@@ -148,9 +148,9 @@ mod accelerator {
                     emit_link_lib(&found.libs);
                 }
                 None => {
-                    build.includes(&existing_dirs(FALLBACK_INCLUDES));
+                    build.includes(existing_dirs(FALLBACK_INCLUDES));
                     build.compile("c_code_interface_blas");
-                    emit_link_search(&existing_dirs(FALLBACK_LIBS));
+                    emit_link_search(existing_dirs(FALLBACK_LIBS));
                     emit_link_lib(["openblas", "lapack"]);
                 }
             }

@@ -27,7 +27,7 @@ impl SamplesTensor3 {
         ],
     ];
 
-    /// Matrix representation of SAMPLE1
+    /// Matrix representation of CASE_A_SAMPLE1
     #[rustfmt::skip]
     pub const CASE_A_SAMPLE1_STD_MATRIX: [[f64; 3]; 9] = [
         [ 1.0,  2.0,  3.0], // [0][0]...
@@ -41,7 +41,7 @@ impl SamplesTensor3 {
         [25.0, 26.0, 27.0], // [2][0]...
     ];
 
-    /// Kelvin-Mandel matrix representation of SAMPLE1
+    /// Kelvin-Mandel matrix representation of CASE_A_SAMPLE1
     #[rustfmt::skip]
     pub const CASE_A_SAMPLE1_KELVIN_MATRIX:[[f64; 3]; 9] = [
         [         1.0 ,          2.0 ,          3.0 ],
@@ -100,7 +100,7 @@ impl SamplesTensor3 {
         ],
     ];
 
-    /// Matrix representation of SYM_SAMPLE1
+    /// Matrix representation of CASE_A_SYM_SAMPLE1
     #[rustfmt::skip]
     pub const CASE_A_SYM_SAMPLE1_STD_MATRIX: [[f64; 3]; 9] = [
         [ 1.0,  2.0,  3.0], // [0][0]...
@@ -114,7 +114,7 @@ impl SamplesTensor3 {
         [16.0, 17.0, 18.0], // [2][0]...
     ];
 
-    /// Kelvin-Mandel matrix representation of SYM_SAMPLE1
+    /// Kelvin-Mandel matrix representation of CASE_A_SYM_SAMPLE1
     #[rustfmt::skip]
     pub const CASE_A_SYM_SAMPLE1_KELVIN_MATRIX:[[f64; 3]; 6] = [
         [ 1.0       ,  2.0       ,  3.0       ],
@@ -148,7 +148,7 @@ impl SamplesTensor3 {
         ],
     ];
 
-    /// Matrix representation of SYM_2D_SAMPLE1
+    /// Matrix representation of CASE_A_SYM_2D_SAMPLE1
     #[rustfmt::skip]
     pub const CASE_A_SYM_2D_SAMPLE1_STD_MATRIX: [[f64; 3]; 9] = [
         [ 1.0,  2.0,  3.0], // [0][0]...
@@ -162,7 +162,7 @@ impl SamplesTensor3 {
         [ 0.0,  0.0,  0.0], // [2][0]...
     ];
 
-    /// Kelvin-Mandel matrix representation of SYM_2D_SAMPLE1
+    /// Kelvin-Mandel matrix representation of CASE_A_SYM_2D_SAMPLE1
     #[rustfmt::skip]
     pub const CASE_A_SYM_2D_SAMPLE1_KELVIN_MATRIX:[[f64; 3]; 4] = [
         [ 1.0       ,  2.0       ,  3.0       ],

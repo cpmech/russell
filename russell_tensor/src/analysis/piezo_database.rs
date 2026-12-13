@@ -84,9 +84,9 @@ pub struct Metadata {
 
 /// Represents the physical properties and tensors for a single crystalline material.
 ///
-/// Note: Depending on the API availability from Materials Project, certain materials
-/// (e.g. Ag3SI) may lack calculated elasticity data. As such, the strain tensor `d`
-/// as well as the elastic tensors `C` and `S` are strictly optional.
+/// Note: Only materials with complete piezoelectric (`e`), elastic stiffness (`C`),
+/// and relative dielectric permittivity (`ε_r`) datasets from Materials Project are
+/// included in the database.
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct Material {
     /// The Materials Project unique identifier.
@@ -107,25 +107,24 @@ pub struct Material {
     /// The standard space group number (1 to 230).
     pub space_group_number: i32,
 
-    /// The fully expanded Cartesian Piezoelectric Stress Tensor ($e_{ijk}$) (3x3x3 array).
+    /// The fully expanded Cartesian Piezoelectric Stress Tensor (`eᵢⱼₖ`) (3×3×3 array).
     ///
     /// Represents polarization generated per unit strain.
     pub e_tensor: Vec<Vec<Vec<f64>>>,
 
-    /// The Voigt-reduced Piezoelectric Stress Tensor ($e_{i\alpha}$) (3x6 matrix).
+    /// The Voigt-reduced Piezoelectric Stress Tensor (`eᵢα`) (3×6 matrix).
     pub e_voigt: Vec<Vec<f64>>,
 
-    /// The fully expanded Cartesian Elastic Stiffness Tensor ($C_{ijkl}$) (3x3x3x3 array).
+    /// The fully expanded Cartesian Elastic Stiffness Tensor (`Cᵢⱼₖₗ`) (3×3×3×3 array).
     ///
     /// Derived from the `elasticity` dataset in GPa.
     pub cc_tensor: Vec<Vec<Vec<Vec<f64>>>>,
 
-    /// The Voigt-reduced Elastic Stiffness Tensor ($C_{\alpha\beta}$) (6x6 matrix).
+    /// The Voigt-reduced Elastic Stiffness Tensor (`Cαβ`) (6×6 matrix).
     pub cc_voigt: Vec<Vec<f64>>,
 
-    //
-    // Dielectric permittivity tensors ($\epsilon_{ij}$) (3x3 Cartesian array).
-    //
+    /// Dielectric relative permittivity tensor (`εᵣ`) (3×3 Cartesian array).
+    ///
     /// Extracted directly from the `dielectric` dataset. Represents relative permittivity (dimensionless).
     pub relative_permittivity_tensor: Vec<Vec<f64>>,
 }

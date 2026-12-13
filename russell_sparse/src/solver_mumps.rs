@@ -49,6 +49,7 @@ unsafe extern "C" {
         determinant_exponent: *mut f64,
         compute_determinant: CcBool,
         verbose: CcBool,
+        values_aij: *const f64,
     ) -> i32;
     fn solver_mumps_solve(
         solver: *mut InterfaceMUMPS,
@@ -142,6 +143,9 @@ pub struct SolverMUMPS {
 
     /// Holds the (one-based/Fortran) column indices j
     fortran_indices_j: Vec<i32>,
+
+    /// Holds an owned copy of the COO matrix values passed to MUMPS
+    values: Vec<f64>,
 }
 
 impl Drop for SolverMUMPS {
@@ -182,6 +186,7 @@ impl SolverMUMPS {
                 time_solve_ns: 0,
                 fortran_indices_i: Vec::new(),
                 fortran_indices_j: Vec::new(),
+                values: Vec::new(),
             })
         }
     }
@@ -192,9 +197,9 @@ impl LinSolTrait for SolverMUMPS {
     ///
     /// # Input
     ///
-    /// * `mat` -- the coefficient matrix A (one-base **COO** only). The matrix must be square
+    /// * `mat` -- the coefficient matrix A (**COO** only). The matrix must be square
     ///   (`nrow = ncol`) and, if symmetric, the symmetric flag must be [Sym::YesLower]
-    /// * `params` -- configuration parameters; None => use default
+    /// * `params` -- configuration parameters; None => use default (or keep initial params on refactorization)
     ///
     /// **Important:** the first call takes the parameters that drive the symbolic factorization.
     /// A later call — e.g., when the values of the coefficient matrix change but the structure
@@ -212,14 +217,14 @@ impl LinSolTrait for SolverMUMPS {
     /// 3. If the structure of the matrix needs to be changed, the solver must
     ///    be "dropped" and a new solver allocated.
     /// 4. For symmetric matrices, `MUMPS` requires [Sym::YesLower].
-    /// 5. The COO matrix must be one-based.
+    /// 5. Zero-based COO indices are converted to one-based Fortran indices internally.
     fn preprocess(&mut self, mat: &CooMatrix, params: Option<LinSolParams>) -> Result<(), StrError> {
         // check
         if self.initialized {
             if mat.symmetric != self.initialized_sym {
                 return Err("subsequent factorizations must use the same matrix (symmetric differs)");
             }
-            if mat.nrow != self.initialized_ndim {
+            if mat.nrow != self.initialized_ndim || mat.ncol != self.initialized_ndim {
                 return Err("subsequent factorizations must use the same matrix (ndim differs)");
             }
             if mat.nnz != self.initialized_nnz {
@@ -230,6 +235,7 @@ impl LinSolTrait for SolverMUMPS {
                     return Err("subsequent factorizations must not change LinSolParams");
                 }
             }
+            self.values.copy_from_slice(&mat.values[..mat.nnz]);
         } else {
             if mat.nrow != mat.ncol {
                 return Err("the COO matrix must be square");
@@ -249,10 +255,17 @@ impl LinSolTrait for SolverMUMPS {
                 self.fortran_indices_i[k] = mat.indices_i[k] + 1;
                 self.fortran_indices_j[k] = mat.indices_j[k] + 1;
             }
+            self.values = mat.values[..mat.nnz].to_vec();
         }
 
         // configuration parameters
-        let par = if let Some(p) = params { p } else { LinSolParams::new() };
+        let par = if let Some(p) = params {
+            p
+        } else if self.initialized {
+            self.initialized_params
+        } else {
+            LinSolParams::new()
+        };
 
         // error analysis option
         self.error_analysis_option = if par.compute_condition_numbers {
@@ -277,8 +290,12 @@ impl LinSolTrait for SolverMUMPS {
         let verbose = if par.verbose { 1 } else { 0 };
 
         // matrix config
-        let general_symmetric = if mat.symmetric == Sym::YesLower { 1 } else { 0 };
-        let positive_definite = if par.positive_definite { 1 } else { 0 };
+        let positive_definite = if mat.symmetric == Sym::YesLower && par.positive_definite { 1 } else { 0 };
+        let general_symmetric = if mat.symmetric == Sym::YesLower && !par.positive_definite {
+            1
+        } else {
+            0
+        };
         let ndim = to_i32(mat.nrow);
         let nnz = to_i32(mat.nnz);
 
@@ -300,7 +317,7 @@ impl LinSolTrait for SolverMUMPS {
                     nnz,
                     self.fortran_indices_i.as_ptr(),
                     self.fortran_indices_j.as_ptr(),
-                    mat.values.as_ptr(),
+                    self.values.as_ptr(),
                 )
             };
             if status != SUCCESSFUL_EXIT {
@@ -312,6 +329,7 @@ impl LinSolTrait for SolverMUMPS {
         }
 
         // call factorize
+        self.factorized = false;
         self.stopwatch.reset();
         let status = unsafe {
             solver_mumps_factorize(
@@ -322,6 +340,7 @@ impl LinSolTrait for SolverMUMPS {
                 &mut self.determinant_exponent,
                 compute_determinant,
                 verbose,
+                self.values.as_ptr(),
             )
         };
         if status != SUCCESSFUL_EXIT {
@@ -345,15 +364,12 @@ impl LinSolTrait for SolverMUMPS {
     ///
     /// # Output
     ///
-    /// * `x` -- the vector of unknown values with dimension equal to mat.nrow
+    /// * `x` -- the vector of unknown values with dimension equal to the matrix dimension
     ///
     /// # Input
     ///
-    /// * `mat` -- the coefficient matrix A; it must be square and, if symmetric, [Sym::YesLower].
-    /// * `rhs` -- the right-hand side vector with know values an dimension equal to mat.nrow
+    /// * `rhs` -- the right-hand side vector with known values and dimension equal to the matrix dimension
     /// * `verbose` -- shows messages
-    ///
-    /// **Warning:** the matrix must be same one used in `preprocess`.
     fn solve(&mut self, x: &mut Vector, rhs: &Vector, verbose: bool) -> Result<(), StrError> {
         // check
         if !self.factorized {
@@ -630,6 +646,14 @@ mod tests {
             solver.preprocess(&coo, None).err(),
             Some("subsequent factorizations must use the same matrix (ndim differs)")
         );
+        // ... change matrix (ncol)
+        let mut coo = CooMatrix::new(2, 3, 2, Sym::No).unwrap();
+        coo.put(0, 0, 1.0).unwrap();
+        coo.put(1, 1, 2.0).unwrap();
+        assert_eq!(
+            solver.preprocess(&coo, None).err(),
+            Some("subsequent factorizations must use the same matrix (ndim differs)")
+        );
         // ... change matrix (nnz)
         let mut coo = CooMatrix::new(2, 2, 1, Sym::No).unwrap();
         coo.put(0, 0, 1.0).unwrap();
@@ -779,6 +803,7 @@ mod tests {
         let mut params = LinSolParams::new();
         params.ordering = Ordering::Auto;
         params.scaling = Scaling::Auto;
+        params.positive_definite = true;
 
         // solve with positive-definite matrix works
         let (coo_pd_lower, _, _, _) = Samples::mkl_positive_definite_5x5_lower();
@@ -793,6 +818,76 @@ mod tests {
         solver.solve(&mut x, &rhs, false).unwrap();
         let x_correct = &[-979.0 / 3.0, 983.0, 1961.0 / 12.0, 398.0, 123.0 / 2.0];
         vec_approx_eq(&x, x_correct, 1e-10);
+
+        // SPD mode (SYM=1, no pivoting) must reject a nonsingular symmetric matrix with zero diagonal,
+        // whereas general symmetric mode (SYM=2, 2x2 pivoting) solves it.
+        let mut indef = CooMatrix::new(2, 2, 1, Sym::YesLower).unwrap();
+        indef.put(1, 0, 1.0).unwrap();
+        let mut spd_solver = SolverMUMPS::new().unwrap();
+        assert_eq!(
+            spd_solver.preprocess(&indef, Some(params)),
+            Err("Error(-10): numerically singular matrix")
+        );
+        let mut sym_solver = SolverMUMPS::new().unwrap();
+        sym_solver.preprocess(&indef, None).unwrap();
+        let mut x2 = Vector::new(2);
+        sym_solver.solve(&mut x2, &Vector::from(&[3.0, 7.0]), false).unwrap();
+        vec_approx_eq(&x2, &[7.0, 3.0], 1e-14);
+    }
+
+    #[test]
+    fn preprocess_unsymmetric_ignores_positive_definite_flag() {
+        let mut params = LinSolParams::new();
+        params.positive_definite = true;
+        let (coo, _, _, _) = Samples::umfpack_unsymmetric_5x5();
+        let mut solver = SolverMUMPS::new().unwrap();
+        solver.preprocess(&coo, Some(params)).unwrap();
+        let rhs = Vector::from(&[8.0, 45.0, -3.0, 3.0, 19.0]);
+        let mut x = Vector::new(5);
+        solver.solve(&mut x, &rhs, false).unwrap();
+        vec_approx_eq(&x, &[1.0, 2.0, 3.0, 4.0, 5.0], 1e-14);
+    }
+
+    #[test]
+    fn refactorize_updates_values_preserves_params_and_clears_flag_on_failure() {
+        let mut solver = SolverMUMPS::new().unwrap();
+        let mut params = LinSolParams::new();
+        params.compute_determinant = true;
+
+        // First factorization in an inner scope so the original CooMatrix is dropped before solve/refactorize
+        {
+            let mut coo1 = CooMatrix::new(2, 2, 2, Sym::No).unwrap();
+            coo1.put(0, 0, 2.0).unwrap();
+            coo1.put(1, 1, 5.0).unwrap();
+            solver.preprocess(&coo1, Some(params)).unwrap();
+        }
+        let rhs = Vector::from(&[10.0, 20.0]);
+        let mut x = Vector::new(2);
+        solver.solve(&mut x, &rhs, false).unwrap();
+        vec_approx_eq(&x, &[5.0, 4.0], 1e-14);
+        let det1 = solver.determinant_coefficient * f64::powf(2.0, solver.determinant_exponent);
+        approx_eq(det1, 10.0, 1e-14);
+
+        // Refactorize with a brand-new CooMatrix and params = None (must use new values AND keep compute_determinant)
+        let mut coo2 = CooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        coo2.put(0, 0, 4.0).unwrap();
+        coo2.put(1, 1, 10.0).unwrap();
+        solver.preprocess(&coo2, None).unwrap();
+        solver.solve(&mut x, &rhs, false).unwrap();
+        vec_approx_eq(&x, &[2.5, 2.0], 1e-14);
+        let det2 = solver.determinant_coefficient * f64::powf(2.0, solver.determinant_exponent);
+        approx_eq(det2, 40.0, 1e-14);
+
+        // Failed refactorization must clear factorized so solve cannot use stale factors
+        let mut singular = CooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        singular.put(0, 0, 4.0).unwrap();
+        singular.put(1, 1, 0.0).unwrap();
+        assert_eq!(solver.preprocess(&singular, None), Err("Error(-10): numerically singular matrix"));
+        assert!(!solver.factorized);
+        assert_eq!(
+            solver.solve(&mut x, &rhs, false),
+            Err("the function preprocess must be called before solve")
+        );
     }
 
     #[test]

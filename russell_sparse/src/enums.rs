@@ -65,7 +65,7 @@ pub enum MMsym {
 
     /// Make the matrix full (if symmetric)
     ///
-    /// **Note:: Mirror the lower triangle to the upper triangle (duplicate data).
+    /// **Note:** Mirror the lower triangle to the upper triangle (duplicate data).
     /// The number of non-zeros will be slightly larger than just duplicating the lower triangle.
     ///
     /// This option is useful for the UMFPACK solver.
@@ -124,7 +124,7 @@ pub enum Ordering {
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     Colamd,
 
-    /// Ordering by Karpis & Kumar from the University of Minnesota
+    /// Ordering by Karypis & Kumar from the University of Minnesota
     ///
     /// * MUMPS: ✅ available
     /// * Iterative: ❌ unavailable; defaults to automatic
@@ -314,6 +314,7 @@ impl Ordering {
             "amf" => Ordering::Amf,
             "auto" => Ordering::Auto,
             "best" => Ordering::Best,
+            "btfcolamd" => Ordering::BtfColamd,
             "cholmod" => Ordering::Cholmod,
             "colamd" => Ordering::Colamd,
             "metis" => Ordering::Metis,
@@ -412,6 +413,7 @@ mod tests {
         assert_eq!(Ordering::from("Amf"), Ordering::Amf);
         assert_eq!(Ordering::from("Auto"), Ordering::Auto);
         assert_eq!(Ordering::from("Best"), Ordering::Best);
+        assert_eq!(Ordering::from("BtfColamd"), Ordering::BtfColamd);
         assert_eq!(Ordering::from("Cholmod"), Ordering::Cholmod);
         assert_eq!(Ordering::from("Colamd"), Ordering::Colamd);
         assert_eq!(Ordering::from("Metis"), Ordering::Metis);
@@ -425,6 +427,7 @@ mod tests {
         assert_eq!(Ordering::from("amf"), Ordering::Amf);
         assert_eq!(Ordering::from("auto"), Ordering::Auto);
         assert_eq!(Ordering::from("best"), Ordering::Best);
+        assert_eq!(Ordering::from("btfcolamd"), Ordering::BtfColamd);
         assert_eq!(Ordering::from("cholmod"), Ordering::Cholmod);
         assert_eq!(Ordering::from("colamd"), Ordering::Colamd);
         assert_eq!(Ordering::from("metis"), Ordering::Metis);

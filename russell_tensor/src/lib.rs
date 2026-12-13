@@ -25,8 +25,8 @@
 //! * [LinElasticity] — The linear elasticity equations for small-strain problems (Generalized Hooke's law)
 //! * [analysis::PiezoDatabase] — A database of piezoelectric materials (dielectric permittivity, piezoelectric, and stiffness tensors) loaded from JSON.
 //! * Polar decomposition — Computes the polar decomposition `F = R U = V R` of a general [Tensor2] using the classic Eigen/SVD algorithms, the iterative Brannon algorithm, or the quaternion-based Higham & Noferini algorithm (see [PolarAlgo] and [polar_decomp_mx]).
-//! * Constants — Includes identity, transposition, and projector tensors, as well as the [ADD]/[SET] operation selectors.
-//! * Operations between tensors — Includes addition, single and double contractions (dot and ddot), and dyadic products. Most operations support both overwriting ([SET]) and accumulation ([ADD]) semantics.
+//! * Constants — Includes identity, transposition, and projector tensors, as well as the [TensorOp] ([ADD]/[SET]) operation selectors.
+//! * Operations between tensors — Includes addition, single and double contractions (dot and ddot), and dyadic products. Most operations support both overwriting ([TensorOp::Set] / [SET]) and accumulation ([TensorOp::Add] / [ADD]) semantics.
 //! * Derivatives — Implements first and second derivatives of invariants and tensor functions (e.g., the inverse and squared tensors)
 //! * Display — The tensors implement the `Display` trait (with configurable precision) and provide a `scientific` method returning a scientific-notation string for printing or logging.
 //!
@@ -95,9 +95,12 @@
 //!
 //! # Optional features
 //!
-//! The following (Rust) features are available:
+//! The following optional (Rust) features are available:
 //!
-//! * `intel_mkl` — use Intel MKL instead of OpenBLAS
+//! * `open_blas` — use OpenBLAS for the dense kernels (needs its development headers)
+//! * `intel_mkl` — use Intel oneAPI MKL for the dense kernels; takes precedence over `open_blas` when both are enabled
+//!
+//! Without either feature the build uses the native pure-Rust kernels.
 //!
 //! # Examples
 //!

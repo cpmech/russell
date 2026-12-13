@@ -39,7 +39,7 @@ pub enum Norm {
     ///
     /// **vector**
     ///
-    /// Will compute that same as [Norm::Max]
+    /// Will compute the same as [Norm::Max]
     Inf = NORM_INF,
 
     /// Specifies the Max-norm

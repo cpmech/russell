@@ -1,6 +1,6 @@
 [package]
 name = "russell_pde"
-version = "5.8.1"
+version = "6.0.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -10,25 +10,22 @@ documentation = "https://docs.rs/russell_pde"
 readme = "README.md"
 categories = ["mathematics", "science"]
 keywords = ["partial", "differential", "tools"]
+exclude = ["rustfmt.toml"]
 
 [features]
 # Links an external BLAS/LAPACK through `russell_lab`; off for targets
 # that have none, such as `wasm32-unknown-unknown`.
-open_blas = ["russell_lab/open_blas"]
+open_blas = ["russell_lab/open_blas", "russell_sparse/open_blas"]
 intel_mkl = ["russell_lab/intel_mkl", "russell_sparse/intel_mkl"]
 umfpack = ["russell_sparse/umfpack"]
 mumps = ["russell_sparse/mumps"]
 
 [dependencies]
-russell_lab = { path = "../russell_lab", version = "5.8.1" }
-russell_sparse = { path = "../russell_sparse", version = "5.8.1" }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-structopt = "0.3"
+russell_lab = { path = "../russell_lab", version = "6.0.0" }
+russell_sparse = { path = "../russell_sparse", version = "6.0.0" }
 
 [dev-dependencies]
 figsvg = "2.2.0"
-rayon = "1.12"
 
 [lints]
 workspace = true

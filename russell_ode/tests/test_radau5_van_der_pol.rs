@@ -3,7 +3,7 @@ use russell_ode::{Method, OdeSolver, Output, Params, Samples};
 
 #[test]
 fn test_radau5_van_der_pol() {
-    // get get ODE system
+    // get ODE system
     const EPS: f64 = 1e-6;
     let (system, x0, mut y0, x1, mut args) = Samples::van_der_pol(EPS, false);
 
@@ -44,7 +44,7 @@ fn test_radau5_van_der_pol() {
     println!("{}", stat.summary());
     println!("y ={}{}", format_fortran(y0[0]), format_fortran(y0[1]));
     println!("h ={}", format_fortran(stat.h_accepted));
-    assert_eq!(stat.n_function, 2248 + 1); // +1 because the fist step is a reject, thus initialize is called again
+    assert_eq!(stat.n_function, 2248);
     assert_eq!(stat.n_jacobian, 162);
     assert_eq!(stat.n_factor, 253);
     assert_eq!(stat.n_lin_sol, 668);

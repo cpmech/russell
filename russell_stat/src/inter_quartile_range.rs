@@ -9,10 +9,10 @@ use num_traits::{Num, NumCast};
 ///
 /// # Arguments
 ///
-/// * `data` - A mutable reference to a vector of data points. It must be a vector of a
+/// * `data` - A mutable reference to a slice of data points. It must be a slice of a
 ///   type that can be ordered and supports arithmetic operations.
 ///
-/// **Warning**: This function modifies the input vector by sorting it.
+/// **Warning**: This function modifies the input slice by sorting it.
 ///
 /// # Notes
 ///
@@ -20,11 +20,12 @@ use num_traits::{Num, NumCast};
 ///
 /// # Panics
 ///
-/// This function will panic if the input vector is empty.
+/// * This function will panic if the input slice is empty.
+/// * This function will panic if the input slice contains NaN values (during sorting).
 ///
 /// # Warnings
 ///
-/// This function does not check for NaNs or Infinities in the input data.
+/// This function does not check for Infinities in the input data.
 ///
 /// # Examples
 ///

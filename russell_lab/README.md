@@ -59,9 +59,10 @@ The code is organized in modules:
 * `matrix` — [NumMatrix] struct and associated functions
 * `matvec` — functions operating on matrices and vectors
 * `os_info` — operating-system, hardware, and CPU-topology information
+* `small` — calculations with small matrices and vectors on the stack
 * `vector` — [NumVector] struct and associated functions
 
-For linear algebra, the main structures are `NumVector` and `NumMatrix`, that are generic Vector and Matrix structures. The Matrix data is stored as [column-major](#about-the-column-major-representation). The `Vector` and `Matrix` are `f64` and `Complex64` aliases of `NumVector` and `NumMatrix`, respectively.
+For linear algebra, the main structures are `NumVector` and `NumMatrix`, which are generic Vector and Matrix structures. The Matrix data is stored as [column-major](#about-the-column-major-representation). `Vector` and `Matrix` are `f64` aliases of `NumVector` and `NumMatrix`, respectively, while `ComplexVector` and `ComplexMatrix` are their `Complex64` aliases.
 
 The linear algebra functions currently handle only `(f64, i32)` pairs, i.e., accessing the `(double, int)` C functions. We also consider `(Complex64, i32)` pairs.
 
@@ -884,7 +885,7 @@ cargo install cargo-criterion
 Run the benchmarks with:
 
 ```bash
-bash ./zscripts/bench.bash
+bash ./zscripts/benchmark.bash
 ```
 
 ### Chebyshev polynomial evaluation
@@ -910,6 +911,5 @@ implementation by default, or LAPACK through the C shim with `open_blas`/`intel_
 
 ## For developers
 
-* The `c_code` directory contains a thin wrapper to the BLAS libraries (OpenBLAS or Intel MKL)
-* The `c_code` directory also contains a wrapper to the C math functions
-* The `build.rs` file uses the crate `cc` to build the C-wrappers
+* The `c_code` directory contains a thin C shim for the optional external BLAS/LAPACK libraries (OpenBLAS or Intel MKL)
+* The `build.rs` file uses the crate `cc` to compile the C shim when `open_blas` or `intel_mkl` is enabled

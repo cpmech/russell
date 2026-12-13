@@ -20,15 +20,24 @@ pub const ONE_BY_3: f64 = 0.3333333333333333333333333333333333333333333333333333
 /// 2/3
 pub const TWO_BY_3: f64 = 0.66666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666f64;
 
-/// Identifies an operation as an addition (update)
-///
-/// Example u += A . v
-pub const ADD: u8 = 1;
+/// Specifies whether a tensor operation overwrites or accumulates into the output tensor
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TensorOp {
+    /// Overwrites the output tensor (`=`)
+    Set,
+    /// Accumulates into the output tensor (`+=`)
+    Add,
+}
 
-/// Identifies an operation as a setting
+/// Identifies an operation as an addition (accumulation)
 ///
-/// Example u = A . v
-pub const SET: u8 = 0;
+/// Example: `u += A · v`
+pub const ADD: TensorOp = TensorOp::Add;
+
+/// Identifies an operation as a setting (overwrite)
+///
+/// Example: `u = A · v`
+pub const SET: TensorOp = TensorOp::Set;
 
 /// Tolerance to avoid zero division with the J2 invariant
 ///
@@ -442,7 +451,7 @@ pub const IJ_TO_M: [[usize; 3]; 3] = [
 
 /// Maps (i,j) of Tensor2 to the m-th position in the vector representation (symmetric version)
 ///
-/// Diagonal goes first, then the upper diagonals, and, finally, the lower diagonals.
+/// Diagonal goes first, then the upper off-diagonal entries.
 ///
 /// ```text
 ///                 ┌    ┐    ┌   ┐
@@ -647,7 +656,7 @@ pub const IJK_TO_MN_CASE_B: [[[(usize, usize); 3]; 3]; 3] = [
 /// 4 │ 12_0  12_1  12_2
 /// 5 │ 02_0  02_1  02_2
 ///    -----------------
-///      80    81    82
+///      50    51    52
 /// ```
 ///
 /// # Examples
@@ -683,13 +692,13 @@ pub const IJK_TO_MN_SYM_CASE_A: [[[(usize, usize); 3]; 3]; 3] = [
 /// 
 /// ```text
 /// Case B:
-///      00   01   02   03   04   05   06   07   08
-///    ---------------------------------------------
-/// 0 │ 0_00 0_11 0_22 0_01 0_12 0_02 0_01 0_12 0_02
-/// 1 │ 1_00 1_11 1_22 1_01 1_12 1_02 1_01 1_12 1_02
-/// 2 │ 2_00 2_11 2_22 2_01 2_12 2_02 2_01 2_12 2_02
-///    ---------------------------------------------
-///      20   21   22   23   24   25   26   27   28
+///      00   01   02   03   04   05
+///    ------------------------------
+/// 0 │ 0_00 0_11 0_22 0_01 0_12 0_02
+/// 1 │ 1_00 1_11 1_22 1_01 1_12 1_02
+/// 2 │ 2_00 2_11 2_22 2_01 2_12 2_02
+///    ------------------------------
+///      20   21   22   23   24   25
 /// ```
 ///
 /// # Examples
@@ -818,7 +827,7 @@ pub const IJKL_TO_MN: [[[[(usize, usize); 3]; 3]; 3]; 3] = [
 /// 4 │ 12_00  12_11  12_22   12_01  12_12  12_02
 /// 5 │ 02_00  02_11  02_22   02_01  02_12  02_02
 ///    ------------------------------------------
-///      8  0   8  1   8  2    8  3   8  4   8  5
+///      5  0   5  1   5  2    5  3   5  4   5  5
 /// ```
 ///
 /// # Examples
@@ -851,8 +860,8 @@ pub const IJKL_TO_MN_SYM: [[[[(usize, usize); 3]; 3]; 3]; 3] = [
 #[cfg(test)]
 mod tests {
     use super::{
-        IJ_TO_M, IJ_TO_M_SYM, IJK_TO_MN_CASE_A, IJK_TO_MN_CASE_B, IJK_TO_MN_SYM_CASE_A, IJK_TO_MN_SYM_CASE_B, IJKL_TO_MN, IJKL_TO_MN_SYM, M_TO_IJ,
-        MN_TO_IJK_CASE_A, MN_TO_IJK_CASE_B, MN_TO_IJKL, ONE_BY_3, SQRT_2, SQRT_2_BY_3, SQRT_3, SQRT_3_BY_2, SQRT_6, TWO_BY_3,
+        ADD, IJ_TO_M, IJ_TO_M_SYM, IJK_TO_MN_CASE_A, IJK_TO_MN_CASE_B, IJK_TO_MN_SYM_CASE_A, IJK_TO_MN_SYM_CASE_B, IJKL_TO_MN, IJKL_TO_MN_SYM,
+        M_TO_IJ, MN_TO_IJK_CASE_A, MN_TO_IJK_CASE_B, MN_TO_IJKL, ONE_BY_3, SET, SQRT_2, SQRT_2_BY_3, SQRT_3, SQRT_3_BY_2, SQRT_6, TWO_BY_3, TensorOp,
     };
 
     // #[test]
@@ -1007,5 +1016,14 @@ mod tests {
                 assert_eq!(IJKL_TO_MN_SYM[i][j][k][l], (m_sym, n_sym))
             }
         }
+    }
+
+    #[test]
+    fn tensor_op_constants_work() {
+        assert_eq!(SET, TensorOp::Set);
+        assert_eq!(ADD, TensorOp::Add);
+        assert_ne!(SET, ADD);
+        assert_eq!(format!("{:?}", SET), "Set");
+        assert_eq!(format!("{:?}", ADD), "Add");
     }
 }

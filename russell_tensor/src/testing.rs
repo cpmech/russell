@@ -216,7 +216,7 @@ pub struct ReferenceEigenDyads {
     /// n0 ⊗ n0 associated with λ0
     pub dyad0: [[f64; 3]; 3],
 
-    /// n0 ⊗ n0 associated with λ1
+    /// n1 ⊗ n1 associated with λ1
     pub dyad1: [[f64; 3]; 3],
 
     /// n2 ⊗ n2 associated with λ2
@@ -258,13 +258,13 @@ pub fn reference_eigendyads() -> (Vec<&'static str>, Vec<ReferenceEigenDyads>) {
         [0.0, 0.0, 0.0], // 1
         [0.0, 0.0, 1.0], // 2
     ];
-    // n0 ⊗ n0 associated with λ1 = 3
+    // n1 ⊗ n1 associated with λ1 = 3
     let dyad1 = [
         [0.5, 0.5, 0.0], // 0
         [0.5, 0.5, 0.0], // 1
         [0.0, 0.0, 0.0], // 2
     ];
-    // n2 ⊗ n2 associated with λ1 = 1
+    // n2 ⊗ n2 associated with λ2 = 1
     let dyad2 = [
         [0.5, -0.5, 0.0], // 0
         [-0.5, 0.5, 0.0], // 1
@@ -417,19 +417,19 @@ pub fn reference_eigendyads() -> (Vec<&'static str>, Vec<ReferenceEigenDyads>) {
     let n1 = [-2.0 / 3.0, -1.0 / 3.0, 2.0 / 3.0];
     let n2 = [1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0];
 
-    // n0 ⊗ n0 associated with λ0 = 5
+    // n0 ⊗ n0 associated with λ0 = 36
     let dyad0 = [
         [4.0 / 9.0, -4.0 / 9.0, 2.0 / 9.0],
         [-4.0 / 9.0, 4.0 / 9.0, -2.0 / 9.0],
         [2.0 / 9.0, -2.0 / 9.0, 1.0 / 9.0],
     ];
-    // n1 ⊗ n1 associated with λ1 = 4
+    // n1 ⊗ n1 associated with λ1 = 18
     let dyad1 = [
         [4.0 / 9.0, 2.0 / 9.0, -4.0 / 9.0],
         [2.0 / 9.0, 1.0 / 9.0, -2.0 / 9.0],
         [-4.0 / 9.0, -2.0 / 9.0, 4.0 / 9.0],
     ];
-    // n2 ⊗ n2 associated with λ2 = 2
+    // n2 ⊗ n2 associated with λ2 = 9
     let dyad2 = [
         [1.0 / 9.0, 2.0 / 9.0, 2.0 / 9.0],
         [2.0 / 9.0, 4.0 / 9.0, 4.0 / 9.0],
@@ -511,9 +511,7 @@ impl HaberaZilian {
         Tensor2::from_std_matrix(&aa_3x3).unwrap()
     }
 
-    /// Returns ABSOLUTE tolerances to check eigenvalues
-    ///
-    /// Returns `(tol_idempotent, tol_reconstruction)`
+    /// Returns the absolute tolerance to check eigenvalues
     pub fn tolerances_eigenvalues(&self, name: &str, delta: f64) -> f64 {
         let default = 1e-15;
         match name {

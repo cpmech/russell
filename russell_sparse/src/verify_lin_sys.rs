@@ -151,7 +151,7 @@ impl VerifyLinSys {
 
     /// Returns a new structure with the maximum relative error among this and other error
     pub fn max_relative_error(&self, other: &VerifyLinSys) -> VerifyLinSys {
-        if other.relative_error > self.relative_error {
+        if other.relative_error.is_nan() || other.relative_error > self.relative_error {
             other.clone()
         } else {
             self.clone()
@@ -294,5 +294,14 @@ mod tests {
         // equal — returns self
         let largest = a.max_relative_error(&a);
         assert_eq!(largest.relative_error, 0.1);
+        // NaN is never silently dropped
+        let nan_v = VerifyLinSys {
+            max_abs_a: 1.0,
+            max_abs_ax: f64::NAN,
+            max_abs_diff: f64::NAN,
+            relative_error: f64::NAN,
+        };
+        assert!(a.max_relative_error(&nan_v).relative_error.is_nan());
+        assert!(nan_v.max_relative_error(&a).relative_error.is_nan());
     }
 }

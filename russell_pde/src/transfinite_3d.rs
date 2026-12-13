@@ -24,7 +24,7 @@ use russell_lab::Vector;
 ///                         +----------------+'
 /// ```
 ///
-/// Note: The reference coordinates `{r,s,t} ϵ [-1,+1]×[-1,+1]×[-1,+1]` are also symbolized by `u`
+/// Note: The reference coordinates `{r,s,t} ∈ [-1,+1]×[-1,+1]×[-1,+1]` are also symbolized by `u`
 pub struct Transfinite3d {
     // boundary function
     // len = 6
@@ -418,7 +418,7 @@ impl Transfinite3d {
 
         // position and first order derivatives
         for i in 0..3 {
-            // bilinear transfinite mapping in 3D
+            // trilinear transfinite mapping in 3D
             x[i] = 0.0
                 + (1.0 - r) * self.b0st[i] / 2.0
                 + (1.0 + r) * self.b1st[i] / 2.0

@@ -13,7 +13,7 @@ const SAVE_FIGURE: bool = false;
 
 #[test]
 fn test_radau5_brusselator_pde() {
-    // get get ODE system
+    // get ODE system
     let alpha = 2e-3;
     let npoint = 9;
     let (system, t0, mut yy0, mut args) = Samples::brusselator_pde(alpha, npoint, false, false);

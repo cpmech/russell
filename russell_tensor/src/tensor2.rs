@@ -135,7 +135,6 @@ impl<const N: usize> Tensor2<N> {
     /// * `radius` -- radius on the octahedral plane: `r = ‖s‖`
     /// * `lode` -- Lode invariant: `l = cos(3θ) = (3 √3 J3)/(2 pow(J2,1.5))`
     ///   **Note:** The Lode invariant must be in `-1 ≤ lode ≤ 1`
-    /// * `two_dim` -- 2D instead of 3D?
     ///
     /// The octahedral components and the invariants are related as follows:
     ///
@@ -156,7 +155,7 @@ impl<const N: usize> Tensor2<N> {
     /// └          ┘
     /// ```
     pub fn new_from_octahedral(distance: f64, radius: f64, lode: f64) -> Result<Self, StrError> {
-        if lode < -1.0 || lode > 1.0 {
+        if !(-1.0..=1.0).contains(&lode) {
             return Err("lode invariant must be in -1 ≤ lode ≤ 1");
         }
         let theta = f64::acos(lode) / 3.0;
@@ -177,7 +176,6 @@ impl<const N: usize> Tensor2<N> {
     /// * `distance` -- distance from the octahedral plane to the origin: `d = (λ1 + λ2 + λ3) / √3`
     /// * `radius` -- radius on the octahedral plane: `r = ‖s‖`
     /// * `alpha` -- alpha angle in radians from -π to π
-    /// * `two_dim` -- 2D instead of 3D?
     ///
     /// The octahedral components and the invariants are related as follows:
     ///
@@ -198,7 +196,7 @@ impl<const N: usize> Tensor2<N> {
     /// └          ┘
     /// ```
     pub fn new_from_octahedral_alpha(distance: f64, radius: f64, alpha: f64) -> Result<Self, StrError> {
-        if alpha < -PI || alpha > PI {
+        if !(-PI..=PI).contains(&alpha) {
             return Err("alpha must be in -π ≤ alpha ≤ π");
         }
         let star1 = radius * f64::sin(alpha);
@@ -1098,10 +1096,6 @@ impl<const N: usize> Tensor2<N> {
     ///
     /// * `at` -- a Tensor2 to hold the transpose tensor.
     ///
-    /// # Panics
-    ///
-    /// A panic will occur if `at` has a different dimension.
-    ///
     /// # Examples
     ///
     /// ```
@@ -1880,7 +1874,7 @@ impl<const N: usize> Tensor2<N> {
 
     /// Returns the isomorphic deviatoric invariant (radius on octahedral plane)
     ///
-    /// `r` is the radius of a circle passing to the point in the Haigh-Westergaard space
+    /// `r` is the radius of a circle passing through the point in the Haigh-Westergaard space
     ///
     /// ```text
     /// r = ‖s‖ = √(2 J2)
@@ -2919,7 +2913,7 @@ mod tests {
         a.sym_add_std(0, 0, 10.0, 10.0);
         a.sym_add_std(1, 1, 10.0, 10.0);
         a.sym_add_std(2, 2, 10.0, 10.0);
-        a.sym_add_std(0, 1, 10.0, 10.0); // must nod do (1,0)
+        a.sym_add_std(0, 1, 10.0, 10.0); // must not do (1,0)
         a.sym_add_std(0, 2, 10.0, 10.0); // must not do (2,0)
         a.sym_add_std(1, 2, 10.0, 10.0); // must not do (2,1)
         let out = a.as_std_matrix();
@@ -3116,8 +3110,8 @@ mod tests {
     fn check_transpose<const N: usize>(tt: &Tensor2<N>, tt_tran: &Tensor2<N>) {
         let aa = tt.as_std_matrix();
         let aa_tran = tt_tran.as_std_matrix();
-        for i in 1..3 {
-            for j in 1..3 {
+        for i in 0..3 {
+            for j in 0..3 {
                 assert_eq!(aa.get(i, j), aa_tran.get(j, i));
             }
         }
@@ -4022,6 +4016,10 @@ mod tests {
             Tensor2::<4>::new_from_octahedral(0.0, 0.0, -2.0).err(),
             Some("lode invariant must be in -1 ≤ lode ≤ 1")
         );
+        assert_eq!(
+            Tensor2::<4>::new_from_octahedral(0.0, 0.0, f64::NAN).err(),
+            Some("lode invariant must be in -1 ≤ lode ≤ 1")
+        );
 
         let (p, q) = (1.0, 3.0);
         let (distance, radius) = (p * SQRT_3, q * SQRT_2_BY_3);
@@ -4073,6 +4071,10 @@ mod tests {
     fn new_from_octahedral_alpha_works() {
         assert_eq!(
             Tensor2::<4>::new_from_octahedral_alpha(0.0, 0.0, -2.0 * PI).err(),
+            Some("alpha must be in -π ≤ alpha ≤ π")
+        );
+        assert_eq!(
+            Tensor2::<4>::new_from_octahedral_alpha(0.0, 0.0, f64::NAN).err(),
             Some("alpha must be in -π ≤ alpha ≤ π")
         );
 

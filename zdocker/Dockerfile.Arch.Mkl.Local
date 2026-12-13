@@ -1,8 +1,7 @@
 FROM archlinux:base-devel
 
 # Update keyring first to avoid GPG errors on a fresh Arch image,
-# then upgrade the system and install Rust and core dependencies;
-# suitesparse is installed without blas-openblas because MKL will be used instead
+# then upgrade the system and install Rust (Intel MKL is installed below)
 RUN pacman -Sy --noconfirm archlinux-keyring && \
     pacman -Syu --noconfirm rust
 

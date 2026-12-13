@@ -1,6 +1,6 @@
 [package]
 name = "russell_tensor"
-version = "5.8.1"
+version = "6.0.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -10,6 +10,7 @@ documentation = "https://docs.rs/russell_tensor"
 readme = "README.md"
 categories = ["mathematics", "science"]
 keywords = ["tensor", "continuum", "mechanics"]
+exclude = ["rustfmt.toml"]
 
 [features]
 # `open_blas` links an external OpenBLAS. It is **not** on by default: the native
@@ -26,7 +27,7 @@ bench = []
 # Opt out of `russell_lab`'s defaults. Today its default is empty, so this
 # changes nothing in the build; it is here so this crate cannot silently inherit
 # a default feature if `russell_lab` ever gains one.
-russell_lab = { path = "../russell_lab", version = "5.8.1", default-features = false }
+russell_lab = { path = "../russell_lab", version = "6.0.0", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 

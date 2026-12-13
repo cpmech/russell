@@ -3,7 +3,7 @@ use ctm_demo::{Model, ModelType};
 
 use figsvg::{Color, Figure, Marker, linspace};
 use russell_lab::{InterpChebyshev, Vector, approx_eq};
-use russell_nonlin::{Config, DeltaLambda, IniDir, Output, SoderlindClass, Solver};
+use russell_nonlin::{Config, DeltaLambda, IniDir, Output, Solver};
 use russell_nonlin::{Stats, Status, Stop, StrError, SupStatus, System, TrialPhase};
 use russell_ode::Method as OdeMethod;
 use russell_sparse::Sym;
@@ -32,7 +32,6 @@ fn test_hardening_softening_model_full() -> Result<(), StrError> {
     let (_stats, max_err) = run_hs_model(
         "test_hardening_softening_model_full",
         &settings,
-        Some(SoderlindClass::H211PI),
         use_continuous_modulus,
         initial_u,
         initial_l,
@@ -71,7 +70,6 @@ fn test_hardening_softening_model_from_peak() -> Result<(), StrError> {
     let (stats, _) = run_hs_model(
         "test_hardening_softening_model_from_peak",
         &settings,
-        None,
         use_continuous_modulus,
         initial_u,
         initial_l,
@@ -106,7 +104,6 @@ fn test_hardening_softening_model_from_peak_backward() -> Result<(), StrError> {
     let (stats, _) = run_hs_model(
         "test_hs_model_from_peak_backward",
         &settings,
-        None,
         use_continuous_modulus,
         initial_u,
         initial_l,
@@ -367,7 +364,6 @@ fn do_plot_stepsizes(name: &str, stepsizes: &[f64]) {
 fn run_hs_model(
     name: &str,
     settings: &HashMap<&str, f64>,
-    so_class: Option<SoderlindClass>,
     use_continuous_modulus: bool,
     initial_u: f64,
     initial_l: f64,
@@ -399,11 +395,6 @@ fn run_hs_model(
             "h_max" => config.set_h_max(*value),
             _ => return Err("invalid setting"),
         };
-    }
-
-    // Set the Soderlind class, if given
-    if let Some(so_class) = so_class {
-        config.set_tg_control_soderlind(so_class);
     }
 
     // Define the nonlinear solver

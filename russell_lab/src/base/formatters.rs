@@ -184,9 +184,9 @@ pub fn format_fortran(num: f64) -> String {
 ///
 /// * `buffer` - the buffer to write into
 /// * `number` - the number to format
-/// * `standard_formatter` - the standard formatter (used to get the precision)
-/// * `scientific_precision` - the precision for scientific notation (if any)
 /// * `width` - the width of the field (may be 0 to ignore the width formatting)
+/// * `precision` - the standard precision (if any)
+/// * `scientific_precision` - the precision for scientific notation (if any)
 pub fn write_formatted_number<T>(buffer: &mut String, number: T, width: usize, precision: Option<usize>, scientific_precision: Option<usize>)
 where
     T: Num + Copy + fmt::Display + ToPrimitive,

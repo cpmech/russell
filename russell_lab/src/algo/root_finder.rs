@@ -12,14 +12,14 @@ pub struct RootFinder {
 
     /// Holds the tolerance to discard roots with imaginary part
     ///
-    /// Accepts only roots such that `abs(Im(root)) < tol_abs_imaginary
+    /// Accepts only roots such that `abs(Im(root)) < tol_abs_imaginary`
     ///
     /// Default = 1e-7
     pub tol_abs_imaginary: f64,
 
     /// Holds the tolerance to discard roots outside the boundaries
     ///
-    /// Accepts only roots such that `abs(Re(root)) <= 1 + tol_abs_range`
+    /// Accepts only roots such that `abs(Re(root)) <= 1 + tol_abs_boundary`
     ///
     /// Default = [TOL_RANGE] / 10.0
     ///
@@ -100,7 +100,7 @@ impl RootFinder {
     /// # Input
     ///
     /// * `interp` -- The Chebyshev-Gauss-Lobatto interpolant with the data vector U
-    ///   already computed. The interpolant must have the same degree N as this struct.
+    ///   already computed.
     ///
     /// # Output
     ///
@@ -151,7 +151,7 @@ impl RootFinder {
     pub fn chebyshev(&self, interp: &InterpChebyshev) -> Result<Vec<f64>, StrError> {
         // check
         if !interp.is_ready() {
-            return Err("the interpolant must initialized first");
+            return Err("the interpolant must be initialized first");
         }
 
         // handle constant function
@@ -172,8 +172,8 @@ impl RootFinder {
         if nn == 1 {
             let z = -a[0] / a[1];
             if f64::abs(z) <= 1.0 + self.tol_abs_boundary {
-                let root = (xb + xa + dx * z) / 2.0;
-                return Ok(vec![root]);
+                let x = (xb + xa + dx * z) / 2.0;
+                return Ok(vec![f64::max(xa, f64::min(xb, x))]);
             } else {
                 return Ok(Vec::new());
             }
@@ -376,7 +376,7 @@ mod tests {
         let nn = 2;
         let interp = InterpChebyshev::new(nn, xa, xb).unwrap();
         let solver = RootFinder::new();
-        assert_eq!(solver.chebyshev(&interp).err(), Some("the interpolant must initialized first"));
+        assert_eq!(solver.chebyshev(&interp).err(), Some("the interpolant must be initialized first"));
     }
 
     #[test]
@@ -580,7 +580,7 @@ mod tests {
             for xr in &roots_refined {
                 let fx = (test.f)(*xr, args).unwrap();
                 println!("x = {}, f(x) = {:.2e}", xr, fx);
-                assert!(fx < 1e-10);
+                assert!(f64::abs(fx) < 1e-10);
                 if let Some(bracket) = test.root1 {
                     if *xr >= bracket.a && *xr <= bracket.b {
                         approx_eq(*xr, bracket.xo, 1e-14);

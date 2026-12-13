@@ -50,6 +50,21 @@ pub fn using_intel_mkl() -> bool {
     }
 }
 
+/// Returns whether the code was compiled with OpenBLAS (without Intel MKL taking precedence)
+///
+/// When both `open_blas` and `intel_mkl` are enabled, Intel MKL is linked and this returns `false`.
+///
+/// # Examples
+///
+/// ```
+/// use russell_lab::using_open_blas;
+///
+/// println!("{}", using_open_blas());
+/// ```
+pub fn using_open_blas() -> bool {
+    cfg!(all(feature = "open_blas", not(feature = "intel_mkl")))
+}
+
 /// Sets the number of threads allowed for the BLAS routines
 ///
 /// With the native Rust routines the kernels are single-threaded, so this is
@@ -121,7 +136,7 @@ pub fn find_index_abs_max(x: &[f64]) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{find_index_abs_max, get_num_threads, set_num_threads, using_intel_mkl};
+    use super::{find_index_abs_max, get_num_threads, set_num_threads, using_intel_mkl, using_open_blas};
 
     #[test]
     fn using_intel_mkl_works() {
@@ -129,6 +144,14 @@ mod tests {
         assert!(using_intel_mkl());
         #[cfg(not(feature = "intel_mkl"))]
         assert!(!using_intel_mkl());
+    }
+
+    #[test]
+    fn using_open_blas_works() {
+        #[cfg(all(feature = "open_blas", not(feature = "intel_mkl")))]
+        assert!(using_open_blas());
+        #[cfg(not(all(feature = "open_blas", not(feature = "intel_mkl"))))]
+        assert!(!using_open_blas());
     }
 
     #[test]

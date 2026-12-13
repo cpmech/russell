@@ -5,7 +5,7 @@ use crate::{CcBool, Complex64};
 
 #[cfg(any(feature = "open_blas", feature = "intel_mkl"))]
 unsafe extern "C" {
-    // Computes the eigenvalues and, optionally, the left and/or right eigenvectors for HE matrices
+    // Computes all eigenvalues and, optionally, eigenvectors of a complex Hermitian matrix
     // <https://www.netlib.org/lapack/explore-html/d6/dee/zheev_8f.html>
     fn c_zheev(
         calc_v: CcBool,
@@ -27,7 +27,7 @@ unsafe extern "C" {
 )]
 /// (zheev) Performs the eigen-decomposition of a hermitian matrix
 ///
-/// Computes the eigenvalues `l` and right eigenvectors `v`, such that:
+/// Computes the eigenvalues `l` and eigenvectors `v`, such that:
 ///
 /// ```text
 /// a ⋅ vj = lj ⋅ vj
@@ -46,14 +46,14 @@ unsafe extern "C" {
 ///
 /// # Input
 ///
-/// * `a` -- (m,m) general matrix (will be modified) (HERMITIAN and SQUARE)
+/// * `a` -- (m,m) Hermitian matrix (will be modified) (HERMITIAN and SQUARE)
 /// * `upper` -- Whether the upper triangle of `A` must be considered instead
 ///   of the lower triangle.
 ///
 /// # Notes
 ///
 /// * The matrix `a` will be modified
-/// * The computed eigenvectors are normalized to have Euclidean norm equal to 1 and largest component real
+/// * The computed eigenvectors are orthonormal
 ///
 /// # Examples
 ///
@@ -61,7 +61,7 @@ unsafe extern "C" {
 /// use russell_lab::*;
 ///
 /// fn main() -> Result<(), StrError> {
-///     // Hermitian matrix (upper-tridiagonal)
+///     // Hermitian matrix (upper-triangular)
 ///     let nil = cpx!(0.0, 0.0);
 ///     let mut a_upper = ComplexMatrix::from(&[
 ///         [cpx!(2.0, 0.0), cpx!(0.0, 1.0), cpx!(0.0, 0.0)],
@@ -163,7 +163,7 @@ pub fn complex_mat_eigen_herm(l: &mut Vector, a: &mut ComplexMatrix, upper: bool
     } else if info > 0 {
         println!(
             "LAPACK ERROR (zheev): {} off-diagonal elements of an intermediate tridiagonal form did not converge to zero.",
-            info - 1
+            info
         );
         return Err("LAPACK ERROR (zheev): The algorithm failed to converge");
     }

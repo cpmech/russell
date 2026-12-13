@@ -1,6 +1,6 @@
 use crate::{ComplexMatrix, Matrix, StrError};
 
-/// Zips two arrays (real and imag) to make a new ComplexMatrix
+/// Unzips a ComplexMatrix into two real matrices (real and imag)
 ///
 /// # Examples
 ///

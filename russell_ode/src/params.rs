@@ -73,7 +73,7 @@ pub struct ParamsStep {
     /// Step multiplier safety factor
     ///
     /// ```text
-    /// 0.1 ≤ m ≤ 1
+    /// 0.1 ≤ m_safety ≤ 1
     /// ```
     pub m_safety: f64,
 
@@ -124,7 +124,7 @@ pub struct ParamsStiffness {
     /// **Note:** [crate::Output] must be provided to save the results.
     pub save_results: bool,
 
-    /// Number of steps to ratify the stiffness, i.e., to make sure that stiffness is repeatedly been detected
+    /// Number of steps to ratify the stiffness, i.e., to make sure that stiffness has been repeatedly detected
     pub ratified_after_nstep: usize,
 
     /// Number of consecutive non-stiffness-detection steps required to reset the stiffness counter
@@ -136,7 +136,7 @@ pub struct ParamsStiffness {
     /// Number of initial accepted steps to skip before enabling the stiffness detection
     pub skip_first_n_accepted_step: usize,
 
-    /// Holds the max h·ρ value approximating the boundary of the stability region and used to detected stiffness
+    /// Holds the max h·ρ value approximating the boundary of the stability region and used to detect stiffness
     ///
     /// Note: ρ is the approximation of |λ|, where λ is the dominant eigenvalue of the Jacobian
     /// (see Hairer-Wanner Part II page 22)
@@ -167,7 +167,7 @@ pub struct ParamsRadau5 {
     ///
     /// ```text
     /// 0.5 ≤ c1h ≤ 1.5   and   c1h < c2h
-    /// ````
+    /// ```
     pub c1h: f64,
 
     /// c2 of Hairer-Wanner (VII p124): max ratio to retain previous h (and thus the Jacobian)
@@ -178,6 +178,9 @@ pub struct ParamsRadau5 {
     pub c2h: f64,
 
     /// Enable concurrent factorization and solution of the two linear systems
+    ///
+    /// **Note:** Ignored on WebAssembly and when `genie == Genie::Mumps` (MUMPS manages its own
+    /// internal OpenMP/BLAS threads, so running two instances concurrently would oversubscribe threads).
     pub concurrent: bool,
 
     /// Gustafsson's predictive controller
@@ -301,25 +304,25 @@ impl ParamsStep {
 
     /// Validates the parameters
     pub(crate) fn validate(&self) -> Result<(), StrError> {
-        if self.m_min < 0.001 || self.m_min > 0.5 || self.m_min >= self.m_max {
+        if !(self.m_min >= 0.001 && self.m_min < 0.5 && self.m_min < self.m_max) {
             return Err("parameter must satisfy: 0.001 ≤ m_min < 0.5 and m_min < m_max");
         }
-        if self.m_max < 0.01 || self.m_max > 20.0 {
+        if !(self.m_max >= 0.01 && self.m_max <= 20.0) {
             return Err("parameter must satisfy: 0.01 ≤ m_max ≤ 20 and m_max > m_min");
         }
-        if self.m_safety < 0.1 || self.m_safety > 1.0 {
+        if !(self.m_safety >= 0.1 && self.m_safety <= 1.0) {
             return Err("parameter must satisfy: 0.1 ≤ m_safety ≤ 1");
         }
-        if self.m_first_reject < 0.0 {
-            return Err("parameter must satisfy: m_first_rejection ≥ 0");
+        if !(self.m_first_reject >= 0.0 && self.m_first_reject.is_finite()) {
+            return Err("parameter must satisfy: m_first_reject ≥ 0");
         }
-        if self.h_ini < 1e-8 {
+        if !(self.h_ini >= 1e-8 && self.h_ini.is_finite()) {
             return Err("parameter must satisfy: h_ini ≥ 1e-8");
         }
         if self.n_step_max < 1 {
             return Err("parameter must satisfy: n_step_max ≥ 1");
         }
-        if self.rel_error_prev_min < 1e-8 {
+        if !(self.rel_error_prev_min >= 1e-8 && self.rel_error_prev_min.is_finite()) {
             return Err("parameter must satisfy: rel_error_prev_min ≥ 1e-8");
         }
         Ok(())
@@ -331,7 +334,7 @@ impl ParamsStiffness {
     pub(crate) fn new(method: Method) -> Self {
         let h_times_lambda_max = match method {
             Method::DoPri5 => 3.25, // line 482 of dopri5.f
-            Method::DoPri8 => 6.1,  // line 674 of dopri8.f
+            Method::DoPri8 => 6.1,  // line 674 of dop853.f
             _ => f64::NEG_INFINITY, // undetermined
         };
         ParamsStiffness {
@@ -383,13 +386,13 @@ impl ParamsRadau5 {
 
     /// Validates the parameters
     pub(crate) fn validate(&self) -> Result<(), StrError> {
-        if self.theta_max < 1e-7 {
+        if !(self.theta_max >= 1e-7 && self.theta_max.is_finite()) {
             return Err("parameter must satisfy: theta_max ≥ 1e-7");
         }
-        if self.c1h < 0.5 || self.c1h > 1.5 || self.c1h >= self.c2h {
+        if !(self.c1h >= 0.5 && self.c1h <= 1.5 && self.c1h < self.c2h) {
             return Err("parameter must satisfy: 0.5 ≤ c1h ≤ 1.5 and c1h < c2h");
         }
-        if self.c2h < 1.0 || self.c2h > 2.0 {
+        if !(self.c2h >= 1.0 && self.c2h <= 2.0) {
             return Err("parameter must satisfy: 1 ≤ c2h ≤ 2 and c2h > c1h");
         }
         Ok(())
@@ -409,10 +412,10 @@ impl ParamsERK {
 
     /// Validates the parameters
     pub(crate) fn validate(&self) -> Result<(), StrError> {
-        if self.lund_beta < 0.0 || self.lund_beta > 0.1 {
+        if !(self.lund_beta >= 0.0 && self.lund_beta <= 0.1) {
             return Err("parameter must satisfy: 0 ≤ lund_beta ≤ 0.1");
         }
-        if self.lund_m < 0.0 || self.lund_m > 1.0 {
+        if !(self.lund_m >= 0.0 && self.lund_m <= 1.0) {
             return Err("parameter must satisfy: 0 ≤ lund_m ≤ 1");
         }
         Ok(())
@@ -441,18 +444,26 @@ impl Params {
     ///
     /// * `absolute` -- absolute tolerance; must be > 10 · f64::EPSILON
     /// * `relative` -- relative tolerance; must be > 10 · f64::EPSILON
-    /// * `newton` -- optional tolerance for Newton's iterations;
-    ///   if `None`, a value is computed automatically from `relative`
+    /// * `newton` -- optional tolerance for Newton's iterations; must be > 10 · f64::EPSILON if `Some`.
+    ///   If `None`, a value is computed automatically from `relative`
     ///
     /// # Errors
     ///
-    /// Returns an error if `absolute` or `relative` ≤ 10 · f64::EPSILON
+    /// Returns an error if `absolute`, `relative`, or `newton` is non-finite or ≤ 10 · f64::EPSILON
     pub fn set_tolerances(&mut self, absolute: f64, relative: f64, newton: Option<f64>) -> Result<(), StrError> {
         let radau5 = self.method == Method::Radau5;
         let (abs, rel, newt) = calc_tolerances(radau5, absolute, relative)?;
+        let tol_newton = if let Some(n) = newton {
+            if !(n > 10.0 * f64::EPSILON && n.is_finite()) {
+                return Err("the newton tolerance must be > 10 · EPSILON");
+            }
+            n
+        } else {
+            newt
+        };
         self.tol.abs = abs;
         self.tol.rel = rel;
-        self.tol.newton = if let Some(n) = newton { n } else { newt };
+        self.tol.newton = tol_newton;
         Ok(())
     }
 
@@ -483,10 +494,10 @@ impl Params {
 /// * `tol_newton` -- tolerance for Newton's method
 fn calc_tolerances(radau5: bool, abs_tol: f64, rel_tol: f64) -> Result<(f64, f64, f64), StrError> {
     // check
-    if abs_tol <= 10.0 * f64::EPSILON {
+    if !(abs_tol > 10.0 * f64::EPSILON && abs_tol.is_finite()) {
         return Err("the absolute tolerance must be > 10 · EPSILON");
     }
-    if rel_tol <= 10.0 * f64::EPSILON {
+    if !(rel_tol > 10.0 * f64::EPSILON && rel_tol.is_finite()) {
         return Err("the relative tolerance must be > 10 · EPSILON");
     }
 
@@ -552,8 +563,24 @@ mod tests {
                 Some("the absolute tolerance must be > 10 · EPSILON")
             );
             assert_eq!(
+                params.set_tolerances(f64::NAN, 1e-4, None).err(),
+                Some("the absolute tolerance must be > 10 · EPSILON")
+            );
+            assert_eq!(
                 params.set_tolerances(1e-4, 0.0, None).err(),
                 Some("the relative tolerance must be > 10 · EPSILON")
+            );
+            assert_eq!(
+                params.set_tolerances(1e-4, f64::NAN, None).err(),
+                Some("the relative tolerance must be > 10 · EPSILON")
+            );
+            assert_eq!(
+                params.set_tolerances(1e-4, 1e-4, Some(0.0)).err(),
+                Some("the newton tolerance must be > 10 · EPSILON")
+            );
+            assert_eq!(
+                params.set_tolerances(1e-4, 1e-4, Some(f64::NAN)).err(),
+                Some("the newton tolerance must be > 10 · EPSILON")
             );
         }
     }
@@ -606,6 +633,16 @@ mod tests {
             params.validate().err(),
             Some("parameter must satisfy: 0.001 ≤ m_min < 0.5 and m_min < m_max")
         );
+        params.m_min = 0.5;
+        assert_eq!(
+            params.validate().err(),
+            Some("parameter must satisfy: 0.001 ≤ m_min < 0.5 and m_min < m_max")
+        );
+        params.m_min = f64::NAN;
+        assert_eq!(
+            params.validate().err(),
+            Some("parameter must satisfy: 0.001 ≤ m_min < 0.5 and m_min < m_max")
+        );
         params.m_min = 0.6;
         assert_eq!(
             params.validate().err(),
@@ -635,7 +672,7 @@ mod tests {
         assert_eq!(params.validate().err(), Some("parameter must satisfy: 0.1 ≤ m_safety ≤ 1"));
         params.m_safety = 0.9;
         params.m_first_reject = -1.0;
-        assert_eq!(params.validate().err(), Some("parameter must satisfy: m_first_rejection ≥ 0"));
+        assert_eq!(params.validate().err(), Some("parameter must satisfy: m_first_reject ≥ 0"));
         params.m_first_reject = 0.0;
         params.h_ini = 0.0;
         assert_eq!(params.validate().err(), Some("parameter must satisfy: h_ini ≥ 1e-8"));

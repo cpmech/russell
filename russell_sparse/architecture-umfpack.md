@@ -173,9 +173,9 @@ On subsequent calls:
 4. Records `time_solve_ns`
 
 **`update_stats(&self, stats: &mut StatsLinSol)`**
-Populates solver name (`"UMFPACK"` or `"UMFPACK-local"` based on feature flag), determinant (coefficient, exponent, base=10), rcond estimate, effective ordering, scaling, and strategy labels, plus timing fields.
+Populates solver name (`"UMFPACK"`), determinant (coefficient, exponent, base=10), rcond estimate, effective ordering, scaling, and strategy labels, plus timing fields.
 
-**`get_ns_init/fact/solve()`**
+**`get_ns_init/preprocess/solve()`**
 Return individual timing measurements.
 
 ### Strategy, Ordering, and Scaling Constants

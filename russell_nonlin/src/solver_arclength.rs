@@ -2,7 +2,7 @@ use super::{CONFIG_H_MIN, Config, IniDir, Method, Status, TrialPhase};
 use super::{SolverTrait, Stop, System, Workspace};
 use crate::StrError;
 use russell_lab::{Norm, Vector};
-use russell_lab::{vec_add, vec_copy, vec_copy_scaled, vec_inner, vec_norm};
+use russell_lab::{vec_add, vec_copy, vec_copy_scaled, vec_inner, vec_norm, vec_norm_chunk};
 use russell_sparse::{CooMatrix, CscMatrix, LinSolver, Sym};
 
 /// Implements the pseudo-arclength continuation method to solve G(u, λ) = 0
@@ -82,9 +82,8 @@ use russell_sparse::{CooMatrix, CscMatrix, LinSolver, Sym};
 /// Where `z₀` is the solution of `Gu₀ z₀ = -Gλ₀`, requiring
 /// that `Gu₀` be non-singular at the initial point.
 ///
-/// The `sign₀` variable is determines the direction along the solution branch
-/// and must be given by the user. An option to reuse the previous tangent
-/// vector is also available.
+/// The `sign₀` variable determines the direction along the solution branch
+/// and must be given by the user (via [`IniDir`]).
 ///
 /// To determine the initial tangent vector, the non-augmented `Gu` Jacobian
 /// matrix is required. Thus, having both the augmented `A` Jacobian and `Gu`
@@ -285,7 +284,7 @@ impl<'a, A> SolverArclength<'a, A> {
 
     /// Assembles and factorizes the Jacobian matrix (bordering algorithm)
     ///
-    /// Calculates Gu = ∂G/∂u and Gλ = ∂G/∂λ)
+    /// Calculates Gu = ∂G/∂u and Gλ = ∂G/∂λ
     fn assemble_and_factorize_jac(&mut self, work: &mut Workspace, args: &mut A) -> Result<(), StrError> {
         // check
         assert!(self.config.bordering);
@@ -299,11 +298,11 @@ impl<'a, A> SolverArclength<'a, A> {
 
         // write Gu to a file
         if let Some(nstep) = self.config.write_matrix_after_nstep_and_stop {
-            if nstep > work.stats.n_accepted {
+            if work.stats.n_accepted > nstep {
                 let csc = CscMatrix::from_coo(&self.ggu).unwrap();
-                let key = format!("/tmp/russell_nonlin/ggu_arclength-{:03}", work.stats.n_accepted).to_string();
+                let key = format!("/tmp/russell_nonlin/ggu_arclength-{:03}", work.stats.n_accepted);
                 csc.write_matrix_market(&(key.clone() + ".smat"), true, 1e-14)?;
-                csc.write_matrix_market(&(key + ".mtx"), true, 1e-14)?;
+                csc.write_matrix_market(&(key + ".mtx"), false, 1e-14)?;
                 return Err("MATRIX FILES GENERATED in /tmp/russell_nonlin/");
             }
         }
@@ -318,7 +317,7 @@ impl<'a, A> SolverArclength<'a, A> {
 
     /// Assembles and factorizes the augmented Jacobian matrix A
     ///
-    /// Calculates Gu = ∂G/∂u and Gλ = ∂G/∂λ)
+    /// Calculates Gu = ∂G/∂u and Gλ = ∂G/∂λ
     ///
     /// The augmented Jacobian matrix is:
     ///
@@ -375,11 +374,11 @@ impl<'a, A> SolverArclength<'a, A> {
 
         // write A to a file
         if let Some(nstep) = self.config.write_matrix_after_nstep_and_stop {
-            if nstep > work.stats.n_accepted {
-                let csc = CscMatrix::from_coo(&self.ggu).unwrap();
-                let key = format!("/tmp/russell_nonlin/aa_arclength-{:03}", work.stats.n_accepted).to_string();
+            if work.stats.n_accepted > nstep {
+                let csc = CscMatrix::from_coo(&self.aa).unwrap();
+                let key = format!("/tmp/russell_nonlin/aa_arclength-{:03}", work.stats.n_accepted);
                 csc.write_matrix_market(&(key.clone() + ".smat"), true, 1e-14)?;
-                csc.write_matrix_market(&(key + ".mtx"), true, 1e-14)?;
+                csc.write_matrix_market(&(key + ".mtx"), false, 1e-14)?;
                 return Err("MATRIX FILES GENERATED in /tmp/russell_nonlin/");
             }
         }
@@ -415,7 +414,8 @@ impl<'a, A> SolverArclength<'a, A> {
             work.stats.stop_sw_lin_sol();
 
             // calculate the tangent vector: du/ds|₀ = dλ/ds z₀
-            work.dlds = sign0 / f64::sqrt(1.0 + vec_inner(&self.mdu, &self.mdu));
+            let nrm = vec_norm(&self.mdu, Norm::Euc);
+            work.dlds = sign0 / f64::hypot(1.0, nrm);
             vec_copy_scaled(&mut work.duds, -work.dlds, &self.mdu).unwrap(); // "-1" because mdu = -z₀
         } else {
             // using the augmented matrix A
@@ -443,16 +443,20 @@ impl<'a, A> SolverArclength<'a, A> {
             work.stats.stop_sw_lin_sol();
 
             // calculate the tangent vector: du/ds|₀ = dλ/ds z₀
-            assert_eq!(self.x[ndim], 0.0);
-            work.dlds = sign0 / f64::sqrt(1.0 + vec_inner(&self.x, &self.x));
+            if !self.x[ndim].is_finite() {
+                return Err("Initial dλ/ds is zero");
+            }
+            self.x[ndim] = 0.0;
+            let nrm = vec_norm_chunk(&self.x, Norm::Euc, 0, ndim);
+            work.dlds = sign0 / f64::hypot(1.0, nrm);
             for i in 0..ndim {
                 work.duds[i] = work.dlds * self.x[i];
             }
         }
 
         // A zero du/ds₀ with |dλ/ds₀| = 1 is a valid pure-parameter unit tangent (for example,
-        // when Gλ₀ = 0 inside an elastic regime prior to yielding); only dλ/ds₀ = 0 is singular.
-        if f64::abs(work.dlds) < CONFIG_H_MIN {
+        // when Gλ₀ = 0 inside an elastic regime prior to yielding); only dλ/ds₀ = 0 (or non-finite) is singular.
+        if !work.dlds.is_finite() || f64::abs(work.dlds) < CONFIG_H_MIN {
             Err("Initial dλ/ds is zero")
         } else {
             Ok(())
@@ -482,8 +486,9 @@ impl<'a, A> SolverArclength<'a, A> {
             self.ls.actual.solve(&mut self.mdu, &self.ggl, false)?; // mdu := -z
             work.stats.stop_sw_lin_sol();
 
-            // calculate the tangent vector: du/ds|₀ = dλ/ds z₀
-            work.dlds = 1.0 / f64::sqrt(1.0 + vec_inner(&self.mdu, &self.mdu));
+            // calculate the tangent vector: du/ds = dλ/ds z
+            let nrm = vec_norm(&self.mdu, Norm::Euc);
+            work.dlds = 1.0 / f64::hypot(1.0, nrm);
             vec_copy_scaled(&mut work.duds, -work.dlds, &self.mdu).unwrap(); // "-1" because mdu = -z
 
             // fix the sign of the tangent vector to keep following in the same direction
@@ -711,9 +716,6 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
             IniDir::Pos => self.calc_initial_tangent(work, 1.0, args)?,
             IniDir::Neg => self.calc_initial_tangent(work, -1.0, args)?,
         }
-        if f64::abs(work.dlds) < CONFIG_H_MIN {
-            return Err("initial dλ/ds₀ is too small");
-        }
 
         // initial pseudo-arclength: σ₀
         work.h = ddl_ini / f64::abs(work.dlds);
@@ -763,10 +765,10 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
         if let Some((l1, _)) = stop.lambda() {
             let dl = f64::abs(l1 - l);
             let adv = f64::abs(work.dlds);
-            if adv > CONFIG_H_MIN {
+            let ahead = (l1 - l) * work.dlds > 0.0;
+            if ahead && !self.target_mode && adv > CONFIG_H_MIN {
                 work.h = f64::min(work.h, dl / adv);
             }
-            let ahead = (l1 - l) * work.dlds > 0.0;
             let reach = f64::abs(work.h * work.dlds);
             if ahead && (self.force_target || self.target_mode || reach >= dl * (1.0 - 1e-12)) {
                 if !self.target_mode {
@@ -797,8 +799,8 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
         }
 
         // Set the arclength trust-region bound. In the normal mode (θ = 1) the step in s is |h|.
-        // In the target/polish mode (θ = 0) the predictor changes only λ, and N = 2 (λ - λ₀) dλ/ds - h
-        // is an equation in λ alone, so the chord in (u,λ) grows like |Δλ| / |dλ/ds| = |h| / (2 (dλ/ds)²).
+        // In the target/polish mode (θ = 0), N = 2 (λ - λ₀) dλ/ds - h is an equation in λ alone,
+        // so the step length along the tangent in (u,λ) is |Δλ| / |dλ/ds| = |h| / (2 (dλ/ds)²).
         let ds_eff = if self.theta > 0.0 {
             f64::abs(work.h)
         } else {
@@ -887,6 +889,8 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
     fn polish(&mut self, work: &mut Workspace, u: &Vector, l: f64, stop: Stop, args: &mut A) -> Result<Option<Status>, StrError> {
         match stop.lambda() {
             Some((l1, _)) if f64::abs(l1 - l) > CONFIG_H_MIN => {
+                work.stats.sw_step.reset();
+                work.log.step(work.h, l, false);
                 self.force_target = true;
                 let res = self.step(work, u, l, stop, args);
                 // clear the targeting flags before propagating the step result: a failed polish
@@ -899,10 +903,9 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
         }
     }
 
-    /// Handles the accept case by updating (u, l) and calculating a new stepsize
+    /// Handles the accept case by updating (u, l) and computing the normalized unit-sphere chord
     ///
     /// Note that:
-    /// Handles the accept case by updating (u, l) and computing the normalized unit-sphere chord
     ///
     ///  * `work` -- contains the updated values (u₁, λ₁) and unit tangent t₁ = (du/ds|₁, dλ/ds|₁)
     ///  * `(u, l)` -- will be updated from (u₀, λ₀) to (u₁, λ₁)
@@ -949,7 +952,7 @@ impl<'a, A> SolverTrait<A> for SolverArclength<'a, A> {
         Ok(rdiff)
     }
 
-    /// Handles the reject case by restoring the state and computing a new stepsize
+    /// Handles the reject case by restoring the external state and clearing debug predictor values
     ///
     /// Restores the external state variables and clears the debug predictor values. The retry
     /// starts again from the step-start snapshot, so it needs no fresh backup.
@@ -1237,5 +1240,80 @@ mod tests {
             f64::abs(l_far - l_near) > 0.2,
             "the runs must end on different arms: near lambda = {l_near:.17e}, far lambda = {l_far:.17e}"
         );
+    }
+
+    /// Augmented arclength initialization with `ndim >= 256` under `Genie::Iterative` must not
+    /// panic on Krylov solver noise in `x[ndim]`.
+    #[test]
+    fn calc_initial_tangent_augmented_large_system_iterative() {
+        let ndim = 260;
+        let system = System::new(
+            ndim,
+            Some(ndim),
+            Sym::No,
+            move |gg, l, u, _args: &mut NoArgs| {
+                for i in 0..ndim {
+                    gg[i] = (1.0 + 0.01 * (i as f64)) * u[i] - l;
+                }
+                Ok(())
+            },
+            move |ggu, ggl, _l, _u, _args: &mut NoArgs| {
+                for i in 0..ndim {
+                    ggu.put(i, i, 1.0 + 0.01 * (i as f64)).unwrap();
+                    ggl[i] = -1.0;
+                }
+                Ok(())
+            },
+        )
+        .unwrap();
+
+        let mut config = Config::new();
+        config.set_method(Method::Arclength).set_bordering(false);
+        let mut solver = Solver::new(&config, system).unwrap();
+        let mut u = Vector::new(ndim);
+        let mut l = 0.0;
+        let mut args = 0;
+        let status = solver
+            .solve(
+                &mut args,
+                &mut u,
+                &mut l,
+                IniDir::Pos,
+                Stop::MaxLambda(0.2),
+                &DeltaLambda::constant(0.1),
+                None,
+            )
+            .unwrap();
+        assert_eq!(status, Status::Success);
+        assert!(f64::abs(l - 0.2) <= 1e-12);
+    }
+
+    /// Moving away from a lambda target (`!ahead`) must not cap `work.h`, and retrying in
+    /// `target_mode` must preserve the halved `target_mode` stepsize without re-capping it in `Δs` units.
+    #[test]
+    fn step_does_not_cap_h_when_moving_away_or_retrying_in_target_mode() {
+        let (system, u0, _l0, mut args) = Samples::simple_linear_problem(Sym::No);
+        let mut config = Config::new();
+        config.set_method(Method::Arclength);
+        let mut solver = SolverArclength::new(&config, system).unwrap();
+        let mut work = Workspace::new(&config, &solver.system);
+        solver.initialize(&mut work, 0.5, &u0, 0.0, IniDir::Neg, &mut args).unwrap();
+        // Moving negatively (dlds < 0) while stop target is MaxLambda(0.1) => !ahead.
+        work.h = 0.5;
+        let status = solver.step(&mut work, &u0, 0.0, Stop::MaxLambda(0.1), &mut args).unwrap();
+        assert_eq!(status, Status::Success);
+        assert!(!solver.target_mode);
+        assert_eq!(work.h, 0.5);
+
+        // Now simulate a retry already in target_mode where work.h (in 2*dl*dlds units) > dl / adv:
+        // with dlds = 0.8 (adv = 0.8), dl = 0.05 => dl/adv = 0.0625, while 2*dl*dlds = 0.08 > 0.0625.
+        let mut solver = SolverArclength::new(&config, Samples::simple_linear_problem(Sym::No).0).unwrap();
+        let mut work = Workspace::new(&config, &solver.system);
+        solver.initialize(&mut work, 0.05, &u0, 0.0, IniDir::Pos, &mut args).unwrap();
+        solver.target_mode = true;
+        work.h = 0.08;
+        let status = solver.step(&mut work, &u0, 0.0, Stop::MaxLambda(0.05), &mut args).unwrap();
+        assert_eq!(status, Status::Success);
+        assert_eq!(work.h, 0.08);
     }
 }

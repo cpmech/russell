@@ -5,7 +5,7 @@ use std::path::Path;
 /// Example: Arc-length continuation on a B-spline curve
 ///
 /// ```bash
-/// cargo run --example arc_bspline_custom
+/// cargo run --example arclength_bspline
 /// ```
 fn main() {
     // -----------------------------------------------------------------------
@@ -14,7 +14,7 @@ fn main() {
     //
     // G(u, λ) = u - C(λ)
     //
-    // where C(λ) is a point on a 2D B-spline curve parametrized by λ ∈ [0,1].
+    // where C(λ) is a point on a 2D B-spline curve parameterized by λ ∈ [0,1].
     // The `snap_back_delta` controls how much control point P3 snaps back,
     // creating a challenging fold/turning-point structure.
     let snap_back_delta = 1.5;
@@ -26,16 +26,15 @@ fn main() {
     // -----------------------------------------------------------------------
     //
     // The tangent (tg) control tolerance drives the adaptive step-size
-    // mechanism — a small value (here 0.2) instructs the solver to request more
-    // steps in highly-curved regions, which is needed when the solution branch
-    // has sharp turns or snap-back behavior.
+    // mechanism — here 0.2 (looser than the 0.05 default) allows larger steps
+    // while still tracking the sharp turns and snap-back behavior.
     let mut config = Config::new();
     config.set_method(Method::Arclength);
     config
         .set_verbose(true, true, true)
         .set_hide_timings(true)
         .set_bordering(false) // use the standard un-bordered formulation
-        .set_tg_control_tol(0.2) // tighter control → more steps on curves
+        .set_tg_control_tol(0.2) // coarser tangent tolerance (default is 0.05)
         .set_n_cont_delta_divergence_max(1);
 
     let mut solver = Solver::new(&config, system).expect("Failed to create solver — check config consistency");
@@ -47,7 +46,7 @@ fn main() {
     out.set_recording(
         true,
         &[0, 1], // record both components of u
-        &[0, 1], // record the first two entries of the G vector
+        &[0, 1], // record both components of du/ds
     );
 
     // -----------------------------------------------------------------------
@@ -104,7 +103,7 @@ fn main() {
     // Create and save the plot
     let green = Color::parse("green").unwrap();
     let red = Color::parse("red").unwrap();
-    let mut fig = Figure::new(600.0, 600.0);
+    let mut fig = Figure::new(640.0, 340.0);
     let ax = fig.axes(0, 0);
     ax.plot(&xx, &yy);
     ax.plot(uu0, uu1)

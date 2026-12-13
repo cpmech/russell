@@ -6,7 +6,7 @@ use russell_stat::{
 use std::fs;
 use std::path::Path;
 
-const OUT_DIR: &str = "/tmp/russell_stat/";
+const OUT_DIR: &str = "/tmp/russell_stat";
 
 fn save_plot(title: &str, path: &str, xx: &[f64], pdf: &[f64], cdf: &[f64]) -> Result<(), StrError> {
     let pdf_color = Color::new(0x97, 0x6e, 0xd7);

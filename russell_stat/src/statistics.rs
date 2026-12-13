@@ -66,19 +66,19 @@ impl Statistics {
         let mean = sum / n;
 
         // limits and auxiliary data
-        let mut min = f64::INFINITY;
-        let mut max = f64::NEG_INFINITY;
+        let mut min = x[0].into();
+        let mut max = min;
         let mut corrector = 0.0;
         let mut variance = 0.0;
         for &val in x {
-            let x = val.into();
-            if x < min {
-                min = x;
+            let v = val.into();
+            if v.is_nan() || v < min {
+                min = v;
             }
-            if x > max {
-                max = x;
+            if v.is_nan() || v > max {
+                max = v;
             }
-            let diff = x - mean; // diff ← xi - bar(x)
+            let diff = v - mean; // diff ← xi - bar(x)
             corrector += diff; // corrector ← Σ diff
             variance += diff * diff; // variance ← Σ diff²
         }
@@ -100,14 +100,12 @@ impl fmt::Display for Statistics {
                 f,
                 "min = {:.4$}\nmax = {:.4$}\nmean = {:.4$}\nstd_dev = {:.4$}\n",
                 self.min, self.max, self.mean, self.std_dev, digits
-            )
-            .unwrap(),
+            )?,
             None => write!(
                 f,
                 "min = {}\nmax = {}\nmean = {}\nstd_dev = {}\n",
                 self.min, self.max, self.mean, self.std_dev
-            )
-            .unwrap(),
+            )?,
         }
         Ok(())
     }
@@ -175,5 +173,34 @@ mod tests {
              mean = 1\n\
              std_dev = 0\n"
         );
+    }
+
+    #[test]
+    fn statistics_propagates_nan() {
+        for slice in [
+            &[f64::NAN, f64::NAN][..],
+            &[f64::NAN, 1.0, 3.0][..],
+            &[1.0, f64::NAN, 3.0][..],
+            &[1.0, 3.0, f64::NAN][..],
+        ] {
+            let res = Statistics::new(slice);
+            assert!(res.min.is_nan());
+            assert!(res.max.is_nan());
+            assert!(res.mean.is_nan());
+            assert!(res.std_dev.is_nan());
+        }
+    }
+
+    #[test]
+    fn display_propagates_fmt_error() {
+        struct FailWriter;
+        impl std::fmt::Write for FailWriter {
+            fn write_str(&mut self, _s: &str) -> std::fmt::Result {
+                Err(std::fmt::Error)
+            }
+        }
+        let res = Statistics::new(&[1.0, 2.0]);
+        assert!(std::fmt::write(&mut FailWriter, format_args!("{}", res)).is_err());
+        assert!(std::fmt::write(&mut FailWriter, format_args!("{:.2}", res)).is_err());
     }
 }

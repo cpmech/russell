@@ -1,4 +1,4 @@
-use super::quartiles;
+use super::quantile;
 use num_traits::{Num, NumCast};
 
 /// Identifies outliers in the data using the 1.5 * IQR rule.
@@ -18,7 +18,12 @@ use num_traits::{Num, NumCast};
 ///
 /// # Panics
 ///
-/// This function will panic if the input slice is empty.
+/// * This function will panic if the input slice is empty.
+/// * This function will panic if the input slice contains NaN values (during sorting).
+///
+/// # Warnings
+///
+/// This function does not check for Infinities in the input data.
 ///
 /// # Examples
 ///
@@ -54,6 +59,10 @@ pub fn outliers<T>(data: &[T]) -> Vec<(usize, T)>
 where
     T: Num + NumCast + Copy + PartialOrd,
 {
+    if data.is_empty() {
+        panic!("Input data slice must not be empty");
+    }
+
     // Create indexed pairs to track original positions
     let mut indexed_data: Vec<(usize, T)> = data.iter().copied().enumerate().collect();
 
@@ -63,8 +72,9 @@ where
     // Extract sorted values for quartile calculation
     let sorted_values: Vec<T> = indexed_data.iter().map(|(_, v)| *v).collect();
 
-    // Get quartiles and IQR
-    let (q1, _, q3) = quartiles(&mut sorted_values.clone());
+    // Get quartiles and IQR directly from the already-sorted values
+    let q1 = quantile(&sorted_values, 0.25);
+    let q3 = quantile(&sorted_values, 0.75);
     let iqr = q3 - q1;
 
     // Calculate outlier boundaries

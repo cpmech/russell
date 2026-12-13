@@ -68,9 +68,6 @@ pub struct Config {
     /// Maximum allowed number of continued iteration failures
     pub(crate) n_cont_failure_max: usize,
 
-    /// Maximum allowed number of continued rejections (due to large curvatures, etc.)
-    pub(crate) n_cont_rejection_max: usize,
-
     // linear solver ----------------------------------------------------------------------
     //
     /// Linear solver kind
@@ -256,7 +253,6 @@ impl Config {
             h_min: CONFIG_H_MIN,
             h_max: f64::INFINITY,
             n_cont_failure_max: 5,
-            n_cont_rejection_max: 5,
             // linear solver
             genie: Genie::Iterative,
             lin_sol_config: None,
@@ -271,8 +267,9 @@ impl Config {
             n_iteration_max: 20,
             n_cont_residual_divergence_max: 3,
             n_cont_delta_divergence_max: 5,
-            // pseudo-arclength
+            // natural parameter continuation only
             euler_predictor: true,
+            // pseudo-arclength
             bordering: true,
             debug_predictor: false,
             // stepsize control
@@ -474,7 +471,7 @@ impl Config {
     /// Sets the coefficient to multiply the stepsize if the iterations are failing
     ///
     /// ```text
-    /// m_failure ≥ 0.001   (recommended = 0.5)
+    /// 0.001 ≤ m_failure < 1.0   (recommended = 0.5)
     /// ```
     ///
     /// Default value: 0.5
@@ -551,19 +548,6 @@ impl Config {
         self
     }
 
-    /// Returns the maximum allowed number of continued rejections
-    pub fn get_n_cont_rejection_max(&self) -> usize {
-        self.n_cont_rejection_max
-    }
-
-    /// Sets the maximum allowed number of continued rejections (due to large curvatures, etc.)
-    ///
-    /// Default value: 5
-    pub fn set_n_cont_rejection_max(&mut self, value: usize) -> &mut Self {
-        self.n_cont_rejection_max = value;
-        self
-    }
-
     // linear solver ----------------------------------------------------------------------
 
     /// Returns the linear solver kind
@@ -601,9 +585,11 @@ impl Config {
     ///
     /// The file will be written `if n_accepted > nstep`
     ///
-    /// Will write the following files:
+    /// Will write the following files (depending on the method and bordering mode):
     ///
-    /// * `/tmp/russell_nonlin/ggu.{mtx,smat}` -- Gu matrix
+    /// * `/tmp/russell_nonlin/ggu_natural-<step>.{mtx,smat}` -- Gu matrix (Natural)
+    /// * `/tmp/russell_nonlin/ggu_arclength-<step>.{mtx,smat}` -- Gu matrix (Arclength bordering)
+    /// * `/tmp/russell_nonlin/aa_arclength-<step>.{mtx,smat}` -- augmented matrix A (Arclength full)
     ///
     /// where `mtx` is the extension for the MatrixMarket files and `smat` is the extension
     /// for the vismatrix files (for visualization).
@@ -930,7 +916,8 @@ impl Config {
     ///
     /// In arclength mode, this is the target turning-angle tolerance `ε_tg` in radians (`0.05` rad ≈ 2.9°)
     /// normalizing the unit-tangent sphere chord `chord = ‖t₁ − t₀‖₂ = 2 sin(Δω / 2)` via
-    /// `rdiff = chord / tg_control_tol` (`Δω` itself is never computed in code).
+    /// `rdiff = chord / tg_control_tol` (`Δω` itself is never computed in code). In natural mode,
+    /// it similarly normalizes the unit-secant chord in `(u, λ)` space.
     ///
     /// Default value: 0.05
     pub fn set_tg_control_tol(&mut self, value: f64) -> &mut Self {
@@ -950,6 +937,7 @@ impl Config {
     /// # References
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
+    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
@@ -973,6 +961,7 @@ impl Config {
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
+    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
     ///
@@ -994,6 +983,7 @@ impl Config {
     /// # References
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
+    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
@@ -1017,6 +1007,7 @@ impl Config {
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
+    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
     ///
@@ -1039,6 +1030,7 @@ impl Config {
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
+    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
     ///
@@ -1056,6 +1048,7 @@ impl Config {
     /// # References
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
+    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     pub fn set_tg_control_soderlind(&mut self, class: SoderlindClass) -> &mut Self {
         let (b1, b2, b3, a2, a3) = class.params();
         self.tg_control_beta1 = b1;
@@ -1077,13 +1070,13 @@ impl Config {
     pub(crate) fn validate(&self) -> Result<(), StrError> {
         // automatic stepsize
 
-        if self.m_failure < 0.001 {
-            return Err("requirement: m_failure ≥ 0.001");
+        if !self.m_failure.is_finite() || self.m_failure < 0.001 || self.m_failure >= 1.0 {
+            return Err("requirement: 0.001 ≤ m_failure < 1.0");
         }
         if self.n_step_max < 1 {
             return Err("requirement: n_step_max ≥ 1");
         }
-        if !(self.h_min > 0.0) || !self.h_min.is_finite() {
+        if !self.h_min.is_finite() || self.h_min <= 0.0 {
             return Err("requirement: h_min > 0 and finite");
         }
         if !(self.h_max > 0.0) {
@@ -1092,41 +1085,52 @@ impl Config {
         if self.n_cont_failure_max < 1 {
             return Err("requirement: n_cont_failure_max ≥ 1");
         }
-        if self.n_cont_rejection_max < 1 {
-            return Err("requirement: n_cont_rejection_max ≥ 1");
-        }
 
         // iterations
 
-        if self.tol_abs_residual < CONFIG_TOL_MIN {
+        if !self.tol_abs_residual.is_finite() || self.tol_abs_residual < CONFIG_TOL_MIN {
             return Err("requirement: tol_abs_residual ≥ 1e-12");
         }
-        if self.tol_abs_delta < CONFIG_TOL_MIN {
+        if !self.tol_abs_delta.is_finite() || self.tol_abs_delta < CONFIG_TOL_MIN {
             return Err("requirement: tol_abs_delta ≥ 1e-12");
         }
-        if self.tol_rel_delta < CONFIG_TOL_MIN {
+        if !self.tol_rel_delta.is_finite() || self.tol_rel_delta < CONFIG_TOL_MIN {
             return Err("requirement: tol_rel_delta ≥ 1e-12");
         }
         if !(self.delta_max_allowed > 0.0) {
-            return Err("requirement: allowed_delta_max > 0.0");
+            return Err("requirement: delta_max_allowed > 0.0");
         }
         if !(self.delta_max_allowed_h > 1.0) {
             return Err("requirement: delta_max_allowed_h > 1.0");
         }
         if self.n_iteration_max < 1 {
-            return Err("requirement: allowed_iterations ≥ 1");
+            return Err("requirement: n_iteration_max ≥ 1");
         }
         if self.n_cont_residual_divergence_max < 1 {
-            return Err("requirement: n_cont_residual_div_max ≥ 1");
+            return Err("requirement: n_cont_residual_divergence_max ≥ 1");
         }
         if self.n_cont_delta_divergence_max < 1 {
-            return Err("requirement: n_cont_delta_div_max ≥ 1");
+            return Err("requirement: n_cont_delta_divergence_max ≥ 1");
         }
 
         // stepsize control
 
-        if self.tg_control_tol < CONFIG_TOL_MIN {
+        if !self.tg_control_tol.is_finite() || self.tg_control_tol < CONFIG_TOL_MIN {
             return Err("requirement: tg_control_tol ≥ 1e-12");
+        }
+        if !self.tg_control_rdiff_min.is_finite() || self.tg_control_rdiff_min < 0.0 {
+            return Err("requirement: tg_control_rdiff_min ≥ 0.0");
+        }
+        if !self.tg_control_rho_for_tiny_rdiff.is_finite() || self.tg_control_rho_for_tiny_rdiff <= 0.0 {
+            return Err("requirement: tg_control_rho_for_tiny_rdiff > 0.0");
+        }
+        if !self.tg_control_beta1.is_finite()
+            || !self.tg_control_beta2.is_finite()
+            || !self.tg_control_beta3.is_finite()
+            || !self.tg_control_alpha2.is_finite()
+            || !self.tg_control_alpha3.is_finite()
+        {
+            return Err("requirement: Soderlind stepsize control parameters must be finite");
         }
 
         Ok(())
@@ -1173,7 +1177,6 @@ mod tests {
         assert_eq!(config.get_h_min(), CONFIG_H_MIN);
         assert_eq!(config.get_h_max(), f64::INFINITY);
         assert_eq!(config.get_n_cont_failure_max(), 5);
-        assert_eq!(config.get_n_cont_rejection_max(), 5);
 
         // linear solver
         assert_eq!(config.get_genie(), Genie::Iterative);
@@ -1282,9 +1285,6 @@ mod tests {
 
         config.set_n_cont_failure_max(10);
         assert_eq!(config.get_n_cont_failure_max(), 10);
-
-        config.set_n_cont_rejection_max(10);
-        assert_eq!(config.get_n_cont_rejection_max(), 10);
 
         // linear solver
         config.set_genie(Genie::Mumps);
@@ -1462,7 +1462,11 @@ mod tests {
         // automatic stepsize
 
         config.m_failure = 0.0005;
-        assert_eq!(config.validate().err(), Some("requirement: m_failure ≥ 0.001"));
+        assert_eq!(config.validate().err(), Some("requirement: 0.001 ≤ m_failure < 1.0"));
+        config.m_failure = 1.0;
+        assert_eq!(config.validate().err(), Some("requirement: 0.001 ≤ m_failure < 1.0"));
+        config.m_failure = f64::NAN;
+        assert_eq!(config.validate().err(), Some("requirement: 0.001 ≤ m_failure < 1.0"));
         config.m_failure = 0.5;
         config.n_step_max = 0;
         assert_eq!(config.validate().err(), Some("requirement: n_step_max ≥ 1"));
@@ -1484,26 +1488,31 @@ mod tests {
         config.n_cont_failure_max = 0;
         assert_eq!(config.validate().err(), Some("requirement: n_cont_failure_max ≥ 1"));
         config.n_cont_failure_max = 5;
-        config.n_cont_rejection_max = 0;
-        assert_eq!(config.validate().err(), Some("requirement: n_cont_rejection_max ≥ 1"));
-        config.n_cont_rejection_max = 5;
 
         // iterations
 
         config.n_iteration_max = 0;
-        assert_eq!(config.validate().err(), Some("requirement: allowed_iterations ≥ 1"));
+        assert_eq!(config.validate().err(), Some("requirement: n_iteration_max ≥ 1"));
         config.n_iteration_max = 10;
         config.tol_abs_residual = 0.0;
+        assert_eq!(config.validate().err(), Some("requirement: tol_abs_residual ≥ 1e-12"));
+        config.tol_abs_residual = f64::NAN;
+        assert_eq!(config.validate().err(), Some("requirement: tol_abs_residual ≥ 1e-12"));
+        config.tol_abs_residual = f64::INFINITY;
         assert_eq!(config.validate().err(), Some("requirement: tol_abs_residual ≥ 1e-12"));
         config.tol_abs_residual = 1e-10;
         config.tol_abs_delta = 0.0;
         assert_eq!(config.validate().err(), Some("requirement: tol_abs_delta ≥ 1e-12"));
+        config.tol_abs_delta = f64::NAN;
+        assert_eq!(config.validate().err(), Some("requirement: tol_abs_delta ≥ 1e-12"));
         config.tol_abs_delta = 1e-10;
         config.tol_rel_delta = 0.0;
         assert_eq!(config.validate().err(), Some("requirement: tol_rel_delta ≥ 1e-12"));
+        config.tol_rel_delta = f64::INFINITY;
+        assert_eq!(config.validate().err(), Some("requirement: tol_rel_delta ≥ 1e-12"));
         config.tol_rel_delta = 1e-10;
         config.delta_max_allowed = 0.0;
-        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        assert_eq!(config.validate().err(), Some("requirement: delta_max_allowed > 0.0"));
         config.delta_max_allowed = 1e10;
         config.delta_max_allowed_h = 0.5;
         assert_eq!(config.validate().err(), Some("requirement: delta_max_allowed_h > 1.0"));
@@ -1515,17 +1524,44 @@ mod tests {
         assert_eq!(config.validate().is_err(), false);
         config.delta_max_allowed_h = 10.0;
         config.n_cont_residual_divergence_max = 0;
-        assert_eq!(config.validate().err(), Some("requirement: n_cont_residual_div_max ≥ 1"));
+        assert_eq!(config.validate().err(), Some("requirement: n_cont_residual_divergence_max ≥ 1"));
         config.n_cont_residual_divergence_max = 2;
         config.n_cont_delta_divergence_max = 0;
-        assert_eq!(config.validate().err(), Some("requirement: n_cont_delta_div_max ≥ 1"));
+        assert_eq!(config.validate().err(), Some("requirement: n_cont_delta_divergence_max ≥ 1"));
         config.n_cont_delta_divergence_max = 2;
 
         // stepsize control
 
         config.tg_control_tol = 0.0;
         assert_eq!(config.validate().err(), Some("requirement: tg_control_tol ≥ 1e-12"));
+        config.tg_control_tol = f64::NAN;
+        assert_eq!(config.validate().err(), Some("requirement: tg_control_tol ≥ 1e-12"));
         config.tg_control_tol = 0.1;
+        config.tg_control_rdiff_min = -1e-6;
+        assert_eq!(config.validate().err(), Some("requirement: tg_control_rdiff_min ≥ 0.0"));
+        config.tg_control_rdiff_min = f64::NAN;
+        assert_eq!(config.validate().err(), Some("requirement: tg_control_rdiff_min ≥ 0.0"));
+        config.tg_control_rdiff_min = 0.0;
+        assert!(config.validate().is_ok());
+        config.tg_control_rho_for_tiny_rdiff = 0.0;
+        assert_eq!(config.validate().err(), Some("requirement: tg_control_rho_for_tiny_rdiff > 0.0"));
+        config.tg_control_rho_for_tiny_rdiff = -1.0;
+        assert_eq!(config.validate().err(), Some("requirement: tg_control_rho_for_tiny_rdiff > 0.0"));
+        config.tg_control_rho_for_tiny_rdiff = f64::INFINITY;
+        assert_eq!(config.validate().err(), Some("requirement: tg_control_rho_for_tiny_rdiff > 0.0"));
+        config.tg_control_rho_for_tiny_rdiff = 1.2;
+        config.set_tg_control_soderlind(SoderlindClass::H211b(0.0));
+        assert_eq!(
+            config.validate().err(),
+            Some("requirement: Soderlind stepsize control parameters must be finite")
+        );
+        config.set_tg_control_soderlind(SoderlindClass::H211PI);
+        config.set_tg_control_alpha3(f64::NAN);
+        assert_eq!(
+            config.validate().err(),
+            Some("requirement: Soderlind stepsize control parameters must be finite")
+        );
+        config.set_tg_control_soderlind(SoderlindClass::H211PI);
 
         // all good
         assert_eq!(config.validate().is_err(), false);
@@ -1541,13 +1577,13 @@ mod tests {
         // delta_max_allowed: the absolute l-infinity ceiling
 
         config.delta_max_allowed = f64::NAN;
-        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        assert_eq!(config.validate().err(), Some("requirement: delta_max_allowed > 0.0"));
         config.delta_max_allowed = 0.0;
-        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        assert_eq!(config.validate().err(), Some("requirement: delta_max_allowed > 0.0"));
         config.delta_max_allowed = -1.0;
-        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        assert_eq!(config.validate().err(), Some("requirement: delta_max_allowed > 0.0"));
         config.delta_max_allowed = f64::NEG_INFINITY;
-        assert_eq!(config.validate().err(), Some("requirement: allowed_delta_max > 0.0"));
+        assert_eq!(config.validate().err(), Some("requirement: delta_max_allowed > 0.0"));
         config.delta_max_allowed = f64::INFINITY;
         assert_eq!(config.validate().is_err(), false);
         config.delta_max_allowed = 1e8;

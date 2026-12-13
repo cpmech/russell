@@ -77,17 +77,23 @@ pub enum Stop {
     /// Stops when lambda reaches a maximum value.
     MaxLambda(f64),
 
-    /// Stops after a number of steps.
+    /// Stops after at most `n` step attempts (including rejected attempts).
     Steps(usize),
 }
 
 impl Stop {
     /// Validates the stopping criterion against the initial state.
     pub(crate) fn validate(&self, u: &Vector, l: f64) -> Result<(), StrError> {
+        if !l.is_finite() {
+            return Err("Stop enum error: initial lambda value must be finite");
+        }
         match self {
             Stop::MinCompU(i, u1) => {
                 if *i >= u.dim() {
                     return Err("Stop enum error: MinCompU index is out of bounds");
+                }
+                if !u1.is_finite() || !u[*i].is_finite() {
+                    return Err("Stop enum error: MinCompU value and initial u value must be finite");
                 }
                 if *u1 >= u[*i] {
                     return Err("Stop enum error: MinCompU value must be less than the initial u value");
@@ -96,6 +102,9 @@ impl Stop {
             Stop::MaxCompU(i, u1) => {
                 if *i >= u.dim() {
                     return Err("Stop enum error: MaxCompU index is out of bounds");
+                }
+                if !u1.is_finite() || !u[*i].is_finite() {
+                    return Err("Stop enum error: MaxCompU value and initial u value must be finite");
                 }
                 if *u1 <= u[*i] {
                     return Err("Stop enum error: MaxCompU value must be greater than the initial u value");
@@ -108,16 +117,22 @@ impl Stop {
                 if *end > u.dim() {
                     return Err("Stop enum error: MaxNormU: end must be ≤ u.dim");
                 }
-                if *norm_u1 <= 0.0 {
+                if !norm_u1.is_finite() || *norm_u1 <= 0.0 {
                     return Err("Stop enum error: MaxNormU value must be greater than 0.0");
                 }
             }
             Stop::MinLambda(l1) => {
+                if !l1.is_finite() {
+                    return Err("Stop enum error: MinLambda value must be finite");
+                }
                 if *l1 >= l {
                     return Err("Stop enum error: MinLambda value must be less than the initial lambda value");
                 }
             }
             Stop::MaxLambda(l1) => {
+                if !l1.is_finite() {
+                    return Err("Stop enum error: MaxLambda value must be finite");
+                }
                 if *l1 <= l {
                     return Err("Stop enum error: MaxLambda value must be greater than the initial lambda value");
                 }
@@ -170,7 +185,7 @@ impl Stop {
             }
             Stop::MinLambda(l1) => l < *l1 || f64::abs(*l1 - l) < CONFIG_H_MIN,
             Stop::MaxLambda(l1) => l > *l1 || f64::abs(l - *l1) < CONFIG_H_MIN,
-            Stop::Steps(n) => (step + 1) == *n,
+            Stop::Steps(n) => (step + 1) >= *n,
         }
     }
 }
@@ -207,8 +222,6 @@ impl Method {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SupStatus {
     /// Continue normally
-    ///
-    /// Corresponds to the former `Ok(false)`.
     Continue,
 
     /// Reject the step and retry with a smaller step
@@ -218,8 +231,6 @@ pub enum SupStatus {
     Retry,
 
     /// Terminate gracefully
-    ///
-    /// Corresponds to the former `Ok(true)`.
     Stop,
 }
 
@@ -322,11 +333,6 @@ pub enum Status {
     /// (may try again)
     ContinuedDeltaDivergence,
 
-    /// Failure: The step is rejected
-    ///
-    /// (may try again)
-    Rejection,
-
     /// Failure: The secondary update failed
     ///
     /// (may try again)
@@ -356,11 +362,6 @@ pub enum Status {
     ///
     /// (must stop)
     ContinuedFailure,
-
-    /// Failure: Detected continued rejection over multiple tries
-    ///
-    /// (must stop)
-    ContinuedRejection,
 
     /// Failure: Found NaN or Inf in the residual vector during iteration
     ///
@@ -396,7 +397,6 @@ impl Status {
             Status::ReachedMaxIterations => true,
             Status::ContinuedResidualDivergence => true,
             Status::ContinuedDeltaDivergence => true,
-            Status::Rejection => true,
             Status::SecondaryUpdateError(_) => true,
             Status::UnmetStopCriterion => true,
             // must stop
@@ -404,7 +404,6 @@ impl Status {
             Status::ReachedMaxSteps => false,
             Status::SecondaryUpdateTerminate => false,
             Status::ContinuedFailure => false,
-            Status::ContinuedRejection => false,
             Status::NanOrInfResidual => false,
             Status::NanOrInfDelta => false,
             // irrelevant
@@ -505,6 +504,15 @@ mod tests {
         // Steps - invalid case (zero steps)
         let stop = Stop::Steps(0);
         assert!(stop.validate(&u, l).is_err());
+
+        // Non-finite targets and initial state are rejected
+        assert!(Stop::MinCompU(1, f64::NAN).validate(&u, l).is_err());
+        assert!(Stop::MaxCompU(2, f64::NAN).validate(&u, l).is_err());
+        assert!(Stop::MaxNormU(f64::NAN, Norm::Euc, 0, 3).validate(&u, l).is_err());
+        assert!(Stop::MinLambda(f64::NAN).validate(&u, l).is_err());
+        assert!(Stop::MaxLambda(f64::NAN).validate(&u, l).is_err());
+        assert!(Stop::MaxLambda(f64::INFINITY).validate(&u, l).is_err());
+        assert!(Stop::Steps(1).validate(&u, f64::NAN).is_err());
     }
 
     #[test]
@@ -606,9 +614,10 @@ mod tests {
         let stop = Stop::MaxLambda(3.0);
         assert!(!stop.now(0, &u, l));
 
-        // Steps - criterion met (step+1 == n)
+        // Steps - criterion met (step+1 >= n)
         let stop = Stop::Steps(5);
         assert!(stop.now(4, &u, l)); // step 4, so step+1 = 5
+        assert!(stop.now(5, &u, l)); // step 5, so step+1 = 6 >= 5 (no overshoot after rejection)
 
         // Steps - criterion not met
         let stop = Stop::Steps(5);
@@ -639,7 +648,6 @@ mod tests {
         assert!(Status::ReachedMaxIterations.try_again());
         assert!(Status::ContinuedResidualDivergence.try_again());
         assert!(Status::ContinuedDeltaDivergence.try_again());
-        assert!(Status::Rejection.try_again());
         assert!(Status::SecondaryUpdateError("error").try_again());
         assert!(Status::UnmetStopCriterion.try_again());
 
@@ -648,7 +656,6 @@ mod tests {
         assert!(!Status::ReachedMaxSteps.try_again());
         assert!(!Status::SecondaryUpdateTerminate.try_again());
         assert!(!Status::ContinuedFailure.try_again());
-        assert!(!Status::ContinuedRejection.try_again());
         assert!(!Status::NanOrInfResidual.try_again());
         assert!(!Status::NanOrInfDelta.try_again());
 

@@ -117,10 +117,12 @@ impl<'a, A> System<'a, A> {
     ///
     /// For simple nonlinear systems, l may be ignored (i.e., not a continuation problem).
     ///
-    /// In the Natural method, only `ggu` is needed, so `ggl` may be ignored.
+    /// In the Natural method, `ggl` is used when `Config::euler_predictor` is enabled (the default);
+    /// it may be ignored only when `euler_predictor` is false.
     ///
-    /// In the Arclength method, if `bordering = true`, then `ggu` is the actual Gu matrix,
-    /// otherwise, `ggu` is either the Gu matrix or the A matrix, depending on the context.
+    /// In the Arclength method, `ggu` is the `ndim × ndim` matrix `Gu` when `bordering = true`, or
+    /// the `(ndim + 1) × (ndim + 1)` augmented matrix `A` (into whose top-left `ndim × ndim` block
+    /// `Gu` is placed) when `bordering = false`.
     /// This is necessary to build the system shown below:
     ///
     /// ```text

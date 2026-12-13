@@ -19,7 +19,7 @@ use std::sync::Arc;
 ///
 /// Both features can be active simultaneously.
 pub struct Output<'a, A> {
-    /// Enables the recording of results (u, l, s, h, duds, dlds)
+    /// Enables the recording of results (u, l, h, duds, dlds)
     recording: bool,
 
     /// Enables the recording of the norm of u
@@ -32,7 +32,7 @@ pub struct Output<'a, A> {
     /// The function is `fn (stats, u, λ, h, args) -> stop_gracefully`
     callback: Option<Arc<dyn Fn(&Stats, &Vector, f64, f64, &mut A) -> Result<bool, StrError> + Send + Sync + 'a>>,
 
-    /// Holds the Euclidean norm of u computed at accepted steps
+    /// Holds the configured norm of u computed at accepted steps
     norm_u: Vec<f64>,
 
     /// Holds the selected u components computed at accepted steps
@@ -131,12 +131,10 @@ impl<'a, A> Output<'a, A> {
 
     // getters ----------------------------------------------------------------------------------------------------------
 
-    /// Returns the Euclidean norm of u computed at accepted steps
+    /// Returns the configured norm of u computed at accepted steps
     ///
-    /// # Panics
-    ///
-    /// Panics if recording is not enabled via [`Output::set_recording`]
-    /// and norm recording is not configured via [`Output::set_record_norm_u`].
+    /// Returns an empty vector if recording is not enabled or norm recording is not
+    /// configured via [`Output::set_record_norm_u`].
     pub fn get_norm_u_values(&self) -> &Vec<f64> {
         &self.norm_u
     }
@@ -187,14 +185,13 @@ impl<'a, A> Output<'a, A> {
     /// Executes the output at an accepted step
     pub(crate) fn execute(&mut self, work: &Workspace, u: &Vector, l: f64, h: f64, args: &mut A) -> Result<bool, StrError> {
         // callback
-        if let Some(cb) = self.callback.as_ref() {
-            let stop_gracefully = cb(&work.stats, u, l, h, args)?;
-            if stop_gracefully {
-                return Ok(stop_gracefully);
-            }
-        }
+        let stop_gracefully = if let Some(cb) = self.callback.as_ref() {
+            cb(&work.stats, u, l, h, args)?
+        } else {
+            false
+        };
 
-        // record results
+        // record results (even when the callback requested graceful stop)
         if self.recording {
             if let Some((norm_type, start, stop)) = self.record_norm_u {
                 let norm = vec_norm_chunk(u, norm_type, start, stop);
@@ -215,6 +212,6 @@ impl<'a, A> Output<'a, A> {
         }
 
         // done
-        Ok(false) // do not stop
+        Ok(stop_gracefully)
     }
 }

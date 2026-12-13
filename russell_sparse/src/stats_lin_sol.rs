@@ -20,7 +20,7 @@ pub struct StatsLinSolMain {
     /// BLAS library selected at build time (e.g., Native, OpenBLAS, or Intel MKL)
     pub blas_lib: String,
 
-    /// Name of the solver that produced the statistics (e.g., `Faer`, `UMFPACK`, or `MUMPS`)
+    /// Name of the solver that produced the statistics (e.g., `Iterative`, `UMFPACK`, or `MUMPS`)
     pub solver: String,
 
     /// Indicates whether MUMPS support was compiled in
@@ -106,11 +106,14 @@ pub struct StatsLinSolOutput {
     /// UMFPACK reciprocal condition number estimate
     pub umfpack_rcond_estimate: f64,
 
-    /// Effective factorization method used by the Faer solver (`"Simplicial"` or `"Supernodal"`), when applicable
-    pub faer_effective_method: String,
+    /// Effective Krylov + preconditioner method used by the Iterative solver, when applicable
+    pub iterative_method: String,
 
-    /// Symbolic flop-ratio proxy `Σ col_counts² / nnz(A)` computed by the Faer solver, when applicable
-    pub faer_flop_ratio: f64,
+    /// Krylov iteration count reported by the Iterative solver, when applicable
+    pub iterative_iterations: usize,
+
+    /// Final relative residual reported by the Iterative solver, when applicable
+    pub iterative_rel_residual: f64,
 }
 
 /// Holds the determinant of the coefficient matrix (if requested)
@@ -274,8 +277,9 @@ impl StatsLinSol {
                 openmp_num_threads: 0,
                 umfpack_strategy: unknown.clone(),
                 umfpack_rcond_estimate: 0.0,
-                faer_effective_method: String::new(),
-                faer_flop_ratio: 0.0,
+                iterative_method: String::new(),
+                iterative_iterations: 0,
+                iterative_rel_residual: 0.0,
             },
             determinant: StatsLinSolDeterminant {
                 mantissa_real: 0.0,
@@ -479,7 +483,7 @@ pub fn is_memory_error(e: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::StatsLinSol;
-    use crate::{CooMatrix, FaerMethod, LinSolParams, LinSolTrait, MMsym, Samples, SolverFaer, read_matrix_market};
+    use crate::{CooMatrix, IterativeMethod, LinSolParams, LinSolTrait, MMsym, Samples, SolverIterative, read_matrix_market};
     use russell_lab::Vector;
 
     #[test]
@@ -622,10 +626,10 @@ mod tests {
         (coo, Vector::filled(3, 1.0))
     }
 
-    /// Runs one Faer solve and updates the statistics
-    fn run_faer(params: Option<LinSolParams>) -> StatsLinSol {
+    /// Runs one Iterative solve and updates the statistics
+    fn run_iterative(params: Option<LinSolParams>) -> StatsLinSol {
         let (coo, rhs) = positive_definite_system();
-        let mut solver = SolverFaer::new().unwrap();
+        let mut solver = SolverIterative::new().unwrap();
         solver.preprocess(&coo, params).unwrap();
         let mut x = Vector::new(3);
         solver.solve(&mut x, &rhs, false).unwrap();
@@ -635,39 +639,36 @@ mod tests {
     }
 
     #[test]
-    fn faer_json_records_faer_fields() {
-        let stats = run_faer(None);
-        assert_eq!(stats.main.solver, "Faer");
+    fn iterative_json_records_iterative_fields() {
+        let stats = run_iterative(None);
+        assert_eq!(stats.main.solver, "Iterative");
 
-        let mut simp_params = LinSolParams::new();
-        simp_params.faer_method = FaerMethod::Simplicial;
-        let mut simp_stats = run_faer(Some(simp_params));
-        let simp_json = simp_stats.get_json();
-        let simp_value: serde_json::Value = serde_json::from_str(&simp_json).unwrap();
-        assert_eq!(simp_value["output"]["faer_effective_method"].as_str(), Some("Simplicial"));
-        assert_eq!(simp_value["output"]["faer_flop_ratio"].as_f64(), Some(0.0));
+        let mut spd_params = LinSolParams::new();
+        spd_params.positive_definite = true;
+        spd_params.iterative_method = IterativeMethod::PcgAmg;
+        let mut spd_stats = run_iterative(Some(spd_params));
+        let spd_json = spd_stats.get_json();
+        let spd_value: serde_json::Value = serde_json::from_str(&spd_json).unwrap();
+        assert_eq!(spd_value["output"]["iterative_method"].as_str(), Some("Pcg+Amg"));
+        assert!(spd_value["output"]["iterative_rel_residual"].as_f64().unwrap() <= 1e-11);
 
-        let mut sup_params = LinSolParams::new();
-        sup_params.faer_method = FaerMethod::Supernodal;
-        let mut sup_stats = run_faer(Some(sup_params));
-        let sup_json = sup_stats.get_json();
-        let sup_value: serde_json::Value = serde_json::from_str(&sup_json).unwrap();
-        assert_eq!(sup_value["output"]["faer_effective_method"].as_str(), Some("Supernodal"));
-        assert!(sup_value["output"]["faer_flop_ratio"].as_f64().unwrap() > 0.0);
+        let mut gen_params = LinSolParams::new();
+        gen_params.iterative_method = IterativeMethod::GmresIlut;
+        let mut gen_stats = run_iterative(Some(gen_params));
+        let gen_json = gen_stats.get_json();
+        let gen_value: serde_json::Value = serde_json::from_str(&gen_json).unwrap();
+        assert_eq!(gen_value["output"]["iterative_method"].as_str(), Some("Gmres+Ilut"));
     }
 
     #[test]
-    fn json_without_required_faer_output_fields_is_rejected() {
-        let mut stats = run_faer(Some(LinSolParams {
-            faer_method: FaerMethod::Supernodal,
-            ..LinSolParams::new()
-        }));
+    fn json_without_required_iterative_output_fields_is_rejected() {
+        let mut stats = run_iterative(None);
         let json = stats.get_json();
         let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
-        value["main"]["solver"] = serde_json::Value::String("Direct".to_string());
         let output = value["output"].as_object_mut().unwrap();
-        output.remove("faer_effective_method");
-        output.remove("faer_flop_ratio");
+        output.remove("iterative_method");
+        output.remove("iterative_iterations");
+        output.remove("iterative_rel_residual");
         let legacy_json = serde_json::to_string(&value).unwrap();
         let res = serde_json::from_str::<StatsLinSol>(&legacy_json);
         let err = res.unwrap_err().to_string();
@@ -708,7 +709,7 @@ mod tests {
 
     #[test]
     fn old_factorize_time_keys_are_rejected() {
-        let mut stats = run_faer(None);
+        let mut stats = run_iterative(None);
         let json = stats.get_json();
         let old = json
             .replace("\"preprocess_array\"", "\"factorize_array\"")

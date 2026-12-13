@@ -895,7 +895,7 @@ mod tests {
 
     #[test]
     fn radau5_works_mass_matrix() {
-        let genie = Genie::Faer;
+        let genie = Genie::Iterative;
         for symmetric in [true, false] {
             for numerical in [true, false] {
                 // problem

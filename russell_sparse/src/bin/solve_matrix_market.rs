@@ -22,8 +22,8 @@ struct Options {
     #[structopt(short = "i", long)]
     information: bool,
 
-    /// Solver selection; accepted values: `FAER`, `MUMPS`, or `UMFPACK`
-    #[structopt(short = "g", long, default_value = "FAER")]
+    /// Solver selection; accepted values: `ITERATIVE`, `MUMPS`, or `UMFPACK`
+    #[structopt(short = "g", long, default_value = "ITERATIVE")]
     genie: String,
 
     /// Ordering strategy
@@ -74,13 +74,21 @@ struct Options {
     #[structopt(short = "u", long)]
     enforce_unsymmetric_strategy: bool,
 
-    /// LU factorization method for Faer: `auto`, `simplicial`, or `supernodal` (Faer only)
+    /// Krylov + preconditioner preset for the Iterative solver: `auto`, `pcg-amg`, `pcg-block-jacobi`, `pcg-ssor`, `gmres-ilut`, or `bicgstab-ilu0`
     #[structopt(long)]
-    faer_method: Option<String>,
+    iterative_method: Option<String>,
 
-    /// Flop-ratio threshold for `--faer-method auto` (must be finite and >= 0; rejected unless `--faer-method auto` is active; Faer only)
+    /// Relative residual tolerance for the Iterative solver (must be finite and > 0; default `1e-8`)
     #[structopt(long)]
-    faer_flop_ratio: Option<f64>,
+    iterative_rel_tol: Option<f64>,
+
+    /// Nodal DOF block size for Iterative `BlockJacobi` / `SA-AMG` (default `1`; use `3` for 3D elasticity)
+    #[structopt(long)]
+    iterative_block_size: Option<usize>,
+
+    /// Enables diagonal/Ruiz matrix equilibration for the Iterative solver
+    #[structopt(long)]
+    iterative_equilibrate: bool,
 
     /// Writes vismatrix file
     #[structopt(long)]
@@ -130,7 +138,7 @@ fn resolve_run_config(genie: Genie, opt: &Options, plan: &SparseCpuPlan) -> Resu
     } else if auto {
         match genie {
             Genie::Mumps => plan.mumps_threads,
-            Genie::Faer | Genie::Umfpack => plan.blas_threads,
+            Genie::Iterative | Genie::Umfpack => plan.blas_threads,
         }
     } else {
         0
@@ -170,7 +178,7 @@ fn resolve_affinity(genie: Genie, opt: &Options, plan: &SparseCpuPlan, auto: boo
     }
     match genie {
         Genie::Mumps => Ok(None),
-        Genie::Faer | Genie::Umfpack => {
+        Genie::Iterative | Genie::Umfpack => {
             if cfg!(target_os = "linux") && !plan.cpu.affinity().is_empty() {
                 Ok(Some(plan.cpu.affinity().to_vec()))
             } else {
@@ -211,7 +219,7 @@ fn main() -> Result<(), String> {
     // select the symmetric handling option
     let handling = match genie {
         Genie::Mumps => MMsym::LeaveAsLower,
-        Genie::Faer => MMsym::MakeItFull,
+        Genie::Iterative => MMsym::MakeItFull,
         Genie::Umfpack => MMsym::MakeItFull,
     };
 
@@ -223,7 +231,20 @@ fn main() -> Result<(), String> {
     params.compute_determinant = opt.determinant;
     params.mumps_num_threads = run.mumps_nt;
     params.umfpack_enforce_unsymmetric_strategy = opt.enforce_unsymmetric_strategy;
-    params.faer_method = parse_faer_method(opt.faer_method.as_deref(), opt.faer_flop_ratio)?;
+    params.iterative_method = parse_iterative_method(opt.iterative_method.as_deref())?;
+    if let Some(rel_tol) = opt.iterative_rel_tol {
+        if !rel_tol.is_finite() || rel_tol <= 0.0 {
+            return Err("iterative-rel-tol must be finite and positive".to_string());
+        }
+        params.iterative_rel_tol = rel_tol;
+    }
+    if let Some(bs) = opt.iterative_block_size {
+        if bs == 0 {
+            return Err("iterative-block-size must be >= 1".to_string());
+        }
+        params.iterative_block_size = bs;
+    }
+    params.iterative_equilibrate = opt.iterative_equilibrate;
     params.compute_error_estimates = opt.error_estimates;
     params.compute_condition_numbers = opt.condition_numbers;
     params.verbose = opt.verbose;
@@ -496,45 +517,16 @@ fn finish_on_solver_error(stats: &mut StatsLinSol, error: StrError, hide_json: b
     }
 }
 
-/// Parses `--faer-method` and `--faer-flop-ratio`
-fn parse_faer_method(method: Option<&str>, flop_ratio: Option<f64>) -> Result<FaerMethod, StrError> {
-    if let Some(threshold) = flop_ratio {
-        if !threshold.is_finite() || threshold < 0.0 {
-            return Err("faer-flop-ratio must be finite and nonnegative");
-        }
-    }
+/// Parses `--iterative-method`
+fn parse_iterative_method(method: Option<&str>) -> Result<IterativeMethod, StrError> {
     match method.map(|v| v.to_lowercase()).as_deref() {
-        None => {
-            if let Some(threshold) = flop_ratio {
-                if matches!(FaerMethod::default(), FaerMethod::Auto { .. }) {
-                    Ok(FaerMethod::Auto {
-                        flop_ratio_threshold: threshold,
-                    })
-                } else {
-                    Err("faer-flop-ratio requires --faer-method auto")
-                }
-            } else {
-                Ok(FaerMethod::default())
-            }
-        }
-        Some("auto") => Ok(FaerMethod::Auto {
-            flop_ratio_threshold: flop_ratio.unwrap_or(FaerMethod::DEFAULT_FLOP_RATIO_THRESHOLD),
-        }),
-        Some("simplicial") => {
-            if flop_ratio.is_some() {
-                Err("faer-flop-ratio requires --faer-method auto")
-            } else {
-                Ok(FaerMethod::Simplicial)
-            }
-        }
-        Some("supernodal") => {
-            if flop_ratio.is_some() {
-                Err("faer-flop-ratio requires --faer-method auto")
-            } else {
-                Ok(FaerMethod::Supernodal)
-            }
-        }
-        Some(_) => Err("faer-method must be one of: auto, simplicial, supernodal"),
+        None | Some("auto") => Ok(IterativeMethod::Auto),
+        Some("pcg-amg") | Some("pcg_amg") => Ok(IterativeMethod::PcgAmg),
+        Some("pcg-block-jacobi") | Some("pcg_block_jacobi") => Ok(IterativeMethod::PcgBlockJacobi),
+        Some("pcg-ssor") | Some("pcg_ssor") => Ok(IterativeMethod::PcgSsor),
+        Some("gmres-ilut") | Some("gmres_ilut") => Ok(IterativeMethod::GmresIlut),
+        Some("bicgstab-ilu0") | Some("bicgstab_ilu0") => Ok(IterativeMethod::BiCgStabIlu0),
+        Some(_) => Err("iterative-method must be one of: auto, pcg-amg, pcg-block-jacobi, pcg-ssor, gmres-ilut, bicgstab-ilu0"),
     }
 }
 
@@ -607,7 +599,9 @@ fn get_bfwb62_correct_x() -> Vector {
 
 #[cfg(test)]
 mod tests {
-    use super::{Options, SparseCpuPlan, finish_on_memory_error, finish_on_solver_error, mark_time_guard, parse_faer_method, resolve_run_config};
+    use super::{
+        Options, SparseCpuPlan, finish_on_memory_error, finish_on_solver_error, mark_time_guard, parse_iterative_method, resolve_run_config,
+    };
     use russell_lab::CpuPlan;
     use russell_sparse::prelude::*;
 
@@ -615,7 +609,7 @@ mod tests {
         Options {
             matrix_market_file: "matrix.mtx".to_string(),
             information: false,
-            genie: "FAER".to_string(),
+            genie: "ITERATIVE".to_string(),
             ordering: "Auto".to_string(),
             scaling: "Auto".to_string(),
             positive_definite: false,
@@ -628,8 +622,10 @@ mod tests {
             error_estimates: false,
             condition_numbers: false,
             enforce_unsymmetric_strategy: false,
-            faer_method: None,
-            faer_flop_ratio: None,
+            iterative_method: None,
+            iterative_rel_tol: None,
+            iterative_block_size: None,
+            iterative_equilibrate: false,
             vismatrix: false,
             hide_json: false,
             nrun: 1,
@@ -682,8 +678,8 @@ mod tests {
     }
 
     #[test]
-    fn resolve_run_config_faer_and_umfpack_use_p_cores() {
-        for genie in [Genie::Faer, Genie::Umfpack] {
+    fn resolve_run_config_iterative_and_umfpack_use_p_cores() {
+        for genie in [Genie::Iterative, Genie::Umfpack] {
             let run = resolve_run_config(genie, &test_options(), &hybrid_plan()).unwrap();
             assert_eq!(run.nt, 2);
             assert_eq!(run.mumps_nt, 0);
@@ -726,20 +722,20 @@ mod tests {
     fn resolve_run_config_affinity_cli_overrides() {
         let mut opt = test_options();
         opt.cpu_affinity = Some("0-1".to_string());
-        let run = resolve_run_config(Genie::Faer, &opt, &hybrid_plan()).unwrap();
+        let run = resolve_run_config(Genie::Iterative, &opt, &hybrid_plan()).unwrap();
         assert_eq!(run.affinity, Some(vec![0, 1]));
 
         let run = resolve_run_config(Genie::Mumps, &opt, &hybrid_plan()).unwrap();
         assert_eq!(run.affinity, Some(vec![0, 1]));
 
         opt.no_auto_config = true;
-        let run = resolve_run_config(Genie::Faer, &opt, &hybrid_plan()).unwrap();
+        let run = resolve_run_config(Genie::Iterative, &opt, &hybrid_plan()).unwrap();
         assert_eq!(run.affinity, Some(vec![0, 1]));
         assert!(!run.auto);
 
         opt.no_auto_config = false;
         opt.cpu_affinity = Some("none".to_string());
-        let run = resolve_run_config(Genie::Faer, &opt, &hybrid_plan()).unwrap();
+        let run = resolve_run_config(Genie::Iterative, &opt, &hybrid_plan()).unwrap();
         assert_eq!(run.affinity, None);
     }
 
@@ -748,12 +744,12 @@ mod tests {
     fn resolve_run_config_rejects_an_affinity_list_off_linux() {
         let mut opt = test_options();
         opt.cpu_affinity = Some("0-1".to_string());
-        let error = resolve_run_config(Genie::Faer, &opt, &hybrid_plan()).unwrap_err();
+        let error = resolve_run_config(Genie::Iterative, &opt, &hybrid_plan()).unwrap_err();
         assert!(error.contains("only supported on Linux"));
 
         // `none` is accepted everywhere
         opt.cpu_affinity = Some("none".to_string());
-        let run = resolve_run_config(Genie::Faer, &opt, &hybrid_plan()).unwrap();
+        let run = resolve_run_config(Genie::Iterative, &opt, &hybrid_plan()).unwrap();
         assert_eq!(run.affinity, None);
     }
 
@@ -761,7 +757,7 @@ mod tests {
     fn resolve_run_config_no_auto_keeps_library_defaults() {
         let mut opt = test_options();
         opt.no_auto_config = true;
-        let run = resolve_run_config(Genie::Faer, &opt, &hybrid_plan()).unwrap();
+        let run = resolve_run_config(Genie::Iterative, &opt, &hybrid_plan()).unwrap();
         assert_eq!(run.nt, 0);
         assert_eq!(run.mumps_nt, 0);
         assert_eq!(run.affinity, None);
@@ -779,7 +775,7 @@ mod tests {
     fn resolve_run_config_information_skips_auto() {
         let mut opt = test_options();
         opt.information = true;
-        let run = resolve_run_config(Genie::Faer, &opt, &hybrid_plan()).unwrap();
+        let run = resolve_run_config(Genie::Iterative, &opt, &hybrid_plan()).unwrap();
         assert_eq!(run.nt, 0);
         assert_eq!(run.mumps_nt, 0);
         assert_eq!(run.affinity, None);
@@ -792,54 +788,24 @@ mod tests {
             let mut opt = test_options();
             opt.cpu_affinity = Some(value.to_string());
             assert!(
-                resolve_run_config(Genie::Faer, &opt, &hybrid_plan()).is_err(),
+                resolve_run_config(Genie::Iterative, &opt, &hybrid_plan()).is_err(),
                 "expected an error for {value:?}"
             );
         }
     }
 
     #[test]
-    fn parse_faer_method_validates_inputs() {
-        assert_eq!(parse_faer_method(None, None).unwrap(), FaerMethod::Simplicial);
+    fn parse_iterative_method_validates_inputs() {
+        assert_eq!(parse_iterative_method(None).unwrap(), IterativeMethod::Auto);
+        assert_eq!(parse_iterative_method(Some("auto")).unwrap(), IterativeMethod::Auto);
+        assert_eq!(parse_iterative_method(Some("PCG-AMG")).unwrap(), IterativeMethod::PcgAmg);
+        assert_eq!(parse_iterative_method(Some("pcg-block-jacobi")).unwrap(), IterativeMethod::PcgBlockJacobi);
+        assert_eq!(parse_iterative_method(Some("pcg-ssor")).unwrap(), IterativeMethod::PcgSsor);
+        assert_eq!(parse_iterative_method(Some("gmres-ilut")).unwrap(), IterativeMethod::GmresIlut);
+        assert_eq!(parse_iterative_method(Some("bicgstab-ilu0")).unwrap(), IterativeMethod::BiCgStabIlu0);
         assert_eq!(
-            parse_faer_method(None, Some(1.0)).err(),
-            Some("faer-flop-ratio requires --faer-method auto")
-        );
-        assert_eq!(
-            parse_faer_method(Some("auto"), None).unwrap(),
-            FaerMethod::Auto {
-                flop_ratio_threshold: FaerMethod::DEFAULT_FLOP_RATIO_THRESHOLD,
-            }
-        );
-        assert_eq!(
-            parse_faer_method(Some("AUTO"), Some(2.5)).unwrap(),
-            FaerMethod::Auto { flop_ratio_threshold: 2.5 }
-        );
-        assert_eq!(parse_faer_method(Some("simplicial"), None).unwrap(), FaerMethod::Simplicial);
-        assert_eq!(parse_faer_method(Some("supernodal"), None).unwrap(), FaerMethod::Supernodal);
-        assert_eq!(
-            parse_faer_method(Some("simplicial"), Some(1.0)).err(),
-            Some("faer-flop-ratio requires --faer-method auto")
-        );
-        assert_eq!(
-            parse_faer_method(Some("supernodal"), Some(1.0)).err(),
-            Some("faer-flop-ratio requires --faer-method auto")
-        );
-        assert_eq!(
-            parse_faer_method(Some("auto"), Some(-0.1)).err(),
-            Some("faer-flop-ratio must be finite and nonnegative")
-        );
-        assert_eq!(
-            parse_faer_method(Some("auto"), Some(f64::NAN)).err(),
-            Some("faer-flop-ratio must be finite and nonnegative")
-        );
-        assert_eq!(
-            parse_faer_method(Some("auto"), Some(f64::INFINITY)).err(),
-            Some("faer-flop-ratio must be finite and nonnegative")
-        );
-        assert_eq!(
-            parse_faer_method(Some("other"), None).err(),
-            Some("faer-method must be one of: auto, simplicial, supernodal")
+            parse_iterative_method(Some("other")).err(),
+            Some("iterative-method must be one of: auto, pcg-amg, pcg-block-jacobi, pcg-ssor, gmres-ilut, bicgstab-ilu0")
         );
     }
 
@@ -866,10 +832,11 @@ mod tests {
     #[test]
     fn finish_on_memory_error_clears_partial_runs() {
         let mut stats = StatsLinSol::new();
-        stats.main.solver = format!("{}", Genie::Faer);
+        stats.main.solver = format!("{}", Genie::Iterative);
         stats.main.solved = true;
-        stats.output.faer_effective_method = "Supernodal".to_string();
-        stats.output.faer_flop_ratio = 2.0;
+        stats.output.iterative_method = "Gmres(50) + Ilut".to_string();
+        stats.output.iterative_iterations = 12;
+        stats.output.iterative_rel_residual = 1e-13;
         stats.time_nanoseconds.initialize = 10;
         stats.time_nanoseconds.preprocess = 20;
         stats.time_nanoseconds.solve = 30;
@@ -885,9 +852,10 @@ mod tests {
         assert!(!stats.main.solved);
         assert!(stats.main.out_of_memory);
         assert_eq!(stats.main.error_from_solver.as_deref(), Some("not enough memory"));
-        assert_eq!(stats.main.solver, "FAER");
-        assert!(stats.output.faer_effective_method.is_empty());
-        assert_eq!(stats.output.faer_flop_ratio, 0.0);
+        assert_eq!(stats.main.solver, "ITERATIVE");
+        assert!(stats.output.iterative_method.is_empty());
+        assert_eq!(stats.output.iterative_iterations, 0);
+        assert_eq!(stats.output.iterative_rel_residual, 0.0);
         assert_eq!(stats.time_nanoseconds.total_ifs, 0);
         assert!(stats.time_nanoseconds.initialize_array.is_empty());
         assert!(stats.time_nanoseconds.preprocess_array.is_empty());

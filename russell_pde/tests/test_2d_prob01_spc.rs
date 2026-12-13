@@ -14,11 +14,11 @@ fn test_2d_prob01_spc() -> Result<(), StrError> {
     ] {
         let (nn, tol) = *nn_tol;
         // SPS
-        run_spc(true, false, nn, tol, Genie::Faer)?;
-        run_spc(false, false, nn, tol, Genie::Faer)?;
+        run_spc(true, false, nn, tol, Genie::Iterative)?;
+        run_spc(false, false, nn, tol, Genie::Iterative)?;
         // LMM
-        run_spc(true, true, nn, tol, Genie::Faer)?;
-        run_spc(false, true, nn, tol, Genie::Faer)?;
+        run_spc(true, true, nn, tol, Genie::Iterative)?;
+        run_spc(false, true, nn, tol, Genie::Iterative)?;
     }
     Ok(())
 }
@@ -31,11 +31,11 @@ fn test_2d_prob01_spc_map() -> Result<(), StrError> {
     ] {
         let (nn, tol) = *nn_tol;
         // SPS
-        run_spc_map(true, false, nn, tol, Genie::Faer)?;
-        run_spc_map(false, false, nn, tol, Genie::Faer)?;
+        run_spc_map(true, false, nn, tol, Genie::Iterative)?;
+        run_spc_map(false, false, nn, tol, Genie::Iterative)?;
         // LMM
-        run_spc_map(true, true, nn, tol, Genie::Faer)?;
-        run_spc_map(false, true, nn, tol, Genie::Faer)?;
+        run_spc_map(true, true, nn, tol, Genie::Iterative)?;
+        run_spc_map(false, true, nn, tol, Genie::Iterative)?;
     }
     Ok(())
 }

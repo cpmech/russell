@@ -52,7 +52,7 @@ This library implements tools for handling sparse matrices and functions to solv
 
 | Backend | Kind | Availability | Notes |
 |---|---|---|---|
-| **Iterative** | Krylov + AMG / ILUTP | Pure Rust, always available | The default backend (via `algebra_linear::iterative`); `IterativeMethod` selects `PCG + SA-AMG`, `GMRES(50) + ILUTP`, or `BiCGSTAB + ILU(0)` |
+| **Iterative** | Krylov + AMG / ILUTP / RAS | Pure Rust, always available | The default backend (via `algebra_linear::iterative`); `Auto` selects dense LU (`n <= 256`), `AutoSpd`, or `AutoGeneral`, and `IterativeMethod` overrides with explicit presets |
 | [**UMFPACK**](https://github.com/DrTimothyAldenDavis/SuiteSparse) | Unsymmetric multifrontal LU | `umfpack` feature | Recommended for general sequential use |
 | [**MUMPS**](https://mumps-solver.org) | Multifrontal LU | `mumps` feature | Very large systems; supports multithreaded execution |
 
@@ -305,7 +305,9 @@ Useful options:
 | `--cpu-affinity <list or none>` | Pin to Linux CPUs (e.g. `0-7`) or disable pinning; overrides the auto plan |
 | `--no-auto-config` | Disable automatic CPU detection and pinning |
 | `--iterative-method` | Iterative strategy: `auto`, `pcg-amg`, `pcg-block-jacobi`, `pcg-ssor`, `gmres-ilut`, or `bicgstab-ilu0` |
-| `--iterative-rel-tol <f>` | Relative residual tolerance for the Iterative solver (default `1e-12`) |
+| `--iterative-rel-tol <f>` | Relative residual tolerance for the Iterative solver (default `1e-8`) |
+| `--iterative-block-size <n>` | Nodal DOF block size for Iterative `BlockJacobi` / `SA-AMG` (default `1`) |
+| `--iterative-equilibrate` | Enable diagonal/Ruiz matrix equilibration for the Iterative solver |
 | `-r, --nrun <n>` | Number of runs; timing statistics are averaged |
 | `--time-guard <seconds>` | Abort each run after this many seconds; every repetition gets its own budget. Default `200`; `0` disables it |
 | `--information` | Read the matrix, print its metadata, and exit |

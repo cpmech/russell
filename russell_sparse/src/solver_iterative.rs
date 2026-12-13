@@ -88,9 +88,9 @@ pub(crate) fn resolve_iterative_config(params: &LinSolParams, symmetric_full: bo
     let (base, label) = match params.iterative_method {
         IterativeMethod::Auto => {
             if use_spd {
-                (Config::spd(bs), "Pcg+Amg")
+                (Config::auto_spd(), "AutoSpd")
             } else {
-                (Config::general(), "Gmres+Ilut")
+                (Config::auto_general(), "AutoGeneral")
             }
         }
         IterativeMethod::PcgAmg => (Config::pcg_amg(bs), "Pcg+Amg"),
@@ -118,14 +118,18 @@ pub(crate) fn resolve_iterative_config(params: &LinSolParams, symmetric_full: bo
 /// # Supported parameters
 ///
 /// * `positive_definite`: when `true` on a `Sym::YesFull` matrix and `iterative_method` is
-///   `Auto`, selects `PCG + SA-AMG`; otherwise `Auto` selects `GMRES(50) + ILUTP`.
+///   `Auto`, selects `AutoSpd` (`PCG` + block-aware `SA-AMG` with automatic block-size
+///   detection); otherwise `Auto` selects `AutoGeneral` (profile-driven equilibration,
+///   `MC64`-lite/`RCM` ordering, `GMRES`/`FGMRES` with `ILUTP` or parallel `RAS`).
+///   Systems with `n <= 256` under `Auto` use dense LAPACK LU (`dgetrf`).
 /// * `iterative_method`: overrides the Krylov + preconditioner preset (`Auto`, `PcgAmg`,
 ///   `PcgBlockJacobi`, `PcgSsor`, `GmresIlut`, or `BiCgStabIlu0`).
-/// * `iterative_rel_tol`: relative residual tolerance (default `1e-12`).
+/// * `iterative_rel_tol`: relative residual tolerance (default `1e-8`).
 /// * `iterative_max_iterations`: iteration cap (`0` lets `algebra_linear` choose automatically).
-/// * `iterative_block_size`: nodal DOF block size for `BlockJacobi` and `SA-AMG` (default `1`).
-/// * `iterative_equilibrate` / `scaling`: enables symmetric diagonal scaling (`PCG`) or
-///   3-pass Ruiz equilibration (`GMRES`/`BiCGSTAB`).
+/// * `iterative_block_size`: nodal DOF block size for explicit `BlockJacobi` and `SA-AMG`
+///   presets (default `1`; `AutoSpd` detects the block size automatically).
+/// * `iterative_equilibrate` / `scaling`: forces symmetric diagonal scaling (`PCG`) or
+///   Ruiz equilibration (`GMRES`/`BiCGSTAB`) even when automatic profiling would skip it.
 /// * `compute_determinant`: not available; `preprocess` returns an error.
 /// * `compute_error_estimates` and `compute_condition_numbers`: not available;
 ///   the corresponding statistics stay zero.
@@ -703,11 +707,11 @@ mod tests {
         let mut x = Vector::new(n);
         solver.solve(&mut x, &rhs, false).unwrap();
         let expected = Vector::filled(n, 1.0);
-        vec_approx_eq(&x, &expected, 1e-10);
+        vec_approx_eq(&x, &expected, 1e-7);
 
         let mut stats = StatsLinSol::new();
         solver.update_stats(&mut stats);
-        assert_eq!(stats.output.iterative_method, "Pcg+Amg");
+        assert_eq!(stats.output.iterative_method, "AutoSpd");
         assert!(stats.output.iterative_iterations > 0);
     }
 }

@@ -29,6 +29,3 @@ type_complexity = "allow"        # allow deeply nested array types (index maps)
 [profile.release]
 lto = true
 codegen-units = 1
-
-[patch.crates-io]
-algebra_linear = { path = "../algebra_linear" }

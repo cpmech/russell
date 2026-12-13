@@ -57,11 +57,9 @@ void complex_solver_umfpack_drop(struct InterfaceComplexUMFPACK *solver) {
 
     if (solver->symbolic != NULL) {
         umfpack_zi_free_symbolic(&solver->symbolic);
-        free(solver->symbolic);
     }
     if (solver->numeric != NULL) {
         umfpack_zi_free_numeric(&solver->numeric);
-        free(solver->numeric);
     }
 
     free(solver);
@@ -161,10 +159,13 @@ int32_t complex_solver_umfpack_factorize(struct InterfaceComplexUMFPACK *solver,
         return ERROR_NEED_INITIALIZATION;
     }
 
-    if (solver->factorization_completed == C_TRUE) {
+    if (solver->numeric != NULL) {
         // free the previous numeric to avoid memory leak
         umfpack_zi_free_numeric(&solver->numeric);
     }
+
+    solver->factorization_completed = C_FALSE;
+    set_complex_umfpack_verbose(solver, verbose);
 
     // perform numeric factorization
     int code = umfpack_zi_numeric(col_pointers,
@@ -188,7 +189,7 @@ int32_t complex_solver_umfpack_factorize(struct InterfaceComplexUMFPACK *solver,
     *rcond_estimate = solver->info[UMFPACK_RCOND];
 
     // compute determinant
-    if (compute_determinant == C_TRUE) {
+    if (code == UMFPACK_OK && compute_determinant == C_TRUE) {
         code = umfpack_zi_get_determinant(determinant_coefficient_real,
                                           determinant_coefficient_imag,
                                           determinant_exponent,
@@ -200,7 +201,9 @@ int32_t complex_solver_umfpack_factorize(struct InterfaceComplexUMFPACK *solver,
         *determinant_exponent = 0.0;
     }
 
-    solver->factorization_completed = C_TRUE;
+    if (code == UMFPACK_OK) {
+        solver->factorization_completed = C_TRUE;
+    }
 
     return code;
 }

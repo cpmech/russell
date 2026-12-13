@@ -239,7 +239,7 @@ impl LinSolTrait for SolverUMFPACK {
             if mat.symmetric != self.initialized_sym {
                 return Err("subsequent factorizations must use the same matrix (symmetric differs)");
             }
-            if mat.nrow != self.initialized_ndim {
+            if mat.nrow != self.initialized_ndim || mat.ncol != self.initialized_ndim {
                 return Err("subsequent factorizations must use the same matrix (ndim differs)");
             }
             if mat.nnz != self.initialized_nnz {
@@ -269,7 +269,13 @@ impl LinSolTrait for SolverUMFPACK {
         let csc = self.csc.as_ref().unwrap();
 
         // parameters
-        let par = if let Some(p) = params { p } else { LinSolParams::new() };
+        let par = if let Some(p) = params {
+            p
+        } else if self.initialized {
+            self.initialized_params
+        } else {
+            LinSolParams::new()
+        };
 
         // input parameters
         let ordering = umfpack_ordering(par.ordering);
@@ -308,6 +314,7 @@ impl LinSolTrait for SolverUMFPACK {
         }
 
         // call factorize
+        self.factorized = false;
         self.stopwatch.reset();
         unsafe {
             let status = solver_umfpack_factorize(
@@ -346,15 +353,12 @@ impl LinSolTrait for SolverUMFPACK {
     ///
     /// # Output
     ///
-    /// * `x` -- the vector of unknown values with dimension equal to mat.nrow
+    /// * `x` -- the vector of unknown values with dimension equal to the matrix dimension
     ///
     /// # Input
     ///
-    /// * `mat` -- the coefficient matrix A; it must be square and, if symmetric, [Sym::YesFull].
-    /// * `rhs` -- the right-hand side vector with know values an dimension equal to mat.nrow
+    /// * `rhs` -- the right-hand side vector with known values and dimension equal to the matrix dimension
     /// * `verbose` -- shows messages
-    ///
-    /// **Warning:** the matrix must be same one used in `preprocess`.
     fn solve(&mut self, x: &mut Vector, rhs: &Vector, verbose: bool) -> Result<(), StrError> {
         // check
         if !self.factorized {
@@ -469,7 +473,7 @@ pub(crate) fn umfpack_ordering(ordering: Ordering) -> i32 {
         Ordering::Best => UMFPACK_ORDERING_BEST,
         Ordering::BtfColamd => UMFPACK_DEFAULT_ORDERING,
         Ordering::Cholmod => UMFPACK_ORDERING_CHOLMOD,
-        Ordering::Colamd => UMFPACK_ORDERING_CHOLMOD,
+        Ordering::Colamd => UMFPACK_DEFAULT_ORDERING,
         Ordering::Metis => UMFPACK_ORDERING_METIS,
         Ordering::No => UMFPACK_ORDERING_NONE,
         Ordering::Pord => UMFPACK_DEFAULT_ORDERING,
@@ -608,8 +612,33 @@ mod tests {
         let det = solver.determinant_coefficient * f64::powf(10.0, solver.determinant_exponent);
         approx_eq(det, 114.0, 1e-13);
 
-        // calling preprocess again works
+        // calling preprocess again with None preserves initial params (including compute_determinant)
         solver.preprocess(&coo, None).unwrap();
+        let det_again = solver.determinant_coefficient * f64::powf(10.0, solver.determinant_exponent);
+        approx_eq(det_again, 114.0, 1e-13);
+    }
+
+    #[test]
+    fn failed_refactorization_clears_factorized_flag() {
+        let mut solver = SolverUMFPACK::new().unwrap();
+        let mut coo = CooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        coo.put(0, 0, 2.0).unwrap();
+        coo.put(1, 1, 5.0).unwrap();
+        solver.preprocess(&coo, None).unwrap();
+        assert!(solver.factorized);
+
+        let mut singular = CooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        singular.put(0, 0, 2.0).unwrap();
+        singular.put(1, 1, 0.0).unwrap();
+        assert_eq!(solver.preprocess(&singular, None), Err("Error(1): Matrix is singular"));
+        assert!(!solver.factorized);
+
+        let rhs = Vector::from(&[1.0, 2.0]);
+        let mut x = Vector::new(2);
+        assert_eq!(
+            solver.solve(&mut x, &rhs, false),
+            Err("the function preprocess must be called before solve")
+        );
     }
 
     #[test]
@@ -758,8 +787,9 @@ mod tests {
         assert_eq!(umfpack_ordering(Ordering::Amf), UMFPACK_DEFAULT_ORDERING);
         assert_eq!(umfpack_ordering(Ordering::Auto), UMFPACK_DEFAULT_ORDERING);
         assert_eq!(umfpack_ordering(Ordering::Best), UMFPACK_ORDERING_BEST);
+        assert_eq!(umfpack_ordering(Ordering::BtfColamd), UMFPACK_DEFAULT_ORDERING);
         assert_eq!(umfpack_ordering(Ordering::Cholmod), UMFPACK_ORDERING_CHOLMOD);
-        assert_eq!(umfpack_ordering(Ordering::Colamd), UMFPACK_ORDERING_CHOLMOD);
+        assert_eq!(umfpack_ordering(Ordering::Colamd), UMFPACK_DEFAULT_ORDERING);
         assert_eq!(umfpack_ordering(Ordering::Metis), UMFPACK_ORDERING_METIS);
         assert_eq!(umfpack_ordering(Ordering::No), UMFPACK_ORDERING_NONE);
         assert_eq!(umfpack_ordering(Ordering::Pord), UMFPACK_DEFAULT_ORDERING);

@@ -69,13 +69,9 @@ This library implements three storage formats for sparse matrices:
 * CSC: Compressed Sparse Column matrix
 * CSR: Compressed Sparse Row matrix
 
-Additionally, to unify the handling of the above sparse matrix data structures, this library implements:
-
-* SparseMatrix: Either a COO, CSC, or CSR matrix
-
 The COO matrix is the best when we need to update the values of the matrix because it has easy access to the triples (i, j, aij). For instance, the repetitive access is the primary use case for codes based on the finite element method (FEM) for approximating partial differential equations. Moreover, the COO matrix allows storing duplicate entries; for example, the triple `(0, 0, 123.0)` can be stored as two triples `(0, 0, 100.0)` and `(0, 0, 23.0)`. Again, this is the primary need for FEM codes because of the so-called assembly process where elements add to the same positions in the "global stiffness" matrix. Nonetheless, the duplicate entries must be summed up at some stage for the linear solver (e.g., MUMPS, UMFPACK). These linear solvers also use the more memory-efficient storage formats CSC and CSR. See the [russell_sparse documentation](https://docs.rs/russell_sparse) for further information.
 
-This library also provides functions to read and write Matrix Market files containing (huge) sparse matrices that can be used in performance benchmarking or other studies. The [read_matrix_market()] function reads a Matrix Market file and returns a [CooMatrix]. To write a Matrix Market file, we can use the function [write_matrix_market()], which takes a [SparseMatrix] and, thus, automatically converts COO to CSC or COO to CSR, also performing the sum of duplicates. The `write_matrix_market` also writes an SMAT file (almost like the Matrix Market format) without the header and with zero-based indices. The SMAT file can be given to the fantastic [Vismatrix](https://github.com/cpmech/vismatrix) tool to visualize the sparse matrix structure and values interactively; see the example below.
+This library also provides functions to read and write Matrix Market files containing (huge) sparse matrices that can be used in performance benchmarking or other studies. The `read_matrix_market()` function reads a Matrix Market file and returns a `CooMatrix` or `ComplexCooMatrix`. To write a Matrix Market file, convert a COO matrix to `CscMatrix` (summing any duplicates) and call `CscMatrix::write_matrix_market()` (or `ComplexCscMatrix::write_matrix_market()`). The `write_matrix_market` method also writes an SMAT file (almost like the Matrix Market format) without the header and with zero-based indices. The SMAT file can be given to the fantastic [Vismatrix](https://github.com/cpmech/vismatrix) tool to visualize the sparse matrix structure and values interactively; see the example below.
 
 ![readme-vismatrix](https://raw.githubusercontent.com/cpmech/russell/main/russell_sparse/data/figures/readme-vismatrix.png)
 
@@ -118,7 +114,7 @@ $RUSSELL_LOCAL_PREFIX/include/umfpack     $RUSSELL_LOCAL_PREFIX/lib/umfpack
 $RUSSELL_LOCAL_PREFIX/include/mumps       $RUSSELL_LOCAL_PREFIX/lib/mumps
 ```
 
-A prefix that is set but does not contain UMFPACK produces a build warning and the system fallback; a missing MUMPS install fails the build naming the path it expected. The directory of the selected UMFPACK must also be reachable by the dynamic loader at run time, since the two SuiteSparse builds share the `libsolver.so.6` soname.
+A prefix that is set but does not contain UMFPACK produces a build warning and the system fallback; a missing MUMPS install fails the build naming the path it expected. The directory of the selected UMFPACK must also be reachable by the dynamic loader at run time, since the two SuiteSparse builds share the `libumfpack.so.6` soname.
 
 The [main README file](https://github.com/cpmech/russell) has the installation steps for each platform.
 
@@ -126,7 +122,7 @@ The [main README file](https://github.com/cpmech/russell) has the installation s
 
 ### WebAssembly
 
-With the default features (Iterative solver, no external libraries) the crate builds for `wasm32-unknown-unknown` and `wasm32-wasip1`. On the browser target the Matrix Market and JSON file helpers compile but return errors, since there is no filesystem; WASI provides one when the runtime preopens a directory. A smoke test preprocesses and solves a small system on the browser target, where there is neither a clock nor a filesystem, so the Iterative path is exercised there rather than only compiled.
+With the default features (Iterative solver, no external libraries) the crate builds for `wasm32-unknown-unknown` and `wasm32-wasip1`. On the browser target the Matrix Market and JSON file helpers compile but return errors, since there is no filesystem; WASI provides one when the runtime preopens a directory. A smoke test preprocesses and solves a small system on the browser target, where there is no `std::time::Instant` (timers use `web-time`) and no filesystem, so the Iterative path is exercised there rather than only compiled.
 
 ## 🌟 Examples
 
@@ -243,6 +239,9 @@ directory contains command-line tools for testing and comparing the sparse solve
 |---|---|
 | `solve_matrix_market` | Solves one Matrix Market system with a selected backend and writes JSON statistics |
 | `xtract_matrix_market` | Reads a directory of result JSON files and prints a solver comparison table |
+| `xcompare_matrix_market` | Compares solver times across CPU-labeled result directories and reports speedup statistics |
+| `machine_info` | Exports OS, GPU, CPU, CPU-topology, memory, and solver-library versions |
+| `mem_check` | Minimal binary used with Valgrind to check for memory leaks in the C wrappers |
 | `run_solve_matrix_market.bash` | Runs the benchmark suite over the standard matrix set, one result per matrix and solver |
 
 ### Matrix Market assets
@@ -358,7 +357,7 @@ directories and reports speedup statistics:
 
 ```bash
 cargo run --release --bin xcompare_matrix_market -- \
-  ~/07-Storage/benchmark-sparse/arch
+  /path/to/benchmark-sparse/arch
 ```
 
 The path may be a base name (`.../arch`), one CPU directory (`.../arch-i7`), or
@@ -466,6 +465,7 @@ pinning.
 * The `c_code` directory contains a thin wrapper to the sparse solvers (MUMPS, UMFPACK)
 * The `build.rs` file uses the crate `cc` to build the C-wrappers
 * The `zscripts` directory also contains the following:
+    * `download-matrix-market.bash`: Downloads sample Matrix Market matrices
     * `memcheck.bash`: Checks for memory leaks on the C-code using Valgrind
-    * `run-examples`: Runs all examples in the `examples` directory
-    * `run-solve-matrix-market.bash`: Runs the solve-matrix-market tool from the `bin` directory
+    * `run-examples.bash`: Runs all examples in the `examples` directory
+* The `src/bin/run_solve_matrix_market.bash` script runs the `solve_matrix_market` tool over the standard matrix set

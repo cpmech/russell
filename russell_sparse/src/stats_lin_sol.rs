@@ -1,7 +1,7 @@
 use super::{StatsLinSolMUMPS, VerifyLinSys};
 use crate::{NumCooMatrix, StrError};
 use num_traits::{Num, NumCast};
-use russell_lab::{Complex64, format_nanoseconds, get_num_threads, using_intel_mkl};
+use russell_lab::{Complex64, format_nanoseconds, get_num_threads, using_intel_mkl, using_open_blas};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::any::TypeId;
@@ -59,7 +59,7 @@ pub struct StatsLinSolMatrix {
     /// Number of stored non-zero values, counting duplicates
     pub nnz: usize,
 
-    /// Number of non-zero values after summing duplicates (the pattern entries reported by the SuiteSparse Matrix Collection)
+    /// Number of full-matrix entries after mirroring triangular storage (the pattern entries reported by the SuiteSparse Matrix Collection)
     pub nnz_actual: usize,
 
     /// Indicates whether the matrix holds complex values
@@ -242,7 +242,7 @@ impl StatsLinSol {
                 platform: "Russell".to_string(),
                 blas_lib: if using_intel_mkl() {
                     "Intel MKL".to_string()
-                } else if cfg!(feature = "open_blas") {
+                } else if using_open_blas() {
                     "OpenBLAS".to_string()
                 } else {
                     "Native".to_string()

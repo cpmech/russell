@@ -26,7 +26,7 @@ fn main() -> Result<(), StrError> {
 
     // solve (single-use convenience)
     let mut x = ComplexVector::new(ndim);
-    ComplexLinSolver::compute(Genie::Umfpack, &mut x, &mat, &rhs, None)?;
+    ComplexLinSolver::compute(Genie::Iterative, &mut x, &mat, &rhs, None)?;
     println!("x =\n{}", x);
 
     let correct = &[cpx!(1.0, 1.0), cpx!(2.0, -2.0), cpx!(3.0, 3.0)];

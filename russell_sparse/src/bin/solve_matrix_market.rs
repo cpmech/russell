@@ -102,7 +102,7 @@ struct Options {
     ///
     /// If more than one run:
     /// * The total time (initialize + preprocess + solve) field will hold the average value
-    /// * The total time array will hold each individually result
+    /// * The total time array will hold each individual result
     /// * The error fields will hold the maximum error among runs
     #[structopt(short = "r", long, default_value = "1")]
     nrun: u32,

@@ -13,7 +13,7 @@
 //!
 //! # Introduction
 //!
-//! This crate implements three storage formats for sparse matrices (see the figure below):
+//! This crate implements three storage formats for sparse matrices:
 //!
 //! * [NumCooMatrix] (COO) -- COOrdinates matrix, also known as a sparse triplet.
 //! * [NumCscMatrix] (CSC) -- Compressed Sparse Column matrix
@@ -34,10 +34,10 @@
 //!
 //! The three individual sparse matrix structures ([CooMatrix], [CscMatrix], and [CsrMatrix]) have functions to calculate the (sparse) matrix-vector product, which, albeit not computer optimized, are convenient for checking the solution to the linear problem A * x = b (see also the VerifyLinSys structure).
 //!
-//! We call the actual linear system solver implementations [Genie] because they work like "magic" after being "wrapped" via a C-interface. Note that these fantastic solvers are implemented in Fortran and C. You may easily access the linear solvers directly via the following structures:
+//! We call the actual linear system solver implementations [Genie]. The default [SolverIterative] backend is pure Rust, while the optional MUMPS and UMFPACK backends are implemented in Fortran and C and wrapped via a C interface. You may easily access the linear solvers directly via the following structures:
 //!
 //! * [SolverIterative] -- pure-Rust iterative solver (Krylov + SA-AMG / ILUTP) from `algebra_linear` (always available)
-//! * **SolverMUMPS** (optional) -- thin wrapper to the MUMPS solver
+//! * `SolverMUMPS` (optional, behind the `mumps` feature) -- thin wrapper to the MUMPS solver
 //! * `SolverUMFPACK` (optional, behind the `umfpack` feature) -- thin wrapper to the UMFPACK solver
 //!
 //! This library also provides a unifying Trait called [LinSolTrait], which the above structures implement. In addition, the [LinSolver] structure holds a "pointer" to one of the above structures and is a more convenient way to use the linear solvers in generic codes when we need to switch from solver to solver (e.g., for benchmarking). After allocating a [LinSolver], if needed, we can access the actual implementations (interfaces/thin wrappers) via the [LinSolver::actual] data member.
@@ -61,13 +61,13 @@
 //!
 //! The linear solvers have numerous configuration parameters; however, we can use the default parameters initially. The configuration parameters are collected in the [LinSolParams] structure, which is an input to the [LinSolTrait::preprocess()]. The parameters include options such as [Ordering] and [Scaling].
 //!
-//! This library also provides functions to read and write Matrix Market files containing (huge) sparse matrices that can be used in performance benchmarking or other studies. The [read_matrix_market()] function reads a Matrix Market file and returns a [CooMatrix]. To write a Matrix Market file, we can use [CscMatrix::write_matrix_market()] (and similar), which automatically converts COO to CSC or COO to CSR, also performing the sum of duplicates. The `write_matrix_market` can also write an SMAT file (almost like the Matrix Market format) without the header and with zero-based indices. The SMAT file can be given to the fantastic [Vismatrix](https://github.com/cpmech/vismatrix) tool to visualize the sparse matrix structure and values interactively; see the example below.
+//! This library also provides functions to read and write Matrix Market files containing (huge) sparse matrices that can be used in performance benchmarking or other studies. The [read_matrix_market()] function reads a Matrix Market file and returns a [CooMatrix] or [ComplexCooMatrix]. To write a Matrix Market file, convert a COO matrix to [CscMatrix] (summing any duplicates) and call [CscMatrix::write_matrix_market()] (or [ComplexCscMatrix::write_matrix_market()]). The `write_matrix_market` method can also write an SMAT file (almost like the Matrix Market format) without the header and with zero-based indices. The SMAT file can be given to the fantastic [Vismatrix](https://github.com/cpmech/vismatrix) tool to visualize the sparse matrix structure and values interactively; see the example below.
 //!
 //! ![doc-example-vismatrix](https://raw.githubusercontent.com/cpmech/russell/main/russell_sparse/data/figures/doc-example-vismatrix.png)
 //!
 //! # Examples
 //!
-//! ## Create CSR matrix from COO
+//! ## Create CSC matrix from COO
 //!
 //! ```
 //! use russell_sparse::prelude::*;

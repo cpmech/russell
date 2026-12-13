@@ -254,7 +254,7 @@ impl ComplexLinSolTrait for ComplexSolverUMFPACK {
             if mat.symmetric != self.initialized_sym {
                 return Err("subsequent factorizations must use the same matrix (symmetric differs)");
             }
-            if mat.nrow != self.initialized_ndim {
+            if mat.nrow != self.initialized_ndim || mat.ncol != self.initialized_ndim {
                 return Err("subsequent factorizations must use the same matrix (ndim differs)");
             }
             if mat.nnz != self.initialized_nnz {
@@ -284,7 +284,13 @@ impl ComplexLinSolTrait for ComplexSolverUMFPACK {
         let csc = self.csc.as_ref().unwrap();
 
         // parameters
-        let par = if let Some(p) = params { p } else { LinSolParams::new() };
+        let par = if let Some(p) = params {
+            p
+        } else if self.initialized {
+            self.initialized_params
+        } else {
+            LinSolParams::new()
+        };
 
         // input parameters
         let ordering = umfpack_ordering(par.ordering);
@@ -323,6 +329,7 @@ impl ComplexLinSolTrait for ComplexSolverUMFPACK {
         }
 
         // call factorize
+        self.factorized = false;
         self.stopwatch.reset();
         unsafe {
             let status = complex_solver_umfpack_factorize(
@@ -362,15 +369,12 @@ impl ComplexLinSolTrait for ComplexSolverUMFPACK {
     ///
     /// # Output
     ///
-    /// * `x` -- the vector of unknown values with dimension equal to mat.nrow
+    /// * `x` -- the vector of unknown values with dimension equal to the matrix dimension
     ///
     /// # Input
     ///
-    /// * `mat` -- the coefficient matrix A; it must be square and, if symmetric, [Sym::YesFull].
-    /// * `rhs` -- the right-hand side vector with know values an dimension equal to mat.nrow
+    /// * `rhs` -- the right-hand side vector with known values and dimension equal to the matrix dimension
     /// * `verbose` -- shows messages
-    ///
-    /// **Warning:** the matrix must be same one used in `preprocess`.
     fn solve(&mut self, x: &mut ComplexVector, rhs: &ComplexVector, verbose: bool) -> Result<(), StrError> {
         // check
         if !self.factorized {
@@ -545,8 +549,34 @@ mod tests {
         let det = m * f64::powf(10.0, solver.determinant_exponent);
         complex_approx_eq(det, cpx!(6.0, 10.0), 1e-14);
 
-        // calling preprocess again works (no determinant check since compute_determinant is false)
+        // calling preprocess again with None preserves initial params (including compute_determinant)
         solver.preprocess(&coo, None).unwrap();
+        let m_again = cpx!(solver.determinant_coefficient_real, solver.determinant_coefficient_imag);
+        let det_again = m_again * f64::powf(10.0, solver.determinant_exponent);
+        complex_approx_eq(det_again, cpx!(6.0, 10.0), 1e-14);
+    }
+
+    #[test]
+    fn failed_refactorization_clears_factorized_flag() {
+        let mut solver = ComplexSolverUMFPACK::new().unwrap();
+        let mut coo = ComplexCooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        coo.put(0, 0, cpx!(2.0, 0.0)).unwrap();
+        coo.put(1, 1, cpx!(0.0, 5.0)).unwrap();
+        solver.preprocess(&coo, None).unwrap();
+        assert!(solver.factorized);
+
+        let mut singular = ComplexCooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        singular.put(0, 0, cpx!(2.0, 0.0)).unwrap();
+        singular.put(1, 1, cpx!(0.0, 0.0)).unwrap();
+        assert_eq!(solver.preprocess(&singular, None), Err("Error(1): Matrix is singular"));
+        assert!(!solver.factorized);
+
+        let rhs = ComplexVector::from(&[cpx!(1.0, 0.0), cpx!(2.0, 0.0)]);
+        let mut x = ComplexVector::new(2);
+        assert_eq!(
+            solver.solve(&mut x, &rhs, false),
+            Err("the function preprocess must be called before solve")
+        );
     }
 
     #[test]

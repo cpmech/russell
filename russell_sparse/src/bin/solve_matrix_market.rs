@@ -82,6 +82,14 @@ struct Options {
     #[structopt(long)]
     iterative_rel_tol: Option<f64>,
 
+    /// Nodal DOF block size for Iterative `BlockJacobi` / `SA-AMG` (default `1`; use `3` for 3D elasticity)
+    #[structopt(long)]
+    iterative_block_size: Option<usize>,
+
+    /// Enables diagonal/Ruiz matrix equilibration for the Iterative solver
+    #[structopt(long)]
+    iterative_equilibrate: bool,
+
     /// Writes vismatrix file
     #[structopt(long)]
     vismatrix: bool,
@@ -230,6 +238,13 @@ fn main() -> Result<(), String> {
         }
         params.iterative_rel_tol = rel_tol;
     }
+    if let Some(bs) = opt.iterative_block_size {
+        if bs == 0 {
+            return Err("iterative-block-size must be >= 1".to_string());
+        }
+        params.iterative_block_size = bs;
+    }
+    params.iterative_equilibrate = opt.iterative_equilibrate;
     params.compute_error_estimates = opt.error_estimates;
     params.compute_condition_numbers = opt.condition_numbers;
     params.verbose = opt.verbose;
@@ -609,6 +624,8 @@ mod tests {
             enforce_unsymmetric_strategy: false,
             iterative_method: None,
             iterative_rel_tol: None,
+            iterative_block_size: None,
+            iterative_equilibrate: false,
             vismatrix: false,
             hide_json: false,
             nrun: 1,

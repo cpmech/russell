@@ -320,7 +320,7 @@ impl Grid1d {
     ///
     /// # Panics
     ///
-    /// Panics if side is Ymin, Ymax, Zmin, or Zmax (invalid for 1D grids).
+    /// Panics if side is Ymin or Ymax (invalid for 1D grids).
     pub fn get_nodes_on_side(&self, side: Side) -> &[usize] {
         match side {
             Side::Xmin => &self.nodes_xmin,
@@ -354,7 +354,7 @@ impl Grid1d {
     ///
     /// # Notes
     ///
-    /// * The method uses a tolerance of 10·ε to account for floating-point precision
+    /// * The method uses a relative tolerance of `10·ε·max(1, |x|, |x_prev|)` to account for floating-point precision
     /// * For grids created with `new_uniform()`, this always returns `Some(dx)`
     /// * For CGL grids or arbitrary grids, this typically returns `None`
     pub fn get_dx(&self) -> Option<f64> {
@@ -365,8 +365,11 @@ impl Grid1d {
             if dx == f64::NEG_INFINITY {
                 dx = x - xl;
                 assert!(dx > 0.0);
-            } else if f64::abs(x - xl - dx) > 10.0 * f64::EPSILON {
-                return None; // non-uniform
+            } else {
+                let tol = 10.0 * f64::EPSILON * f64::max(1.0, f64::max(x.abs(), xl.abs()));
+                if f64::abs(x - xl - dx) > tol {
+                    return None; // non-uniform
+                }
             }
         }
         Some(dx)
@@ -601,9 +604,9 @@ mod tests {
         let result = grid.get_dx().unwrap();
         assert!((result - 5e5).abs() < 1e-9); // dx = 1e6 / 2 = 5e5
 
-        // Test grid that's almost uniform but has tiny differences beyond epsilon
+        // Test grid that's almost uniform but has tiny differences beyond scaled epsilon
         let mut xx = vec![0.0, 1.0, 2.0, 3.0];
-        xx[2] += 11.0 * f64::EPSILON; // Add small perturbation beyond epsilon
+        xx[2] += 25.0 * f64::EPSILON; // Beyond 10 * EPSILON * max(1, 2) = 20 * EPSILON
         let grid = Grid1d::new(&xx).unwrap();
         assert_eq!(grid.get_dx(), None); // Should detect as non-uniform
 
@@ -612,6 +615,11 @@ mod tests {
         xx[2] += f64::EPSILON / 2.0; // Add perturbation within epsilon tolerance
         let grid = Grid1d::new(&xx).unwrap();
         assert_eq!(grid.get_dx(), Some(1.0)); // Should still be uniform
+
+        // Uniform grid with large coordinates and non-power-of-two spacing
+        let grid = Grid1d::new_uniform(0.0, 100.0, 50).unwrap();
+        let dx = grid.get_dx().unwrap();
+        assert!((dx - 100.0 / 49.0).abs() < 1e-13);
     }
 
     #[test]

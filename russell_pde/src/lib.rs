@@ -80,7 +80,7 @@
 //!     let xmin = 0.0;
 //!     let xmax = 1.0;
 //!     let nx = 4;
-//!     let mut grid = Grid1d::new_uniform(xmin, xmax, nx)?;
+//!     let grid = Grid1d::new_uniform(xmin, xmax, nx)?;
 //!
 //!     // Essential BCs
 //!     let mut ebcs = EssentialBcs1d::new();

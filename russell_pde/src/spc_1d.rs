@@ -172,6 +172,7 @@ impl<'a> Spc1d<'a> {
     ///
     /// * `Ok(Spc1d)` - Successfully initialized solver
     /// * `Err` - If:
+    ///   * `xmax ≤ xmin` (or NaN)
     ///   * `nx` < 2
     ///   * Polynomial degree > 2048
     ///   * Periodic boundary conditions are specified
@@ -185,6 +186,9 @@ impl<'a> Spc1d<'a> {
     /// * Periodic boundary conditions are not supported and will return an error
     pub fn new(xmin: f64, xmax: f64, nx: usize, ebcs: EssentialBcs1d<'a>, nbcs: NaturalBcs1d<'a>, kx: f64) -> Result<Self, StrError> {
         // check
+        if xmax <= xmin || xmax.is_nan() || xmin.is_nan() {
+            return Err("xmax must be > xmin");
+        }
         if nx < 2 {
             return Err("nx must be ≥ 2");
         }
@@ -277,7 +281,9 @@ impl<'a> Spc1d<'a> {
         let (mut a_bar, a_check, mut f_bar) = self.get_vectors_sps(source);
 
         // initialize the right-hand side
-        kk_check.mat_vec_mul_update(&mut f_bar, -1.0, &a_check).unwrap(); // f̄ -= Ǩ ǎ
+        if let Some(kk_check) = kk_check {
+            kk_check.mat_vec_mul_update(&mut f_bar, -1.0, &a_check)?; // f̄ -= Ǩ ǎ
+        }
 
         // solve the linear system
         let mut solver = LinSolver::new(self.genie)?;
@@ -447,21 +453,25 @@ impl<'a> Spc1d<'a> {
     /// # Returns
     ///
     /// * `kk_bar` - K̄ matrix (unknown-unknown block)
-    /// * `kk_check` - Ǩ matrix (unknown-prescribed block)
+    /// * `kk_check` - Ǩ matrix (unknown-prescribed block), or `None` if no essential BCs
     ///
     /// # Notes
     ///
     /// * Uses spectral derivative matrices D⁽²⁾ for high-order accuracy
     /// * Matrix is generally dense due to spectral method
     /// * Includes domain mapping scaling from `[-1,1]` to `[xmin,xmax]`
-    pub fn get_matrices_sps(&self, alpha: f64, extra_nnz: usize) -> (CooMatrix, CooMatrix) {
+    pub fn get_matrices_sps(&self, alpha: f64, extra_nnz: usize) -> (CooMatrix, Option<CooMatrix>) {
         // allocate matrices
         let nu = self.equations.nu();
         let np = self.equations.np();
         let nx = self.grid.nx();
         let nnz_wcs = nx * nx; // worst-case scenario
         let mut kk_bar = CooMatrix::new(nu, nu, nnz_wcs + extra_nnz, Sym::No).unwrap();
-        let mut kk_check = CooMatrix::new(nu, np, nnz_wcs, Sym::No).unwrap();
+        let mut kk_check = if np == 0 {
+            None
+        } else {
+            Some(CooMatrix::new(nu, np, nnz_wcs, Sym::No).unwrap())
+        };
 
         // spectral derivative matrices
         let d1r = self.interp.get_dd1().unwrap();
@@ -473,14 +483,14 @@ impl<'a> Spc1d<'a> {
 
         // add terms to the coefficient matrix
         for &m in self.equations.unknown() {
-            if self.nbcs.enabled_m(m, &self.grid) {
+            if self.is_nbc_node(m) {
                 for n in 0..nx {
                     let mut val = 0.0;
-                    if m == 0 {
+                    if m == 0 && self.is_nbc_side(0) {
                         // Xmin
                         val += -self.mkx * d1r.get(m, n) * dr_dx; // -1 due to the normal pointing left
                     }
-                    if m == nx - 1 {
+                    if m == nx - 1 && self.is_nbc_side(1) {
                         // Xmax
                         val += self.mkx * d1r.get(m, n) * dr_dx;
                     }
@@ -548,14 +558,14 @@ impl<'a> Spc1d<'a> {
 
         // add terms to the coefficient matrix
         for m in 0..neq {
-            if self.nbcs.enabled_m(m, &self.grid) {
+            if self.is_nbc_node(m) {
                 for n in 0..nx {
                     let mut val = 0.0;
-                    if m == 0 {
+                    if m == 0 && self.is_nbc_side(0) {
                         // Xmin
                         val += -self.mkx * d1r.get(m, n) * dr_dx; // -1 due to the normal pointing left
                     }
-                    if m == nx - 1 {
+                    if m == nx - 1 && self.is_nbc_side(1) {
                         // Xmax
                         val += self.mkx * d1r.get(m, n) * dr_dx;
                     }
@@ -628,20 +638,20 @@ impl<'a> Spc1d<'a> {
             let iu = self.equations.iu(m);
             let r = self.grid.coord(m);
             let x = self.map_coord(r);
-            if self.grid.on_boundary(m) {
-                // In the SPC, on the Neumann boundary, we solve -k∂ϕ/∂n = q̄ which is different than the
-                // FDM approach which still solves the original equation -k ∇²ϕ = source(x,y). Therefore,
-                // we must NOT add the source term to f̄ in the SPC.
-                if self.grid.is_xmin(m) {
+            if self.is_nbc_node(m) {
+                // In the SPC, on the Neumann boundary, we solve -k ∂ϕ/∂n = q̄, which differs from the
+                // FDM approach that still solves -k ∇²ϕ = source(x). Therefore, we must NOT add the
+                // source term to f̄ in the SPC.
+                if self.grid.is_xmin(m) && self.is_nbc_side(0) {
                     let wn = self.nbcs.functions[0](x);
                     f_bar[iu] += wn;
                 }
-                if self.grid.is_xmax(m) {
+                if self.grid.is_xmax(m) && self.is_nbc_side(1) {
                     let wn = self.nbcs.functions[1](x);
                     f_bar[iu] += wn;
                 }
             } else {
-                // Solving the original equation -k ∇²ϕ = source(x,y)
+                // Solving the original equation -k ∇²ϕ = source(x)
                 f_bar[iu] = source(x);
             }
         });
@@ -725,20 +735,20 @@ impl<'a> Spc1d<'a> {
         let mut ff = Vector::new(ndim);
         self.grid.for_each_coord(|m, r| {
             let x = self.map_coord(r);
-            if self.grid.on_boundary(m) {
-                // In the SPC, on the Neumann boundary, we solve -k∂ϕ/∂n = q̄ which is different than the
-                // FDM approach which still solves the original equation -k ∇²ϕ = source(x,y). Therefore,
-                // we must NOT add the source term to f̄ in the SPC.
-                if self.grid.is_xmin(m) {
+            if self.is_nbc_node(m) {
+                // In the SPC, on the Neumann boundary, we solve -k ∂ϕ/∂n = q̄, which differs from the
+                // FDM approach that still solves -k ∇²ϕ = source(x). Therefore, we must NOT add the
+                // source term to ff in the SPC.
+                if self.grid.is_xmin(m) && self.is_nbc_side(0) {
                     let wn = self.nbcs.functions[0](x);
                     ff[m] += wn;
                 }
-                if self.grid.is_xmax(m) {
+                if self.grid.is_xmax(m) && self.is_nbc_side(1) {
                     let wn = self.nbcs.functions[1](x);
                     ff[m] += wn;
                 }
             } else {
-                // Solving the original equation -k ∇²ϕ = source(x,y)
+                // Solving the original equation -k ∇²ϕ = source(x)
                 ff[m] = source(x);
             }
         });
@@ -772,8 +782,20 @@ impl<'a> Spc1d<'a> {
         });
     }
 
+    /// Returns true if a natural (Neumann) BC row should be assembled at node m
+    #[inline]
+    fn is_nbc_node(&self, m: usize) -> bool {
+        !self.equations.is_prescribed(m) && (self.nbcs.enabled_m(m, &self.grid) || self.grid.on_boundary(m))
+    }
+
+    /// Returns true if a side contributes a natural (Neumann) BC (explicit or default zero-flux)
+    #[inline]
+    fn is_nbc_side(&self, side: usize) -> bool {
+        self.nbcs.sides[side] || !self.ebcs.sides[side]
+    }
+
     /// Puts the value into the correct position of the coefficient matrix (SPS)
-    fn put_val(&self, kk_bar: &mut CooMatrix, kk_check: &mut CooMatrix, m: usize, n: usize, val: f64) {
+    fn put_val(&self, kk_bar: &mut CooMatrix, kk_check: &mut Option<CooMatrix>, m: usize, n: usize, val: f64) {
         // unknown row
         let row = self.equations.iu(m);
         if !self.equations.is_prescribed(n) {
@@ -783,7 +805,7 @@ impl<'a> Spc1d<'a> {
         } else {
             // prescribed column
             let col = self.equations.ip(n);
-            kk_check.put(row, col, val).unwrap();
+            kk_check.as_mut().unwrap().put(row, col, val).unwrap();
         }
     }
 
@@ -804,6 +826,18 @@ mod tests {
 
     #[test]
     fn new_captures_errors() {
+        let ebcs = EssentialBcs1d::new();
+        let nbcs = NaturalBcs1d::new();
+        assert_eq!(Spc1d::new(1.0, 0.0, 3, ebcs, nbcs, 1.0).err(), Some("xmax must be > xmin"));
+
+        let ebcs = EssentialBcs1d::new();
+        let nbcs = NaturalBcs1d::new();
+        assert_eq!(Spc1d::new(1.0, 1.0, 3, ebcs, nbcs, 1.0).err(), Some("xmax must be > xmin"));
+
+        let ebcs = EssentialBcs1d::new();
+        let nbcs = NaturalBcs1d::new();
+        assert_eq!(Spc1d::new(f64::NAN, 1.0, 3, ebcs, nbcs, 1.0).err(), Some("xmax must be > xmin"));
+
         let ebcs = EssentialBcs1d::new();
         let nbcs = NaturalBcs1d::new();
         assert_eq!(Spc1d::new(0.0, 1.0, 1, ebcs, nbcs, 1.0).err(), Some("nx must be ≥ 2"));
@@ -861,6 +895,7 @@ mod tests {
         assert_eq!(spc.get_equations().np(), np);
 
         let (kk_bar, kk_check) = spc.get_matrices_sps(0.0, 0);
+        let kk_check = kk_check.unwrap();
         assert_eq!(kk_bar.get_info(), (nu, nu, 9, Sym::No));
         assert_eq!(kk_check.get_info(), (nu, np, 6, Sym::No));
 
@@ -874,5 +909,60 @@ mod tests {
         assert_eq!(mm.get_info(), (ndim, ndim, nnz, Sym::No));
         let cc = cc.unwrap();
         assert_eq!(cc.get_info(), (nlag, neq, nlag, Sym::No));
+    }
+
+    #[test]
+    fn solve_sps_and_lmm_work_pure_neumann_helmholtz() {
+        // -kx ϕ'' + α ϕ = -2 kx + α x² on [0, 1] with exact solution ϕ(x) = x²
+        // w = -kx (2x) => w_n(0) = 0, w_n(1) = -2 kx
+        let (kx, alpha) = (1.5, 2.0);
+        let ebcs = EssentialBcs1d::new();
+        let mut nbcs = NaturalBcs1d::new();
+        nbcs.set(Side::Xmin, |_| 0.0);
+        nbcs.set(Side::Xmax, move |_| -2.0 * kx);
+
+        let spc = Spc1d::new(0.0, 1.0, 6, ebcs, nbcs, kx).unwrap();
+        assert_eq!(spc.get_dims_sps(), (6, 0));
+        let (_, kk_check) = spc.get_matrices_sps(alpha, 0);
+        assert!(kk_check.is_none());
+
+        let source = move |x: f64| -2.0 * kx + alpha * x * x;
+        let a_sps = spc.solve_sps(alpha, source).unwrap();
+        let a_lmm = spc.solve_lmm(alpha, source).unwrap();
+        spc.for_each_coord(|m, x| {
+            let exact = x * x;
+            russell_lab::approx_eq(a_sps[m], exact, 1e-12);
+            russell_lab::approx_eq(a_lmm[m], exact, 1e-12);
+        });
+    }
+
+    #[test]
+    fn default_zero_flux_boundary_is_consistent() {
+        // EBC at Xmin: ϕ(0) = 1; Xmax unset (defaults to zero flux -kx ϕ'(1) = 0)
+        // Exact solution for -ϕ'' = 0 with ϕ(0) = 1, ϕ'(1) = 0 is ϕ(x) = 1 (or -ϕ'' = 1 => ϕ = 1 + x - x²/2)
+        let mut ebcs = EssentialBcs1d::new();
+        ebcs.set(Side::Xmin, |_| 1.0);
+        let nbcs = NaturalBcs1d::new(); // Xmax not explicitly set
+
+        let spc = Spc1d::new(0.0, 1.0, 5, ebcs, nbcs, 1.0).unwrap();
+        let (kk_bar, kk_check) = spc.get_matrices_sps(0.0, 0);
+        let (mut a_bar, a_check, mut f_bar) = spc.get_vectors_sps(|_| 1.0);
+        kk_check.unwrap().mat_vec_mul_update(&mut f_bar, -1.0, &a_check).unwrap();
+        let mut solver = russell_sparse::LinSolver::new(russell_sparse::Genie::Iterative).unwrap();
+        solver.actual.preprocess(&kk_bar, None).unwrap();
+        solver.actual.solve(&mut a_bar, &f_bar, false).unwrap();
+        let a_sps = spc.get_joined_vector_sps(&a_bar, &a_check);
+
+        let (mm, _) = spc.get_matrices_lmm(0.0, 0, false);
+        let (mut aa, ff) = spc.get_vectors_lmm(|_| 1.0);
+        let mut solver_lmm = russell_sparse::LinSolver::new(russell_sparse::Genie::Iterative).unwrap();
+        solver_lmm.actual.preprocess(&mm, None).unwrap();
+        solver_lmm.actual.solve(&mut aa, &ff, false).unwrap();
+
+        spc.for_each_coord(|m, x| {
+            let exact = 1.0 + x - 0.5 * x * x;
+            russell_lab::approx_eq(a_sps[m], exact, 1e-12);
+            russell_lab::approx_eq(aa[m], exact, 1e-12);
+        });
     }
 }

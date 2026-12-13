@@ -22,14 +22,14 @@ use russell_sparse::{CooMatrix, Genie, LinSolver, Sym};
 /// ```text
 ///       ∂²ϕ       ∂²ϕ        ∂²ϕ          ∂ϕ      ∂ϕ
 /// ∇²ϕ = ——— g¹¹ + ——— g²² + ————— 2 g¹² - —— L¹ - —— L²
-///       ∂r²       ∂s²       ∂r ∂s         ∂r      ∂r
+///       ∂r²       ∂s²       ∂r ∂s         ∂r      ∂s
 ///
 /// L¹ = Γ¹₁₁ g¹¹ + Γ¹₂₂ g²² + 2 Γ¹₁₂ g¹²
 /// L² = Γ²₁₁ g¹¹ + Γ²₂₂ g²² + 2 Γ²₁₂ g¹²
 /// ```
 ///
 /// where:
-/// * `gᵢⱼ` are the contravariant metric coefficients
+/// * `gⁱʲ` are the contravariant metric coefficients
 /// * `Γᵏᵢⱼ` are the Christoffel symbols of the second kind
 /// * `k` is the diffusion coefficient
 /// * `α` is the Helmholtz coefficient (α = 0 for Poisson equation)
@@ -71,8 +71,8 @@ use russell_sparse::{CooMatrix, Genie, LinSolver, Sym};
 /// # Boundary Conditions
 ///
 /// The solver supports:
-/// * **Essential (Dirichlet)**: Prescribed values at boundaries (all sides must have essential BCs)
-/// * **Natural (Neumann)**: Prescribed flux at boundaries (limited support)
+/// * **Essential (Dirichlet)**: Prescribed values at boundaries
+/// * **Natural (Neumann)**: Prescribed flux at boundaries
 /// * **Note**: Periodic boundary conditions are not supported
 ///
 /// # Solution Methods
@@ -167,13 +167,12 @@ pub struct SpcMap2d<'a> {
     /// Essential (Dirichlet) boundary conditions handler
     ///
     /// Manages prescribed solution values at domain boundaries.
-    /// All sides must have essential BCs for proper functioning.
     /// Periodic boundary conditions are not supported.
     ebcs: EssentialBcs2d<'a>,
 
     /// Natural (Neumann) boundary conditions handler
     ///
-    /// Manages prescribed flux values at domain boundaries (limited support).
+    /// Manages prescribed flux values at domain boundaries.
     nbcs: NaturalBcs2d<'a>,
 
     /// Negative of the diffusion coefficient
@@ -205,7 +204,7 @@ pub struct SpcMap2d<'a> {
 
     /// Metrics calculator for curvilinear coordinates
     ///
-    /// Computes contravariant metric coefficients (gᵢⱼ) and Christoffel symbols (Γᵏᵢⱼ)
+    /// Computes contravariant metric coefficients (gⁱʲ) and Christoffel symbols (Γᵏᵢⱼ)
     /// needed for the Laplacian in curvilinear coordinates.
     metrics: Metrics,
 
@@ -259,8 +258,6 @@ impl<'a> SpcMap2d<'a> {
     /// # Notes
     ///
     /// * Uses Chebyshev-Gauss-Lobatto grid points in reference domain [-1,1] × [-1,1]
-    /// * All sides must have essential boundary conditions
-    /// * Natural (Neumann) boundary conditions have limited support
     /// * Grid is automatically generated based on nr and ns
     /// * Boundary conditions are validated when solving, not during construction
     /// * Call [EssentialBcs2d::validate()] before solving to check boundary condition consistency
@@ -380,7 +377,9 @@ impl<'a> SpcMap2d<'a> {
         let (mut a_bar, a_check, mut f_bar) = self.get_vectors_sps(source);
 
         // initialize the right-hand side
-        kk_check.mat_vec_mul_update(&mut f_bar, -1.0, &a_check).unwrap(); // f̄ -= Ǩ ǎ
+        if let Some(kk_check) = kk_check {
+            kk_check.mat_vec_mul_update(&mut f_bar, -1.0, &a_check)?; // f̄ -= Ǩ ǎ
+        }
 
         // solve the linear system
         let mut solver = LinSolver::new(self.genie)?;
@@ -557,7 +556,12 @@ impl<'a> SpcMap2d<'a> {
     ///
     /// * `alpha` -- Helmholtz coefficient (α); set to 0.0 for the Poisson equation
     /// * `extra_nnz` -- extra non-zeros to allocate in the K-bar matrix
-    pub fn get_matrices_sps(&mut self, alpha: f64, extra_nnz: usize) -> (CooMatrix, CooMatrix) {
+    ///
+    /// # Returns
+    ///
+    /// * `kk_bar` - K̄ matrix (unknown-unknown block)
+    /// * `kk_check` - Ǩ matrix (unknown-prescribed block), or `None` if no essential BCs
+    pub fn get_matrices_sps(&mut self, alpha: f64, extra_nnz: usize) -> (CooMatrix, Option<CooMatrix>) {
         // allocate matrices
         let nu = self.equations.nu();
         let np = self.equations.np();
@@ -566,7 +570,11 @@ impl<'a> SpcMap2d<'a> {
         let neq = self.equations.neq();
         let nnz_wcs = nr * nr * ns * ns; // worst-case scenario
         let mut kk_bar = CooMatrix::new(nu, nu, nnz_wcs + extra_nnz, Sym::No).unwrap();
-        let mut kk_check = CooMatrix::new(nu, np, nnz_wcs, Sym::No).unwrap();
+        let mut kk_check = if np == 0 {
+            None
+        } else {
+            Some(CooMatrix::new(nu, np, nnz_wcs, Sym::No).unwrap())
+        };
 
         // add all terms to the coefficient matrix
         for m in self.equations.unknown().clone() {
@@ -577,41 +585,16 @@ impl<'a> SpcMap2d<'a> {
             let g12 = self.metrics.gg_mat.get(0, 1);
             let ll1 = self.metrics.ell_coefficient_for_laplacian(0);
             let ll2 = self.metrics.ell_coefficient_for_laplacian(1);
-            if self.nbcs.enabled_ij(i, j, &self.grid) {
+            if self.is_nbc_node(m, i, j) {
+                let (c_r, c_s) = self.calc_nbc_flux_coeffs(i, j, nr, ns);
                 for n in 0..neq {
                     let (k, l) = self.grid.get_ij(n);
                     let mut val = 0.0;
-                    if i == 0 {
-                        // Xmin
-                        if j == l {
-                            self.calc_unit_normal(Side::Xmin);
-                            let alpha = vec_inner(&self.un, &self.metrics.g_ctr[0]);
-                            val += self.mk * self.d1r(i, k) * alpha;
-                        }
+                    if j == l {
+                        val += self.mk * self.d1r(i, k) * c_r;
                     }
-                    if i == nr - 1 {
-                        // Xmax
-                        if j == l {
-                            self.calc_unit_normal(Side::Xmax);
-                            let alpha = vec_inner(&self.un, &self.metrics.g_ctr[0]);
-                            val += self.mk * self.d1r(i, k) * alpha;
-                        }
-                    }
-                    if j == 0 {
-                        // Ymin
-                        if i == k {
-                            self.calc_unit_normal(Side::Ymin);
-                            let beta = vec_inner(&self.un, &self.metrics.g_ctr[1]);
-                            val += self.mk * self.d1s(j, l) * beta;
-                        }
-                    }
-                    if j == ns - 1 {
-                        // Ymax
-                        if i == k {
-                            self.calc_unit_normal(Side::Ymax);
-                            let beta = vec_inner(&self.un, &self.metrics.g_ctr[1]);
-                            val += self.mk * self.d1s(j, l) * beta;
-                        }
+                    if i == k {
+                        val += self.mk * self.d1s(j, l) * c_s;
                     }
                     self.put_val(&mut kk_bar, &mut kk_check, m, n, val);
                 }
@@ -651,7 +634,7 @@ impl<'a> SpcMap2d<'a> {
     /// # Arguments
     ///
     /// * `alpha` -- Helmholtz coefficient (α); set to 0.0 for the Poisson equation
-    /// * `extra_nnz` -- extra non-zeros to allocate in the A matrix
+    /// * `extra_nnz` -- extra non-zeros to allocate in the M matrix
     /// * `get_constraints_mat` -- whether to return the constraints matrix or not
     pub fn get_matrices_lmm(&mut self, alpha: f64, extra_nnz: usize, get_constraints_mat: bool) -> (CooMatrix, Option<CooMatrix>) {
         // allocate matrices
@@ -670,41 +653,16 @@ impl<'a> SpcMap2d<'a> {
             let g12 = self.metrics.gg_mat.get(0, 1);
             let ll1 = self.metrics.ell_coefficient_for_laplacian(0);
             let ll2 = self.metrics.ell_coefficient_for_laplacian(1);
-            if self.nbcs.enabled_ij(i, j, &self.grid) {
+            if self.is_nbc_node(m, i, j) {
+                let (c_r, c_s) = self.calc_nbc_flux_coeffs(i, j, nr, ns);
                 for n in 0..neq {
                     let (k, l) = self.grid.get_ij(n);
                     let mut val = 0.0;
-                    if i == 0 {
-                        // Xmin
-                        if j == l {
-                            self.calc_unit_normal(Side::Xmin);
-                            let alpha = vec_inner(&self.un, &self.metrics.g_ctr[0]);
-                            val += self.mk * self.d1r(i, k) * alpha;
-                        }
+                    if j == l {
+                        val += self.mk * self.d1r(i, k) * c_r;
                     }
-                    if i == nr - 1 {
-                        // Xmax
-                        if j == l {
-                            self.calc_unit_normal(Side::Xmax);
-                            let alpha = vec_inner(&self.un, &self.metrics.g_ctr[0]);
-                            val += self.mk * self.d1r(i, k) * alpha;
-                        }
-                    }
-                    if j == 0 {
-                        // Ymin
-                        if i == k {
-                            self.calc_unit_normal(Side::Ymin);
-                            let beta = vec_inner(&self.un, &self.metrics.g_ctr[1]);
-                            val += self.mk * self.d1s(j, l) * beta;
-                        }
-                    }
-                    if j == ns - 1 {
-                        // Ymax
-                        if i == k {
-                            self.calc_unit_normal(Side::Ymax);
-                            let beta = vec_inner(&self.un, &self.metrics.g_ctr[1]);
-                            val += self.mk * self.d1s(j, l) * beta;
-                        }
+                    if i == k {
+                        val += self.mk * self.d1s(j, l) * c_s;
                     }
                     mm.put(m, n, val).unwrap();
                 }
@@ -771,23 +729,24 @@ impl<'a> SpcMap2d<'a> {
             let iu = self.equations.iu(m);
             let (r, s) = self.grid.coord(m);
             self.map.point(&mut self.x, r, s);
-            if self.grid.on_boundary(m) {
+            let (i, j) = self.grid.get_ij(m);
+            if Self::is_nbc_node_with(&self.nbcs, &self.equations, &self.grid, m, i, j) {
                 // In the SPC, on the Neumann boundary, we solve -k∂ϕ/∂n = q̄ which is different than the
                 // FDM approach which still solves the original equation -k ∇²ϕ = source(x,y). Therefore,
                 // we must NOT add the source term to f̄ in the SPC.
-                if self.grid.is_xmin(m) {
+                if self.grid.is_xmin(m) && Self::is_nbc_side_with(&self.nbcs, &self.ebcs, 0) {
                     let wn = self.nbcs.functions[0](self.x[0], self.x[1]);
                     f_bar[iu] += wn;
                 }
-                if self.grid.is_xmax(m) {
+                if self.grid.is_xmax(m) && Self::is_nbc_side_with(&self.nbcs, &self.ebcs, 1) {
                     let wn = self.nbcs.functions[1](self.x[0], self.x[1]);
                     f_bar[iu] += wn;
                 }
-                if self.grid.is_ymin(m) {
+                if self.grid.is_ymin(m) && Self::is_nbc_side_with(&self.nbcs, &self.ebcs, 2) {
                     let wn = self.nbcs.functions[2](self.x[0], self.x[1]);
                     f_bar[iu] += wn;
                 }
-                if self.grid.is_ymax(m) {
+                if self.grid.is_ymax(m) && Self::is_nbc_side_with(&self.nbcs, &self.ebcs, 3) {
                     let wn = self.nbcs.functions[3](self.x[0], self.x[1]);
                     f_bar[iu] += wn;
                 }
@@ -859,23 +818,24 @@ impl<'a> SpcMap2d<'a> {
         let mut ff = Vector::new(ndim);
         self.grid.for_each_coord(|m, r, s| {
             self.map.point(&mut self.x, r, s);
-            if self.grid.on_boundary(m) {
+            let (i, j) = self.grid.get_ij(m);
+            if Self::is_nbc_node_with(&self.nbcs, &self.equations, &self.grid, m, i, j) {
                 // In the SPC, on the Neumann boundary, we solve -k∂ϕ/∂n = q̄ which is different than the
                 // FDM approach which still solves the original equation -k ∇²ϕ = source(x,y). Therefore,
-                // we must NOT add the source term to f̄ in the SPC.
-                if self.grid.is_xmin(m) {
+                // we must NOT add the source term to ff in the SPC.
+                if self.grid.is_xmin(m) && Self::is_nbc_side_with(&self.nbcs, &self.ebcs, 0) {
                     let wn = self.nbcs.functions[0](self.x[0], self.x[1]);
                     ff[m] += wn;
                 }
-                if self.grid.is_xmax(m) {
+                if self.grid.is_xmax(m) && Self::is_nbc_side_with(&self.nbcs, &self.ebcs, 1) {
                     let wn = self.nbcs.functions[1](self.x[0], self.x[1]);
                     ff[m] += wn;
                 }
-                if self.grid.is_ymin(m) {
+                if self.grid.is_ymin(m) && Self::is_nbc_side_with(&self.nbcs, &self.ebcs, 2) {
                     let wn = self.nbcs.functions[2](self.x[0], self.x[1]);
                     ff[m] += wn;
                 }
-                if self.grid.is_ymax(m) {
+                if self.grid.is_ymax(m) && Self::is_nbc_side_with(&self.nbcs, &self.ebcs, 3) {
                     let wn = self.nbcs.functions[3](self.x[0], self.x[1]);
                     ff[m] += wn;
                 }
@@ -908,9 +868,9 @@ impl<'a> SpcMap2d<'a> {
     /// Note that:
     ///
     /// ```text
-    /// m = i + j nx
-    /// i = m % nx
-    /// j = m / nx
+    /// m = i + j nr
+    /// i = m % nr
+    /// j = m / nr
     /// ```
     pub fn for_each_coord<F>(&mut self, mut callback: F)
     where
@@ -936,8 +896,62 @@ impl<'a> SpcMap2d<'a> {
         self.un[1] /= norm_u;
     }
 
+    /// Returns true if a natural (Neumann) BC row should be assembled at node m = (i, j)
+    #[inline]
+    fn is_nbc_node_with(nbcs: &NaturalBcs2d, equations: &EquationHandler, grid: &Grid2d, m: usize, i: usize, j: usize) -> bool {
+        !equations.is_prescribed(m) && (nbcs.enabled_ij(i, j, grid) || grid.on_boundary(m))
+    }
+
+    /// Returns true if a side contributes a natural (Neumann) BC (explicit or default zero-flux)
+    #[inline]
+    fn is_nbc_side_with(nbcs: &NaturalBcs2d, ebcs: &EssentialBcs2d, side: usize) -> bool {
+        nbcs.sides[side] || !ebcs.sides[side]
+    }
+
+    /// Returns true if a natural (Neumann) BC row should be assembled at node m = (i, j)
+    #[inline]
+    fn is_nbc_node(&self, m: usize, i: usize, j: usize) -> bool {
+        Self::is_nbc_node_with(&self.nbcs, &self.equations, &self.grid, m, i, j)
+    }
+
+    /// Returns true if a side contributes a natural (Neumann) BC (explicit or default zero-flux)
+    #[inline]
+    fn is_nbc_side(&self, side: usize) -> bool {
+        Self::is_nbc_side_with(&self.nbcs, &self.ebcs, side)
+    }
+
+    /// Computes summed `(n̂ · g¹, n̂ · g²)` coefficients across all active NBC sides at node (i, j)
+    ///
+    /// Including both `g¹` and `g²` projections ensures that non-orthogonal mapped grids
+    /// enforce the exact normal flux `wₙ = -k (∇ϕ · n̂)`.
+    fn calc_nbc_flux_coeffs(&mut self, i: usize, j: usize, nr: usize, ns: usize) -> (f64, f64) {
+        let mut c_r = 0.0;
+        let mut c_s = 0.0;
+        if i == 0 && self.is_nbc_side(0) {
+            self.calc_unit_normal(Side::Xmin);
+            c_r += vec_inner(&self.un, &self.metrics.g_ctr[0]);
+            c_s += vec_inner(&self.un, &self.metrics.g_ctr[1]);
+        }
+        if i == nr - 1 && self.is_nbc_side(1) {
+            self.calc_unit_normal(Side::Xmax);
+            c_r += vec_inner(&self.un, &self.metrics.g_ctr[0]);
+            c_s += vec_inner(&self.un, &self.metrics.g_ctr[1]);
+        }
+        if j == 0 && self.is_nbc_side(2) {
+            self.calc_unit_normal(Side::Ymin);
+            c_r += vec_inner(&self.un, &self.metrics.g_ctr[0]);
+            c_s += vec_inner(&self.un, &self.metrics.g_ctr[1]);
+        }
+        if j == ns - 1 && self.is_nbc_side(3) {
+            self.calc_unit_normal(Side::Ymax);
+            c_r += vec_inner(&self.un, &self.metrics.g_ctr[0]);
+            c_s += vec_inner(&self.un, &self.metrics.g_ctr[1]);
+        }
+        (c_r, c_s)
+    }
+
     /// Puts the value into the correct position of the coefficient matrix
-    fn put_val(&mut self, kk_bar: &mut CooMatrix, kk_check: &mut CooMatrix, m: usize, n: usize, val: f64) {
+    fn put_val(&mut self, kk_bar: &mut CooMatrix, kk_check: &mut Option<CooMatrix>, m: usize, n: usize, val: f64) {
         // unknown row
         let row = self.equations.iu(m);
         if !self.equations.is_prescribed(n) {
@@ -947,7 +961,7 @@ impl<'a> SpcMap2d<'a> {
         } else {
             // prescribed column
             let col = self.equations.ip(n);
-            kk_check.put(row, col, val).unwrap();
+            kk_check.as_mut().unwrap().put(row, col, val).unwrap();
         }
     }
 
@@ -1068,6 +1082,7 @@ mod tests {
         let (nr, ns) = (5, 5);
         let mut spc = SpcMap2d::new(map, nr, ns, ebcs, nbcs, 1.0).unwrap();
         let (kk_bar, kk_check) = spc.get_matrices_sps(0.0, 0);
+        let kk_check = kk_check.unwrap();
         let kk_bar_dense = kk_bar.as_dense();
 
         let (nu, np) = (9, 16);
@@ -1118,5 +1133,65 @@ mod tests {
 
         // check that get_map works
         let _ = spc.get_map();
+    }
+
+    #[test]
+    fn solve_non_orthogonal_neumann_and_pure_neumann_helmholtz_work() {
+        // Sheared parallelogram: A=(0,0), B=(1,0), C=(1.5,1), D=(0.5,1) (non-orthogonal: g¹·g² != 0)
+        // Exact solution: ϕ(x, y) = x² + x y + y²
+        // -k ∇²ϕ + α ϕ = -4 k + α (x² + x y + y²)
+        // ∇ϕ = (2x + y, x + 2y), w = -k ∇ϕ
+        // Outward unit normals:
+        //   Xmin (AD): (-1.0,  0.5) / sqrt(1.25)
+        //   Xmax (BC): ( 1.0, -0.5) / sqrt(1.25)
+        //   Ymin (AB): ( 0.0, -1.0)
+        //   Ymax (DC): ( 0.0,  1.0)
+        let k = 1.5;
+        let norm_x = f64::sqrt(1.25);
+        let analytical = |x: f64, y: f64| x * x + x * y + y * y;
+        let wn_xmin = move |x: f64, y: f64| -k * (-(2.0 * x + y) + (x + 2.0 * y) * 0.5) / norm_x;
+        let wn_xmax = move |x: f64, y: f64| -k * ((2.0 * x + y) - (x + 2.0 * y) * 0.5) / norm_x;
+        let wn_ymin = move |x: f64, y: f64| k * (x + 2.0 * y);
+        let wn_ymax = move |x: f64, y: f64| -k * (x + 2.0 * y);
+
+        // Case 1: Mixed EBC (Ymin, Ymax) + NBC (Xmin, Xmax) Poisson (alpha = 0)
+        let map = TransfiniteSamples::quadrilateral_2d(&[0.0, 0.0], &[1.0, 0.0], &[1.5, 1.0], &[0.5, 1.0]);
+        let mut ebcs = EssentialBcs2d::new();
+        let mut nbcs = NaturalBcs2d::new();
+        ebcs.set(Side::Ymin, analytical);
+        ebcs.set(Side::Ymax, analytical);
+        nbcs.set(Side::Xmin, wn_xmin);
+        nbcs.set(Side::Xmax, wn_xmax);
+        let mut spc = SpcMap2d::new(map, 5, 5, ebcs, nbcs, k).unwrap();
+        let a_sps = spc.solve_sps(0.0, |_, _| -4.0 * k).unwrap();
+        let a_lmm = spc.solve_lmm(0.0, |_, _| -4.0 * k).unwrap();
+        spc.for_each_coord(|m, x, y| {
+            let exact = analytical(x, y);
+            russell_lab::approx_eq(a_sps[m], exact, 1e-11);
+            russell_lab::approx_eq(a_lmm[m], exact, 1e-11);
+        });
+
+        // Case 2: Pure Neumann Helmholtz (np == 0, alpha > 0) on non-orthogonal parallelogram
+        let alpha = 2.0;
+        let map = TransfiniteSamples::quadrilateral_2d(&[0.0, 0.0], &[1.0, 0.0], &[1.5, 1.0], &[0.5, 1.0]);
+        let ebcs = EssentialBcs2d::new();
+        let mut nbcs = NaturalBcs2d::new();
+        nbcs.set(Side::Xmin, wn_xmin);
+        nbcs.set(Side::Xmax, wn_xmax);
+        nbcs.set(Side::Ymin, wn_ymin);
+        nbcs.set(Side::Ymax, wn_ymax);
+        let mut spc = SpcMap2d::new(map, 5, 5, ebcs, nbcs, k).unwrap();
+        assert_eq!(spc.get_dims_sps(), (25, 0));
+        let (_, kk_check) = spc.get_matrices_sps(alpha, 0);
+        assert!(kk_check.is_none());
+
+        let source = move |x: f64, y: f64| -4.0 * k + alpha * analytical(x, y);
+        let a_sps = spc.solve_sps(alpha, source).unwrap();
+        let a_lmm = spc.solve_lmm(alpha, source).unwrap();
+        spc.for_each_coord(|m, x, y| {
+            let exact = analytical(x, y);
+            russell_lab::approx_eq(a_sps[m], exact, 1e-11);
+            russell_lab::approx_eq(a_lmm[m], exact, 1e-11);
+        });
     }
 }

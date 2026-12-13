@@ -177,7 +177,7 @@ const INI_X: usize = 0;
 ///     let xmin = 0.0;
 ///     let xmax = 1.0;
 ///     let nx = 4;
-///     let mut grid = Grid1d::new_uniform(xmin, xmax, nx)?;
+///     let grid = Grid1d::new_uniform(xmin, xmax, nx)?;
 ///
 ///     // Essential BCs
 ///     let mut ebcs = EssentialBcs1d::new();
@@ -270,7 +270,7 @@ impl<'a> Fdm1d<'a> {
     ///
     /// * The grid must have uniform spacing
     /// * Boundary conditions are validated when solving, not during construction
-    /// * Default solver: UMFPACK with symmetric matrices
+    /// * Default solver: `Genie::Iterative` with symmetric matrices
     /// * Call [EssentialBcs1d::validate()] before solving to check boundary condition consistency
     pub fn new(grid: Grid1d, ebcs: EssentialBcs1d<'a>, nbcs: NaturalBcs1d<'a>, kx: f64) -> Result<Self, StrError> {
         // check grid
@@ -371,10 +371,11 @@ impl<'a> Fdm1d<'a> {
         let sym_kk_bar = self.genie.get_sym(self.symmetric);
         let (kk_bar, kk_check) = self.get_matrices_sps(alpha, 0, sym_kk_bar);
         let (mut a_bar, a_check, mut f_bar) = self.get_vectors_sps(source);
-        let kk_check = kk_check.unwrap();
 
         // update the right-hand side with the prescribed values
-        kk_check.mat_vec_mul_update(&mut f_bar, -1.0, &a_check)?; // f̄ -= Ǩ ǎ
+        if let Some(kk_check) = kk_check {
+            kk_check.mat_vec_mul_update(&mut f_bar, -1.0, &a_check)?; // f̄ -= Ǩ ǎ
+        }
 
         // solve the linear system
         let mut solver = LinSolver::new(self.genie)?;
@@ -821,7 +822,7 @@ impl<'a> Fdm1d<'a> {
     ///
     /// Here, the "bandwidth" means the non-zero values on a row of the coefficient matrix.
     /// This is not the actual bandwidth because the zero elements are ignored. There are
-    /// five non-zero values in the "bandwidth" and they correspond to the "molecule" array.
+    /// three non-zero values in the "bandwidth" and they correspond to the "molecule" array.
     ///
     /// The callback function is `(b, n)` where `b` is the bandwidth index (index in the molecule array),
     /// and `n` is the column index.
@@ -1148,5 +1149,28 @@ mod tests {
 
         assert_eq!(fdm.get_grid().nx(), 3);
         assert_eq!(fdm.get_equations().neq(), 3);
+    }
+
+    #[test]
+    fn solve_sps_and_lmm_work_pure_neumann_helmholtz() {
+        // -kx ϕ'' + α ϕ = x on [0, 1] with exact solution ϕ(x) = x
+        // w = -kx ϕ' = -kx => w_n(0) = +kx, w_n(1) = -kx
+        let grid = Grid1d::new_uniform(0.0, 1.0, 6).unwrap();
+        let ebcs = EssentialBcs1d::new();
+        let mut nbcs = NaturalBcs1d::new();
+        let kx = 2.0;
+        let alpha = 1.5;
+        nbcs.set(Side::Xmin, move |_| kx);
+        nbcs.set(Side::Xmax, move |_| -kx);
+
+        let fdm = Fdm1d::new(grid, ebcs, nbcs, kx).unwrap();
+        assert_eq!(fdm.get_dims_sps(), (6, 0));
+
+        let a_sps = fdm.solve_sps(alpha, |x| alpha * x).unwrap();
+        let a_lmm = fdm.solve_lmm(alpha, |x| alpha * x).unwrap();
+        fdm.for_each_coord(|m, x| {
+            russell_lab::approx_eq(a_sps[m], x, 1e-13);
+            russell_lab::approx_eq(a_lmm[m], x, 1e-13);
+        });
     }
 }

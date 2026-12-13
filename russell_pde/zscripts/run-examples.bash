@@ -5,14 +5,18 @@ LOCAL_SPARSE=${2:-""}
 
 FEATURES=""
 if [ "$INTEL_MKL" = "1" ]; then
-    FEATURES="${FEATURES},intel_mkl"
+    FEATURES="intel_mkl"
 fi
 if [ "$LOCAL_SPARSE" = "1" ]; then
-    FEATURES="${FEATURES},umfpack,mumps"
+    FEATURES="${FEATURES:+${FEATURES},}umfpack,mumps"
 fi
 
 for example in examples/*.rs; do
     filename="$(basename "$example")"
     filekey="${filename%%.*}"
-    cargo run --features "$FEATURES" --example $filekey
+    if [ -n "$FEATURES" ]; then
+        cargo run --features "$FEATURES" --example "$filekey"
+    else
+        cargo run --example "$filekey"
+    fi
 done

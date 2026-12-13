@@ -30,7 +30,7 @@ if [ "${USE_INTEL_MKL}" = "1" ]; then
     set -u
     export | grep -i MKLROOT
 else
-    sudo pacman -S --noconfirm gcc-fortran openmp
+    sudo pacman -S --noconfirm clang gcc-fortran openmp
 fi
 
 # Metis is needed for graph-partitioning-based reordering;

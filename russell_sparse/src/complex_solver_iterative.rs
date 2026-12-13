@@ -172,6 +172,42 @@ impl ComplexSolverIterative {
             ComplexBackend::DenseLu { stats, .. } => Some(stats),
         }
     }
+
+    /// Runs either a cold (`warm = false`) or warm-started (`warm = true`) complex solve.
+    fn solve_inner(&mut self, x: &mut ComplexVector, rhs: &ComplexVector, warm: bool) -> Result<(), StrError> {
+        if !self.preprocessed {
+            return Err("the function preprocess must be called before solve");
+        }
+        let n = self.initialized_ndim;
+        if x.dim() != n {
+            return Err("the dimension of the vector of unknown values x is incorrect");
+        }
+        if rhs.dim() != n {
+            return Err("the dimension of the right-hand side vector is incorrect");
+        }
+        match self.backend.as_mut().unwrap() {
+            ComplexBackend::Iterative(solver) => {
+                self.stopwatch.reset();
+                let res = if warm {
+                    solver.solve_complex_warm(rhs.as_data(), x.as_mut_data())
+                } else {
+                    solver.solve_complex(rhs.as_data(), x.as_mut_data())
+                };
+                res.map_err(iterative_error)?;
+                self.time_solve_ns = self.stopwatch.stop();
+            }
+            ComplexBackend::DenseLu { lu, ipiv, stats } => {
+                self.stopwatch.reset();
+                solve_dense_complex_lu(lu, ipiv, rhs.as_data(), x.as_mut_data())?;
+                self.time_solve_ns = self.stopwatch.stop();
+                stats.solve_ns = self.time_solve_ns as u64;
+                stats.iterations = 0;
+                stats.rel_residual = 0.0;
+                stats.converged = true;
+            }
+        }
+        Ok(())
+    }
 }
 
 impl ComplexLinSolTrait for ComplexSolverIterative {
@@ -280,33 +316,11 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
     }
 
     fn solve(&mut self, x: &mut ComplexVector, rhs: &ComplexVector, _verbose: bool) -> Result<(), StrError> {
-        if !self.preprocessed {
-            return Err("the function preprocess must be called before solve");
-        }
-        let n = self.initialized_ndim;
-        if x.dim() != n {
-            return Err("the dimension of the vector of unknown values x is incorrect");
-        }
-        if rhs.dim() != n {
-            return Err("the dimension of the right-hand side vector is incorrect");
-        }
-        match self.backend.as_mut().unwrap() {
-            ComplexBackend::Iterative(solver) => {
-                self.stopwatch.reset();
-                solver.solve_complex(rhs.as_data(), x.as_mut_data()).map_err(iterative_error)?;
-                self.time_solve_ns = self.stopwatch.stop();
-            }
-            ComplexBackend::DenseLu { lu, ipiv, stats } => {
-                self.stopwatch.reset();
-                solve_dense_complex_lu(lu, ipiv, rhs.as_data(), x.as_mut_data())?;
-                self.time_solve_ns = self.stopwatch.stop();
-                stats.solve_ns = self.time_solve_ns as u64;
-                stats.iterations = 0;
-                stats.rel_residual = 0.0;
-                stats.converged = true;
-            }
-        }
-        Ok(())
+        self.solve_inner(x, rhs, false)
+    }
+
+    fn solve_warm(&mut self, x: &mut ComplexVector, rhs: &ComplexVector, _verbose: bool) -> Result<(), StrError> {
+        self.solve_inner(x, rhs, true)
     }
 
     fn update_stats(&self, stats: &mut StatsLinSol) {
@@ -523,5 +537,159 @@ mod tests {
             solver.solve(&mut x, &rhs, false),
             Err("the function preprocess must be called before solve")
         );
+    }
+
+    fn build_2d_complex_helmholtz(nx: usize, ny: usize) -> ComplexCooMatrix {
+        let n = nx * ny;
+        let mut coo = ComplexCooMatrix::new(n, n, 5 * n, Sym::No).unwrap();
+        // Damped 2D Helmholtz operator: (-Δ - k² + i ω) u = b
+        let diag = cpx!(4.0 - 0.15, 0.35);
+        let off = cpx!(-1.0, 0.0);
+        for j in 0..ny {
+            for i in 0..nx {
+                let row = j * nx + i;
+                coo.put(row, row, diag).unwrap();
+                if i > 0 {
+                    coo.put(row, row - 1, off).unwrap();
+                }
+                if i + 1 < nx {
+                    coo.put(row, row + 1, off).unwrap();
+                }
+                if j > 0 {
+                    coo.put(row, row - nx, off).unwrap();
+                }
+                if j + 1 < ny {
+                    coo.put(row, row + nx, off).unwrap();
+                }
+            }
+        }
+        coo
+    }
+
+    #[test]
+    fn solve_warm_handles_errors_and_dense_lu() {
+        let mut coo = ComplexCooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        coo.put(0, 0, cpx!(2.0, 1.0)).unwrap();
+        coo.put(1, 1, cpx!(3.0, -1.0)).unwrap();
+        let mut solver = ComplexSolverIterative::new().unwrap();
+        let mut x = ComplexVector::new(2);
+        let rhs = ComplexVector::from(&[cpx!(5.0, 0.0), cpx!(10.0, 0.0)]);
+        assert_eq!(
+            solver.solve_warm(&mut x, &rhs, false),
+            Err("the function preprocess must be called before solve")
+        );
+
+        solver.preprocess(&coo, None).unwrap();
+        let mut x_bad = ComplexVector::new(1);
+        assert_eq!(
+            solver.solve_warm(&mut x_bad, &rhs, false),
+            Err("the dimension of the vector of unknown values x is incorrect")
+        );
+        let rhs_bad = ComplexVector::new(1);
+        assert_eq!(
+            solver.solve_warm(&mut x, &rhs_bad, false),
+            Err("the dimension of the right-hand side vector is incorrect")
+        );
+
+        x[0] = cpx!(99.0, -50.0);
+        x[1] = cpx!(-12.0, 34.0);
+        solver.solve_warm(&mut x, &rhs, false).unwrap();
+        complex_vec_approx_eq(&x, &[cpx!(2.0, -1.0), cpx!(3.0, 1.0)], 1e-14);
+        assert_eq!(solver.stats().unwrap().iterations, 0);
+    }
+
+    #[test]
+    fn solve_warm_reduces_iterations_complex_helmholtz() {
+        let (nx, ny) = (20, 15);
+        let n = nx * ny; // 300 > SMALL_DENSE_THRESHOLD (256)
+        let coo = build_2d_complex_helmholtz(nx, ny);
+
+        let mut x_exact = ComplexVector::new(n);
+        for j in 0..ny {
+            for i in 0..nx {
+                let xi = (i as f64 + 1.0) / (nx as f64 + 1.0);
+                let yj = (j as f64 + 1.0) / (ny as f64 + 1.0);
+                let re = (std::f64::consts::PI * xi).sin() * (std::f64::consts::PI * yj).sin();
+                let im = 0.5 * (std::f64::consts::PI * xi).cos() * (std::f64::consts::PI * yj).sin();
+                x_exact[j * nx + i] = cpx!(re, im);
+            }
+        }
+        let mut rhs = ComplexVector::new(n);
+        coo.mat_vec_mul(&mut rhs, cpx!(1.0, 0.0), &x_exact).unwrap();
+
+        let mut params = LinSolParams::new();
+        params.iterative_method = IterativeMethod::BiCgStabIlu0;
+        params.iterative_rel_tol = 1e-10;
+        let mut solver = ComplexSolverIterative::new().unwrap();
+        solver.preprocess(&coo, Some(params)).unwrap();
+
+        // Cold solve
+        let mut x_cold = ComplexVector::new(n);
+        solver.solve(&mut x_cold, &rhs, false).unwrap();
+        let iters_cold = solver.stats().unwrap().iterations;
+        complex_vec_approx_eq(&x_cold, &x_exact, 1e-8);
+        assert!(iters_cold >= 2, "expected multiple cold iterations, got {iters_cold}");
+
+        // Warm solve from slightly perturbed exact solution
+        let mut x_warm = x_exact.clone();
+        for k in 0..n {
+            x_warm[k] += cpx!(1e-5 * (k as f64 * 0.7).sin(), 1e-5 * (k as f64 * 1.3).cos());
+        }
+        solver.solve_warm(&mut x_warm, &rhs, false).unwrap();
+        let iters_warm = solver.stats().unwrap().iterations;
+        complex_vec_approx_eq(&x_warm, &x_exact, 1e-8);
+        assert!(
+            iters_warm < iters_cold,
+            "expected warm iterations ({iters_warm}) < cold iterations ({iters_cold})"
+        );
+
+        // Warm solve from exact solution
+        let mut x_from_exact = x_exact.clone();
+        solver.solve_warm(&mut x_from_exact, &rhs, false).unwrap();
+        let iters_exact = solver.stats().unwrap().iterations;
+        complex_vec_approx_eq(&x_from_exact, &x_exact, 1e-8);
+        assert!(iters_exact <= 1, "expected <= 1 iteration from exact guess, got {iters_exact}");
+    }
+
+    #[test]
+    fn solve_many_works_for_complex_iterative_solver() {
+        use russell_lab::{ComplexMatrix, complex_mat_approx_eq};
+
+        let (nx, ny) = (20, 15);
+        let n = nx * ny;
+        let nrhs = 3;
+        let coo = build_2d_complex_helmholtz(nx, ny);
+
+        let mut x_exact = ComplexMatrix::new(n, nrhs);
+        let mut rhs = ComplexMatrix::new(n, nrhs);
+        let mut col_x = ComplexVector::new(n);
+        let mut col_b = ComplexVector::new(n);
+        for c in 0..nrhs {
+            for i in 0..n {
+                let s = (c + 1) as f64;
+                col_x[i] = cpx!(s * (i as f64 * 0.04).sin(), -0.5 * s * (i as f64 * 0.03).cos());
+                x_exact.set(i, c, col_x[i]);
+            }
+            coo.mat_vec_mul(&mut col_b, cpx!(1.0, 0.0), &col_x).unwrap();
+            for i in 0..n {
+                rhs.set(i, c, col_b[i]);
+            }
+        }
+
+        let mut params = LinSolParams::new();
+        params.iterative_rel_tol = 1e-10;
+        let mut solver = ComplexSolverIterative::new().unwrap();
+        solver.preprocess(&coo, Some(params)).unwrap();
+
+        let mut x = ComplexMatrix::new(n, nrhs);
+        solver.solve_many(&mut x, &rhs, false).unwrap();
+        complex_mat_approx_eq(&x, &x_exact, 1e-7);
+
+        let mut x_empty = ComplexMatrix::new(n, 0);
+        let rhs_empty = ComplexMatrix::new(n, 0);
+        solver.solve_many(&mut x_empty, &rhs_empty, false).unwrap();
+
+        let mut x_bad = ComplexMatrix::new(n, nrhs + 1);
+        assert_eq!(solver.solve_many(&mut x_bad, &rhs, false), Err("matrices are incompatible"));
     }
 }

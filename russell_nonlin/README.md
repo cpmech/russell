@@ -15,6 +15,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
 - [🌟 Examples](#-examples)
   - [Simple example](#simple-example)
   - [Tracing a B-spline curve](#tracing-a-b-spline-curve)
+  - [Fold continuation (1D Bratu problem)](#fold-continuation-1d-bratu-problem)
   - [Continuation gallery](#continuation-gallery)
 - [For developers](#for-developers)
 
@@ -160,6 +161,14 @@ Last accepted/suggested stepsize = 0.10886574853092866
 And the plot looks like this:
 
 ![B-spline curve](data/figures/doc_arclength_bspline.svg)
+
+### Fold continuation (1D Bratu problem)
+
+This example discretizes the 1D Bratu problem `-u''(x) = λ exp(u(x))` on `(0, 1)` with `u(0) = u(1) = 0` using central finite differences (`N = 31` interior nodes) and traces past the fold (turning point `λ_c ≈ 3.512`) onto the unstable upper branch using `Method::Arclength`.
+
+[See the code](https://github.com/cpmech/russell/tree/main/russell_nonlin/examples/arclength_fold_bratu.rs)
+
+![1D Bratu fold continuation](data/figures/arclength_fold_bratu.svg)
 
 ### Continuation gallery
 

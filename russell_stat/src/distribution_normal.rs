@@ -1,7 +1,7 @@
 use crate::{ProbabilityDistribution, StrError};
 use rand::Rng;
 use rand_distr::{Distribution, Normal};
-use russell_lab::math::{SQRT_2, SQRT_PI, erfc};
+use russell_lab::math::{SQRT_2, SQRT_PI, erfc, erfc_inv};
 
 /// Implements the Normal distribution
 ///
@@ -15,6 +15,29 @@ pub struct DistributionNormal {
     b: f64,   // -1 / (2 σ²)
 
     sampler: Normal<f64>, // sampler
+}
+
+/// Evaluates `erfc_inv(q)` accurately for `q ∈ (0, 1]`, including extreme tails
+pub(crate) fn erfc_inv_accurate(q: f64) -> f64 {
+    if q >= 1e-4 {
+        let y = erfc_inv(q);
+        // One Halley step eliminates precision loss from `1.0 - q` inside `erfc_inv`
+        let err = erfc(y) - q;
+        let u = err * (0.5 * SQRT_PI) * f64::exp(y * y);
+        y + u / (1.0 - y * u)
+    } else {
+        // Asymptotic initial guess followed by Halley refinement on erfc(y) = q
+        let t = -f64::ln(q * SQRT_PI);
+        let mut y = f64::sqrt(t - 0.5 * f64::ln(t));
+        if y * y < 708.0 {
+            for _ in 0..3 {
+                let err = erfc(y) - q;
+                let u = err * (0.5 * SQRT_PI) * f64::exp(y * y);
+                y += u / (1.0 - y * u);
+            }
+        }
+        y
+    }
 }
 
 impl DistributionNormal {
@@ -73,6 +96,39 @@ impl ProbabilityDistribution for DistributionNormal {
     /// ```
     fn cdf(&self, x: f64) -> f64 {
         0.5 * erfc(-(x - self.mu) / (self.sig * SQRT_2))
+    }
+
+    /// Evaluates the Inverse Cumulative Distribution Function (quantile / percent-point function)
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_lab::approx_eq;
+    /// use russell_stat::*;
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let dist = DistributionNormal::new(0.1, 0.9)?;
+    ///     let p = dist.cdf(1.0);
+    ///     approx_eq(dist.inv_cdf(p), 1.0, 1e-14);
+    ///     approx_eq(dist.inv_cdf(0.5), 0.1, 1e-15);
+    ///     Ok(())
+    /// }
+    /// ```
+    fn inv_cdf(&self, p: f64) -> f64 {
+        if !(0.0..=1.0).contains(&p) {
+            return f64::NAN;
+        }
+        if p == 0.0 {
+            return f64::NEG_INFINITY;
+        }
+        if p == 1.0 {
+            return f64::INFINITY;
+        }
+        if p <= 0.5 {
+            self.mu - self.sig * SQRT_2 * erfc_inv_accurate(2.0 * p)
+        } else {
+            self.mu + self.sig * SQRT_2 * erfc_inv_accurate(2.0 * (1.0 - p))
+        }
     }
 
     /// Returns the Mean
@@ -365,5 +421,56 @@ mod tests {
         let d = DistributionNormal::new(1.0, 2.0).unwrap();
         let mut rng = get_rng();
         d.sample(&mut rng);
+    }
+
+    #[test]
+    fn normal_inv_cdf_works() {
+        let d = DistributionNormal::new(2.5, 1.75).unwrap();
+
+        // median
+        approx_eq(d.inv_cdf(0.5), 2.5, 1e-15);
+
+        // round-trips cdf(inv_cdf(p)) == p across the bulk and both tails
+        let probs = [
+            1e-12,
+            1e-8,
+            1e-4,
+            0.01,
+            0.1,
+            0.25,
+            0.5,
+            0.75,
+            0.9,
+            0.99,
+            1.0 - 1e-4,
+            1.0 - 1e-8,
+            1.0 - 1e-12,
+        ];
+        for p in probs {
+            let x = d.inv_cdf(p);
+            approx_eq(d.cdf(x), p, 1e-12);
+        }
+
+        // symmetry in extreme tails (using exact dyadic tail probability 2^-40 ≈ 9.09e-13)
+        let std_norm = DistributionNormal::new(0.0, 1.0).unwrap();
+        let q_dyadic = f64::powi(2.0, -40);
+        approx_eq(std_norm.inv_cdf(q_dyadic), -std_norm.inv_cdf(1.0 - q_dyadic), 1e-14);
+        // Python statistics.NormalDist().inv_cdf(1e-12) -> -7.034483825301132
+        approx_eq(std_norm.inv_cdf(1e-12), -7.034483825301132, 1e-13);
+        // deep normal and subnormal tails stay finite
+        assert!(std_norm.inv_cdf(f64::MIN_POSITIVE).is_finite());
+        assert!(std_norm.inv_cdf(1e-320).is_finite());
+
+        // round-trips inv_cdf(cdf(x)) == x
+        for x in [-4.0, -1.5, 0.0, 2.5, 5.0, 8.0] {
+            approx_eq(d.inv_cdf(d.cdf(x)), x, 1e-13);
+        }
+
+        // endpoints and invalid inputs
+        assert_eq!(d.inv_cdf(0.0), f64::NEG_INFINITY);
+        assert_eq!(d.inv_cdf(1.0), f64::INFINITY);
+        assert!(d.inv_cdf(-1e-15).is_nan());
+        assert!(d.inv_cdf(1.0 + 1e-15).is_nan());
+        assert!(d.inv_cdf(f64::NAN).is_nan());
     }
 }

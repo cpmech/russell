@@ -22,6 +22,7 @@
 //! * [Tensor3] — Third-order tensors R³×R³×R³. Allows minor-symmetric specialization. Includes functions such as the permutation (Levi-Civita) tensor
 //! * [Tensor4] — Fourth-order tensors R³×R³×R³×R³. Allows minor-symmetric specialization. Includes functions to generate isotropic tensors.
 //! * [EigenValuesT2], [eigen_projectors], [eigen_projectors_sorted], [spectral_hessian_t2] — Eigenvalues, rank-one orthonormal eigenprojectors, and fourth-order spectral Hessians for symmetric second-order tensors.
+//! * Isotropic tensor functions — Evaluates general ([isotropic_fn_t2]) and finite-strain ([t2_exp], [t2_ln], [t2_sqrt], [t2_pow]) isotropic functions of symmetric second-order tensors together with their exact fourth-order Fréchet derivatives ([deriv_isotropic_fn_t2], [deriv_t2_exp], [deriv_t2_ln], [deriv_t2_sqrt], [deriv_t2_pow]).
 //! * [LinElasticity] — The linear elasticity equations for small-strain problems (Generalized Hooke's law)
 //! * [analysis::PiezoDatabase] — A database of piezoelectric materials (dielectric permittivity, piezoelectric, and stiffness tensors) loaded from JSON.
 //! * Polar decomposition — Computes the polar decomposition `F = R U = V R` of a general [Tensor2] using the classic Eigen/SVD algorithms, the iterative Brannon algorithm, or the quaternion-based Higham & Noferini algorithm (see [PolarAlgo] and [polar_decomp_mx]).
@@ -126,6 +127,47 @@
 //!     Ok(())
 //! }
 //! ```
+//!
+//! ## Finite-strain isotropic tensor functions
+//!
+//! ```
+//! use russell_tensor::{
+//!     SET, StrError, Tensor2, Tensor4, deriv_t2_exp, deriv_t2_ln, t2_approx_eq, t2_ln, t2_matmul,
+//!     t2_sqrt, t4_approx_eq, t4_ddot_t4,
+//! };
+//!
+//! fn main() -> Result<(), StrError> {
+//!     // Simple shear F = I + γ e₁ ⊗ e₂, right Cauchy-Green C = Fᵀ F, stretch U = √C
+//!     let ff = Tensor2::<9>::from_std_matrix(&[
+//!         [1.0, 1.5, 0.0],
+//!         [0.0, 1.0, 0.0],
+//!         [0.0, 0.0, 1.0],
+//!     ])?;
+//!     let mut cc = Tensor2::<6>::new();
+//!     let mut uu = Tensor2::<6>::new();
+//!     t2_matmul(&mut cc, 1.0, &ff, true, &ff, false)?;
+//!     t2_sqrt(&mut uu, &cc)?;
+//!
+//!     // Hencky strain E_H = ln(U) = ½ ln(C) and exact fourth-order Fréchet derivative
+//!     let mut ee_h = Tensor2::<6>::new();
+//!     let mut ln_cc = Tensor2::<6>::new();
+//!     let mut dln = Tensor4::<6>::new();
+//!     t2_ln(&mut ee_h, &uu)?;
+//!     deriv_t2_ln(&mut ln_cc, &mut dln, SET, 1.0, &cc)?;
+//!
+//!     let mut cc_back = Tensor2::<6>::new();
+//!     let mut dexp = Tensor4::<6>::new();
+//!     deriv_t2_exp(&mut cc_back, &mut dexp, SET, 1.0, &ln_cc)?;
+//!     t2_approx_eq(&cc_back, &cc, 1e-13);
+//!
+//!     let mut eye = Tensor4::<6>::new();
+//!     t4_ddot_t4(&mut eye, SET, 1.0, &dexp, &dln);
+//!     t4_approx_eq(&eye, &Tensor4::<6>::constant_pp_sym(), 1e-13);
+//!     Ok(())
+//! }
+//! ```
+//!
+//! See also `examples/finite_strain_measures.rs` and `data/figures/finite_strain_measures.svg`.
 
 /// Defines the error type as a static string
 pub type StrError = &'static str;
@@ -138,6 +180,7 @@ mod derivatives_t4;
 mod eigen_auxiliary;
 mod eigen_projectors;
 mod eigen_values;
+mod isotropic_functions;
 mod lin_elasticity;
 mod operators;
 mod polar_brannon;
@@ -162,6 +205,7 @@ pub use derivatives_t4::*;
 pub use eigen_auxiliary::*;
 pub use eigen_projectors::*;
 pub use eigen_values::*;
+pub use isotropic_functions::*;
 pub use lin_elasticity::*;
 pub use operators::*;
 pub use polar_decomp::*;

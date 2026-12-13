@@ -28,13 +28,13 @@ pub struct SolverNatural<'a, A> {
     /// stops without even computing the Jacobian matrix (e.g., in linear problems).
     iter_jac_computed: bool,
 
-    /// Holds the Gλ = ∂G/∂λ vector (not used by this method)
+    /// Holds the Gλ = ∂G/∂λ vector (used by the Euler predictor)
     ggl: Vector,
 
-    /// Holds the Gu = ∂G/∂u matrix for the bordering algorithm
+    /// Holds the Gu = ∂G/∂u matrix
     ggu: CooMatrix,
 
-    /// Holds -δu (negative of iteration increment) for the bordering algorithm
+    /// Holds -δu (negative of iteration increment)
     mdu: Vector,
 
     /// Linear solver
@@ -84,7 +84,7 @@ impl<'a, A> SolverNatural<'a, A> {
 
     /// Assembles and factorizes the Jacobian matrix
     ///
-    /// Calculates Gu = ∂G/∂u and Gλ = ∂G/∂λ)
+    /// Calculates Gu = ∂G/∂u and Gλ = ∂G/∂λ
     fn assemble_and_factorize_jac(&mut self, work: &mut Workspace, args: &mut A) -> Result<(), StrError> {
         // assemble Gu and Gλ
         work.stats.sw_jacobian.reset();
@@ -95,11 +95,11 @@ impl<'a, A> SolverNatural<'a, A> {
 
         // write Gu to a file
         if let Some(nstep) = self.config.write_matrix_after_nstep_and_stop {
-            if nstep > work.stats.n_accepted {
+            if work.stats.n_accepted > nstep {
                 let csc = CscMatrix::from_coo(&self.ggu).unwrap();
-                let key = format!("/tmp/russell_nonlin/ggu_natural-{:03}", work.stats.n_accepted).to_string();
+                let key = format!("/tmp/russell_nonlin/ggu_natural-{:03}", work.stats.n_accepted);
                 csc.write_matrix_market(&(key.clone() + ".smat"), true, 1e-14)?;
-                csc.write_matrix_market(&(key + ".mtx"), true, 1e-14)?;
+                csc.write_matrix_market(&(key + ".mtx"), false, 1e-14)?;
                 return Err("MATRIX FILES GENERATED in /tmp/russell_nonlin/");
             }
         }
@@ -222,7 +222,7 @@ impl<'a, A> SolverTrait<A> for SolverNatural<'a, A> {
     /// Performs initialization
     ///
     /// 1. Calculates the initial stepsize
-    /// 2. Determines the first tangent vector in pseudo-arclength
+    /// 2. Sets the continuation direction and resets cached Jacobian state
     fn initialize(&mut self, work: &mut Workspace, ddl_ini: f64, _u: &Vector, l: f64, dir: IniDir, _args: &mut A) -> Result<(), StrError> {
         // set flags
         self.iter_jac_computed = false;
@@ -265,28 +265,33 @@ impl<'a, A> SolverTrait<A> for SolverNatural<'a, A> {
         // start the recording of iteration errors
         work.stats.record_iterations_residuals_start();
 
-        // predictor: set workspace with trial values
+        // predictor: assemble and factorize at (u₀, λ₀) before advancing λ when needed
+        if self.config.euler_predictor && !self.iter_jac_computed {
+            vec_copy(&mut work.u, u).unwrap();
+            work.l = l;
+            self.assemble_and_factorize_jac(work, args)?;
+            self.iter_jac_computed = true;
+        }
+
+        // predictor: set workspace with trial λ
         work.l = l + self.sign0 * work.h; // λ₁ = λ₀ + Δλ
 
         // handle "targeting lambda" mode if needed
         if let Some((l1, is_min)) = stop.lambda() {
             if (work.l <= l1 && is_min) || (work.l >= l1 && !is_min) {
-                work.h = (l1 - l) * self.sign0; // dir_mult will correct the difference
+                work.h = (l1 - l) * self.sign0; // sign0 aligns the increment with the continuation direction
                 work.l = l + self.sign0 * work.h; // λ₁ = λ₀ + Δλ
             }
         }
 
         // predictor: calculate u_trial
         if self.config.euler_predictor {
-            // Euler predictor: u₁ = u₀ + Δλ du/dλ
-            if !self.iter_jac_computed {
-                vec_copy(&mut work.u, u).unwrap();
-                self.assemble_and_factorize_jac(work, args)?;
-                self.iter_jac_computed = true;
-            }
-            // using the last factorized Gu: du/dλ = -Gu⁻¹ Gλ
+            // Euler predictor: u₁ = u₀ + Δλ du/dλ using the last factorized Gu (du/dλ = -Gu⁻¹ Gλ)
             let ddl = work.l - l; // Δλ
+            work.stats.sw_lin_sol.reset();
+            work.stats.n_lin_sol += 1;
             self.ls.actual.solve(&mut self.mdu, &self.ggl, false)?; // mdu := Gu⁻¹ Gλ
+            work.stats.stop_sw_lin_sol();
             vec_add(&mut work.u, 1.0, u, -ddl, &self.mdu).unwrap(); // u₁ = u₀ + Δλ (-Gu⁻¹ Gλ)
         } else {
             // Simple predictor: u₁ = u₀
@@ -351,9 +356,9 @@ impl<'a, A> SolverTrait<A> for SolverNatural<'a, A> {
         Ok(status)
     }
 
-    /// Handles the accept case by updating (u, l) and calculating a new stepsize
+    /// Handles the accept case by updating (u, l) and computing the normalized unit-secant chord
     ///
-    /// Returns `rdiff` the relative difference used in stepsize adaptation
+    /// Returns `rdiff`, the relative difference used in stepsize adaptation
     fn accept(&mut self, work: &mut Workspace, u: &mut Vector, l: &mut f64, _args: &mut A) -> Result<f64, StrError> {
         // the step is settled: the next step must take a fresh snapshot and a failure at the
         // caller's level must not restore this accepted step
@@ -376,14 +381,16 @@ impl<'a, A> SolverTrait<A> for SolverNatural<'a, A> {
         Ok(rdiff)
     }
 
-    /// Handles the reject case by restoring the state and computing a new stepsize
+    /// Handles the reject case by restoring the external state and clearing cached Jacobian/predictor state
     ///
-    /// Restores the external state variables and clears the debug predictor values. The retry
-    /// starts again from the step-start snapshot, so it needs no fresh backup.
+    /// Restores the external state variables, invalidates the cached Jacobian factorization, and
+    /// clears the debug predictor values. The retry starts again from the step-start snapshot, so
+    /// it needs no fresh backup.
     fn reject(&mut self, work: &mut Workspace, args: &mut A) {
         // external: restore external state variables
         self.restore_secondary_state(args);
         work.step_in_flight = false;
+        self.iter_jac_computed = false;
 
         // remove predictor values
         if self.config.debug_predictor {
@@ -478,9 +485,72 @@ mod tests {
         assert!(stats.n_accepted < 10, "n_accepted = {}", stats.n_accepted);
         assert_eq!(stats.n_rejected, 0);
         let summaries = stats.step_summaries.as_ref().unwrap();
-        // Exclude the final target-truncated step, whose truncated h alters |u1 - 2*u0 + u_{-1}| / |u1 - u0|.
+        // Exclude the final target-truncated step, whose truncated h alters the unit-secant chord.
         for s in &summaries[..summaries.len() - 1] {
             assert!(s.rdiff < 0.5, "step {} rdiff = {:e}", s.step_index, s.rdiff);
         }
+    }
+
+    #[test]
+    fn natural_euler_predictor_evaluates_jacobian_at_l0_and_resets_on_reject() {
+        // G(u, λ) = (1 + 2λ) u - λ  =>  u(λ) = λ / (1 + 2λ), du/dλ|_0 = 1.0 at (u₀=0, λ₀=0).
+        // If calc_jac were wrongly evaluated at λ₁ = 0.5, Gu = 2.0 and du/dλ would be 0.5 instead of 1.0.
+        #[derive(Default)]
+        struct Tracker {
+            jac_lambdas: Vec<f64>,
+            reject_once: bool,
+        }
+        let mut system = System::new(
+            1,
+            Some(1),
+            Sym::No,
+            |gg, l, u, _args: &mut Tracker| {
+                gg[0] = (1.0 + 2.0 * l) * u[0] - l;
+                Ok(())
+            },
+            |ggu, ggl, l, u, args: &mut Tracker| {
+                args.jac_lambdas.push(l);
+                ggu.put(0, 0, 1.0 + 2.0 * l).unwrap();
+                ggl[0] = 2.0 * u[0] - 1.0;
+                Ok(())
+            },
+        )
+        .unwrap();
+        system.set_update_secondary_state(|phase, _u0, _u1, _l0, _l1, args: &mut Tracker| {
+            if phase == crate::TrialPhase::Corrector && args.reject_once {
+                args.reject_once = false;
+                return Ok(SupStatus::Retry);
+            }
+            Ok(SupStatus::Continue)
+        });
+
+        let mut config = Config::new();
+        config.set_debug_predictor(true);
+        let mut solver = Solver::new(&config, system).unwrap();
+        let mut u = Vector::from(&[0.0]);
+        let mut l = 0.0;
+        let mut args = Tracker {
+            jac_lambdas: Vec::new(),
+            reject_once: true,
+        };
+        let status = solver
+            .solve(&mut args, &mut u, &mut l, IniDir::Pos, Stop::Steps(2), &DeltaLambda::auto(0.5), None)
+            .unwrap();
+        assert_eq!(status, Status::Success);
+        assert_eq!(solver.get_stats().n_rejected, 1);
+        assert_eq!(solver.get_stats().n_accepted, 1);
+
+        // First Jacobian call (initial predictor) must be at λ₀ = 0.0, NOT λ₁ = 0.5.
+        assert_eq!(args.jac_lambdas[0], 0.0);
+        // Second Jacobian call is during iteration 0 of the rejected attempt at λ = 0.5.
+        assert_eq!(args.jac_lambdas[1], 0.5);
+        // Third Jacobian call (after reject resets iter_jac_computed) must re-evaluate at λ₀ = 0.0!
+        assert_eq!(args.jac_lambdas[2], 0.0);
+
+        // The surviving predictor (after the rejected attempt popped its entry) used h = 0.25 and du/dλ|_0 = 1.0.
+        let (l_pred, u0_pred, _) = solver.get_debug_predictor_values();
+        assert_eq!(l_pred.len(), 1);
+        russell_lab::approx_eq(l_pred[0], 0.25, 1e-15);
+        russell_lab::approx_eq(u0_pred[0], 0.25, 1e-15);
     }
 }

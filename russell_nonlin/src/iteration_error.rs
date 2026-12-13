@@ -1,5 +1,5 @@
 use super::{Config, Status};
-use russell_lab::{Norm, Vector, vec_norm};
+use russell_lab::Vector;
 
 /// Calculates the iteration error
 pub(crate) struct IterationError {
@@ -34,7 +34,7 @@ pub(crate) struct IterationError {
     /// Converged on RMS(δu,δλ)
     pub(crate) delta_converged: bool,
 
-    /// Diverging on RMS(δu,δλ)
+    /// Diverging on max(‖δu‖∞,|δλ|)
     pub(crate) delta_diverging: bool,
 
     /// Previous `residual_max`
@@ -124,21 +124,26 @@ impl IterationError {
         }
     }
 
-    /// Resets the convergence flags and divergence counter
+    /// Resets the convergence flags, cached norms, and divergence counters
     pub fn reset(&mut self, u: &Vector, l: f64) {
         self.residual_0 = 0.0;
         self.has_residual = false;
+        self.residual_max = 0.0;
+        self.delta_max = 0.0;
+        self.delta_l2 = 0.0;
+        self.delta_rms = 0.0;
+        self.chord_l2 = 0.0;
         self.residual_converged = false;
         self.residual_diverging = false;
         self.delta_converged = false;
         self.delta_diverging = false;
+        self.residual_max_prev = 0.0;
+        self.delta_max_prev = 0.0;
         self.prev_residual_diverging = false;
         self.prev_delta_diverging = false;
         self.n_large_delta = 0;
         self.n_continued_residual_divergence = 0;
         self.n_continued_delta_divergence = 0;
-        self.delta_l2 = 0.0;
-        self.chord_l2 = 0.0;
         self.allowed_step_l2 = f64::INFINITY;
         let ndim = self.scaling.dim() - 1; // -1 due to λ
         for i in 0..ndim {
@@ -165,13 +170,23 @@ impl IterationError {
     ///
     /// Returns true if NaN or Inf is found, false otherwise (success)
     pub fn analyze_residual(&mut self, iteration: usize, gg: &Vector, nn: f64) -> bool {
-        // compute max norm
-        self.residual_max = f64::max(vec_norm(gg, Norm::Max), f64::abs(nn));
-
-        // check for NaN or Inf
-        if !self.residual_max.is_finite() {
+        // Check for NaN or Inf directly without letting idamax or f64::max swallow NaN.
+        if !nn.is_finite() {
+            self.residual_max = f64::abs(nn);
             return true;
         }
+        let mut residual_max = f64::abs(nn);
+        for &g in gg.as_data() {
+            if !g.is_finite() {
+                self.residual_max = f64::abs(g);
+                return true;
+            }
+            let abs_g = f64::abs(g);
+            if abs_g > residual_max {
+                residual_max = abs_g;
+            }
+        }
+        self.residual_max = residual_max;
         if !self.has_residual {
             self.residual_0 = self.residual_max;
             self.has_residual = true;
@@ -202,7 +217,7 @@ impl IterationError {
         false
     }
 
-    /// Analyzes convergence on RMS(‖δu‖∞,|δλ|)
+    /// Analyzes convergence on RMS(δu,δλ) and norms of (δu,δλ)
     ///
     /// `x` may be simply `δu` or the augmented vector `(δu, δλ)`
     ///
@@ -528,5 +543,50 @@ mod tests {
             }
         }
         assert_eq!(captured, Status::ContinuedDeltaDivergence);
+    }
+
+    #[test]
+    fn analyze_residual_detects_nan_and_inf_and_reset_clears_cached_norms() {
+        let config = Config::new();
+        let u = Vector::new(2);
+
+        // All-NaN residual with nn = 0.0 must return true and never mark residual_converged.
+        let mut err = IterationError::new(&config, 2);
+        err.reset(&u, 0.0);
+        let gg_all_nan = Vector::from(&[f64::NAN, f64::NAN]);
+        assert!(err.analyze_residual(0, &gg_all_nan, 0.0));
+        assert!(!err.residual_converged);
+        assert!(!err.converged());
+
+        // Partial-NaN residuals (both leading and trailing) with nn = 0.0 must return true.
+        for data in [[1.0, f64::NAN], [f64::NAN, 1.0], [0.0, f64::INFINITY], [f64::NEG_INFINITY, 0.0]] {
+            err.reset(&u, 0.0);
+            let gg = Vector::from(&data);
+            assert!(err.analyze_residual(0, &gg, 0.0));
+            assert!(!err.residual_converged);
+        }
+
+        // Non-finite nn must also return true even with finite gg.
+        let gg_zero = Vector::from(&[0.0, 0.0]);
+        for bad_nn in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            err.reset(&u, 0.0);
+            assert!(err.analyze_residual(0, &gg_zero, bad_nn));
+            assert!(!err.residual_converged);
+        }
+
+        // reset() must clear cached residual/delta norms and previous values.
+        err.reset(&u, 0.0);
+        assert!(!err.analyze_residual(0, &Vector::from(&[1.0, 2.0]), 0.5));
+        assert!(!err.analyze_delta(0, &Vector::from(&[3.0, 4.0, 0.0])));
+        assert_eq!(err.residual_max, 2.0);
+        assert_eq!(err.delta_max, 4.0);
+        assert!(err.delta_rms > 0.0);
+
+        err.reset(&u, 0.0);
+        assert_eq!(err.residual_max, 0.0);
+        assert_eq!(err.delta_max, 0.0);
+        assert_eq!(err.delta_rms, 0.0);
+        assert_eq!(err.residual_max_prev, 0.0);
+        assert_eq!(err.delta_max_prev, 0.0);
     }
 }

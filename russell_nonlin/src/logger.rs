@@ -118,30 +118,17 @@ impl Logger {
         let icon_ul = self.icon(iter, err.delta_converged, err.delta_diverging);
         let k = iter;
 
-        let output = match self.method {
-            Method::Arclength => {
-                let res_max = format_scientific(err.residual_max, 10, 2);
-                let del_max = format_scientific(err.delta_max, 10, 2);
-                let del_rms = format_scientific(err.delta_rms, 12, 2);
-                format!(
-                    "{:>10} {:>10} {:>5} {} {} {} {} {}",
-                    "·", "·", k, res_max, icon_gh, del_max, del_rms, icon_ul
-                )
-            }
-            Method::Natural => {
-                if err.residual_converged {
-                    let res_max = format_scientific(err.residual_max, 10, 2);
-                    format!("{:>10} {:>10} {:>5} {} {} {:>10} {:>12}", "·", "·", k, res_max, icon_gh, "·", "·")
-                } else {
-                    let res_max = format_scientific(err.residual_max, 10, 2);
-                    let del_max = format_scientific(err.delta_max, 10, 2);
-                    let del_rms = format_scientific(err.delta_rms, 12, 2);
-                    format!(
-                        "{:>10} {:>10} {:>5} {} {} {} {} {}",
-                        "·", "·", k, res_max, icon_gh, del_max, del_rms, icon_ul
-                    )
-                }
-            }
+        let output = if err.residual_converged {
+            let res_max = format_scientific(err.residual_max, 10, 2);
+            format!("{:>10} {:>10} {:>5} {} {} {:>10} {:>12}", "·", "·", k, res_max, icon_gh, "·", "·")
+        } else {
+            let res_max = format_scientific(err.residual_max, 10, 2);
+            let del_max = format_scientific(err.delta_max, 10, 2);
+            let del_rms = format_scientific(err.delta_rms, 12, 2);
+            format!(
+                "{:>10} {:>10} {:>5} {} {} {} {} {}",
+                "·", "·", k, res_max, icon_gh, del_max, del_rms, icon_ul
+            )
         };
 
         if self.full_path.is_none() {
@@ -358,7 +345,7 @@ Legend:
          λ         Δs  iter   ‖(G,N)‖∞ ➖ ‖(δu,δλ)‖∞ Rel((δu,δλ)) ➖
 ────────────────────────────────────────────────────────────────────
  5.000E-01  1.000E-01
-         ·          ·     0   1.00E-08 ✅   0.00E+00     0.00E+00   
+         ·          ·     0   1.00E-08 ✅          ·            ·
                     (rejected: did not converge)                    
 ────────────────────────────────────────────────────────────────────
 

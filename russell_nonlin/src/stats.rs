@@ -48,7 +48,7 @@ pub struct Stats {
 
     /// Indicates whether to record the iterations residuals or not
     ///
-    /// Will populate `iterations_errors` with the iteration residuals
+    /// Will populate `iterations_residuals` with the iteration residuals
     record_iterations_residuals: bool,
 
     /// Indicates whether to record per-attempt step summaries or not
@@ -278,6 +278,11 @@ impl Stats {
     /// * `niter_upper` - Upper bound on the number of iterations (in the stations array); e.g., 13
     /// * `character` - The character to use for the histogram bars
     /// * `bar_len` - The maximum length of the histogram bars; e.g., 40
+    ///
+    /// # Panics
+    ///
+    /// Panics if `record_iterations_residuals` is enabled, residuals have been recorded, and
+    /// `niter_upper < 2` (because [`Histogram::new`] requires at least two stations).
     pub fn get_histogram_of_iterations(&self, niter_upper: usize, character: char, bar_len: usize) -> Histogram<usize> {
         if self.record_iterations_residuals {
             if let Some(residuals) = &self.iterations_residuals {
@@ -339,6 +344,7 @@ impl Stats {
         self.nanos_factor_max = 0;
         self.nanos_lin_sol_max = 0;
         self.nanos_total = 0;
+        self.sw_total.reset();
     }
 
     /// Records the continuation parameter `λ` at an accepted equilibrium station
@@ -553,7 +559,7 @@ impl Stats {
 impl fmt::Display for Stats {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.hide_timings {
-            write!(f, "{}", self.summary()).unwrap();
+            write!(f, "{}", self.summary())
         } else {
             write!(
                 f,
@@ -570,9 +576,7 @@ impl fmt::Display for Stats {
                 format_nanoseconds(self.nanos_lin_sol_max),
                 format_nanoseconds(self.nanos_total),
             )
-            .unwrap();
         }
-        Ok(())
     }
 }
 

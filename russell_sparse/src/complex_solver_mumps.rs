@@ -56,6 +56,7 @@ unsafe extern "C" {
         determinant_exponent: *mut f64,
         compute_determinant: CcBool,
         verbose: CcBool,
+        values_aij: *const Complex64,
     ) -> i32;
     fn complex_solver_mumps_solve(
         solver: *mut InterfaceComplexMUMPS,
@@ -154,6 +155,9 @@ pub struct ComplexSolverMUMPS {
 
     /// Holds the (one-based/Fortran) column indices j
     fortran_indices_j: Vec<i32>,
+
+    /// Holds an owned copy of the COO matrix values passed to MUMPS
+    values: Vec<Complex64>,
 }
 
 impl Drop for ComplexSolverMUMPS {
@@ -195,6 +199,7 @@ impl ComplexSolverMUMPS {
                 time_solve_ns: 0,
                 fortran_indices_i: Vec::new(),
                 fortran_indices_j: Vec::new(),
+                values: Vec::new(),
             })
         }
     }
@@ -205,9 +210,9 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
     ///
     /// # Input
     ///
-    /// * `mat` -- the coefficient matrix A (one-base **COO** only). The matrix must be square
+    /// * `mat` -- the coefficient matrix A (**COO** only). The matrix must be square
     ///   (`nrow = ncol`) and, if symmetric, the symmetric flag must be [Sym::YesLower]
-    /// * `params` -- configuration parameters; None => use default
+    /// * `params` -- configuration parameters; None => use default (or keep initial params on refactorization)
     ///
     /// **Important:** the first call takes the parameters that drive the symbolic factorization.
     /// A later call — e.g., when the values of the coefficient matrix change but the structure
@@ -225,14 +230,14 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
     /// 3. If the structure of the matrix needs to be changed, the solver must
     ///    be "dropped" and a new solver allocated.
     /// 4. For symmetric matrices, `MUMPS` requires [Sym::YesLower].
-    /// 5. The COO matrix must be one-based.
+    /// 5. Zero-based COO indices are converted to one-based Fortran indices internally.
     fn preprocess(&mut self, mat: &ComplexCooMatrix, params: Option<LinSolParams>) -> Result<(), StrError> {
         // check
         if self.initialized {
             if mat.symmetric != self.initialized_sym {
                 return Err("subsequent factorizations must use the same matrix (symmetric differs)");
             }
-            if mat.nrow != self.initialized_ndim {
+            if mat.nrow != self.initialized_ndim || mat.ncol != self.initialized_ndim {
                 return Err("subsequent factorizations must use the same matrix (ndim differs)");
             }
             if mat.nnz != self.initialized_nnz {
@@ -243,6 +248,7 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
                     return Err("subsequent factorizations must not change LinSolParams");
                 }
             }
+            self.values.copy_from_slice(&mat.values[..mat.nnz]);
         } else {
             if mat.nrow != mat.ncol {
                 return Err("the COO matrix must be square");
@@ -262,10 +268,17 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
                 self.fortran_indices_i[k] = mat.indices_i[k] + 1;
                 self.fortran_indices_j[k] = mat.indices_j[k] + 1;
             }
+            self.values = mat.values[..mat.nnz].to_vec();
         }
 
         // configuration parameters
-        let par = if let Some(p) = params { p } else { LinSolParams::new() };
+        let par = if let Some(p) = params {
+            p
+        } else if self.initialized {
+            self.initialized_params
+        } else {
+            LinSolParams::new()
+        };
 
         // error analysis option
         self.error_analysis_option = if par.compute_condition_numbers {
@@ -290,8 +303,12 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
         let verbose = if par.verbose { 1 } else { 0 };
 
         // matrix config
-        let general_symmetric = if mat.symmetric == Sym::YesLower { 1 } else { 0 };
-        let positive_definite = if par.positive_definite { 1 } else { 0 };
+        let positive_definite = if mat.symmetric == Sym::YesLower && par.positive_definite { 1 } else { 0 };
+        let general_symmetric = if mat.symmetric == Sym::YesLower && !par.positive_definite {
+            1
+        } else {
+            0
+        };
         let ndim = to_i32(mat.nrow);
         let nnz = to_i32(mat.nnz);
 
@@ -313,7 +330,7 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
                     nnz,
                     self.fortran_indices_i.as_ptr(),
                     self.fortran_indices_j.as_ptr(),
-                    mat.values.as_ptr(),
+                    self.values.as_ptr(),
                 )
             };
             if status != SUCCESSFUL_EXIT {
@@ -325,6 +342,7 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
         }
 
         // call factorize
+        self.factorized = false;
         self.stopwatch.reset();
         let status = unsafe {
             complex_solver_mumps_factorize(
@@ -336,6 +354,7 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
                 &mut self.determinant_exponent,
                 compute_determinant,
                 verbose,
+                self.values.as_ptr(),
             )
         };
         if status != SUCCESSFUL_EXIT {
@@ -359,15 +378,12 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
     ///
     /// # Output
     ///
-    /// * `x` -- the vector of unknown values with dimension equal to mat.nrow
+    /// * `x` -- the vector of unknown values with dimension equal to the matrix dimension
     ///
     /// # Input
     ///
-    /// * `mat` -- the coefficient matrix A; it must be square and, if symmetric, [Sym::YesLower].
-    /// * `rhs` -- the right-hand side vector with know values an dimension equal to mat.nrow
+    /// * `rhs` -- the right-hand side vector with known values and dimension equal to the matrix dimension
     /// * `verbose` -- shows messages
-    ///
-    /// **Warning:** the matrix must be same one used in `preprocess`.
     fn solve(&mut self, x: &mut ComplexVector, rhs: &ComplexVector, verbose: bool) -> Result<(), StrError> {
         // check
         if !self.factorized {
@@ -509,6 +525,14 @@ mod tests {
         // ... change matrix (ndim)
         let mut coo = ComplexCooMatrix::new(1, 1, 1, Sym::No).unwrap();
         coo.put(0, 0, cpx!(1.0, 0.0)).unwrap();
+        assert_eq!(
+            solver.preprocess(&coo, None).err(),
+            Some("subsequent factorizations must use the same matrix (ndim differs)")
+        );
+        // ... change matrix (ncol)
+        let mut coo = ComplexCooMatrix::new(2, 3, 2, Sym::No).unwrap();
+        coo.put(0, 0, cpx!(1.0, 0.0)).unwrap();
+        coo.put(1, 1, cpx!(2.0, 0.0)).unwrap();
         assert_eq!(
             solver.preprocess(&coo, None).err(),
             Some("subsequent factorizations must use the same matrix (ndim differs)")
@@ -685,6 +709,61 @@ mod tests {
         assert_eq!(
             solver.preprocess(&coo, Some(params)),
             Err("subsequent factorizations must not change LinSolParams")
+        );
+    }
+
+    #[test]
+    fn preprocess_unsymmetric_ignores_positive_definite_flag() {
+        let mut params = LinSolParams::new();
+        params.positive_definite = true;
+        let mut coo = ComplexCooMatrix::new(2, 2, 3, Sym::No).unwrap();
+        coo.put(0, 0, cpx!(2.0, 1.0)).unwrap();
+        coo.put(0, 1, cpx!(1.0, -1.0)).unwrap();
+        coo.put(1, 1, cpx!(3.0, 2.0)).unwrap();
+        let mut solver = ComplexSolverMUMPS::new().unwrap();
+        solver.preprocess(&coo, Some(params)).unwrap();
+        let rhs = ComplexVector::from(&[cpx!(3.0, 0.0), cpx!(3.0, 2.0)]);
+        let mut x = ComplexVector::new(2);
+        solver.solve(&mut x, &rhs, false).unwrap();
+        complex_vec_approx_eq(&x, &[cpx!(1.0, 0.0), cpx!(1.0, 0.0)], 1e-14);
+    }
+
+    #[test]
+    fn refactorize_updates_values_preserves_params_and_clears_flag_on_failure() {
+        let mut solver = ComplexSolverMUMPS::new().unwrap();
+        let mut params = LinSolParams::new();
+        params.compute_determinant = true;
+
+        {
+            let mut coo1 = ComplexCooMatrix::new(2, 2, 2, Sym::No).unwrap();
+            coo1.put(0, 0, cpx!(2.0, 0.0)).unwrap();
+            coo1.put(1, 1, cpx!(0.0, 5.0)).unwrap();
+            solver.preprocess(&coo1, Some(params)).unwrap();
+        }
+        let rhs = ComplexVector::from(&[cpx!(10.0, 0.0), cpx!(0.0, 20.0)]);
+        let mut x = ComplexVector::new(2);
+        solver.solve(&mut x, &rhs, false).unwrap();
+        complex_vec_approx_eq(&x, &[cpx!(5.0, 0.0), cpx!(4.0, 0.0)], 1e-14);
+        let det1 = cpx!(solver.determinant_coefficient_real, solver.determinant_coefficient_imag) * f64::powf(2.0, solver.determinant_exponent);
+        complex_approx_eq(det1, cpx!(0.0, 10.0), 1e-14);
+
+        let mut coo2 = ComplexCooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        coo2.put(0, 0, cpx!(4.0, 0.0)).unwrap();
+        coo2.put(1, 1, cpx!(0.0, 10.0)).unwrap();
+        solver.preprocess(&coo2, None).unwrap();
+        solver.solve(&mut x, &rhs, false).unwrap();
+        complex_vec_approx_eq(&x, &[cpx!(2.5, 0.0), cpx!(2.0, 0.0)], 1e-14);
+        let det2 = cpx!(solver.determinant_coefficient_real, solver.determinant_coefficient_imag) * f64::powf(2.0, solver.determinant_exponent);
+        complex_approx_eq(det2, cpx!(0.0, 40.0), 1e-14);
+
+        let mut singular = ComplexCooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        singular.put(0, 0, cpx!(4.0, 0.0)).unwrap();
+        singular.put(1, 1, cpx!(0.0, 0.0)).unwrap();
+        assert_eq!(solver.preprocess(&singular, None), Err("Error(-10): numerically singular matrix"));
+        assert!(!solver.factorized);
+        assert_eq!(
+            solver.solve(&mut x, &rhs, false),
+            Err("the function preprocess must be called before solve")
         );
     }
 }

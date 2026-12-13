@@ -89,7 +89,8 @@ impl ComplexCooMatrix {
     ///
     /// # Arguments
     ///
-    /// * `alpha` -- scaling factor
+    /// * `alpha` -- real-part scaling factor
+    /// * `beta` -- imaginary-part scaling factor
     /// * `other` -- the other matrix to be added. It must be at most as large as `this`.
     ///
     /// # Requirements

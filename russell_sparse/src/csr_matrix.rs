@@ -126,6 +126,7 @@ where
     /// # Examples
     ///
     /// ```
+    /// use russell_lab::Matrix;
     /// use russell_sparse::prelude::*;
     /// use russell_sparse::StrError;
     ///
@@ -162,7 +163,8 @@ where
     ///     let csr = CsrMatrix::new(nrow, ncol, row_pointers, col_indices, values, Sym::No)?;
     ///
     ///     // convert to dense
-    ///     let a = csr.as_dense();
+    ///     let mut a = Matrix::new(nrow, ncol);
+    ///     csr.to_dense(&mut a)?;
     ///     let correct = "┌                ┐\n\
     ///                    │  2  3  0  0  0 │\n\
     ///                    │  3  0  4  0  6 │\n\
@@ -221,6 +223,9 @@ where
                     }
                 }
             }
+        }
+        if row_pointers[0] != 0 {
+            return Err("row_pointers[0] must be = 0");
         }
         Ok(NumCsrMatrix {
             symmetric,
@@ -480,7 +485,7 @@ where
             bp[ai[k] as usize] += 1;
         }
 
-        // perform the cumulative sum of the nnz per column to get bp
+        // perform the cumulative sum of the nnz per row to get bp
         let mut sum = 0;
         for i in 0..nrow {
             let temp = bp[i];
@@ -578,6 +583,7 @@ where
     /// # Examples
     ///
     /// ```
+    /// use russell_lab::Matrix;
     /// use russell_sparse::prelude::*;
     /// use russell_sparse::StrError;
     ///
@@ -614,7 +620,8 @@ where
     ///     let csr = CsrMatrix::new(nrow, ncol, row_pointers, col_indices, values, Sym::No)?;
     ///
     ///     // convert to dense
-    ///     let a = csr.as_dense();
+    ///     let mut a = Matrix::new(nrow, ncol);
+    ///     csr.to_dense(&mut a)?;
     ///     let correct = "┌                ┐\n\
     ///                    │  2  3  0  0  0 │\n\
     ///                    │  3  0  4  0  6 │\n\
@@ -827,6 +834,10 @@ mod tests {
         assert_eq!(
             NumCsrMatrix::<f64>::new(1, 1, vec![2, 1], vec![0], vec![0.0], Sym::No).err(),
             Some("row pointers must be sorted in ascending order")
+        );
+        assert_eq!(
+            NumCsrMatrix::<f64>::new(1, 1, vec![1, 2], vec![0, 0], vec![0.0, 0.0], Sym::No).err(),
+            Some("row_pointers[0] must be = 0")
         );
         assert_eq!(
             NumCsrMatrix::<f64>::new(1, 1, vec![0, 1], vec![-1], vec![0.0], Sym::No).err(),

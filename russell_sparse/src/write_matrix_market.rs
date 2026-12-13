@@ -258,7 +258,7 @@ impl ComplexCscMatrix {
                 for p in self.col_pointers[j]..self.col_pointers[j + 1] {
                     let i = self.row_indices[p as usize] as usize;
                     let aij = self.values[p as usize];
-                    if f64::abs(aij.re) > tol || f64::abs(aij.im) < tol {
+                    if f64::abs(aij.re) > tol || f64::abs(aij.im) > tol {
                         match self.symmetric {
                             Sym::No => writeln!(&mut buffer, "{} {} {:?} {:?}", i + 1, j + 1, aij.re, aij.im).unwrap(),
                             Sym::YesLower => writeln!(&mut buffer, "{} {} {:?} {:?}", i + 1, j + 1, aij.re, aij.im).unwrap(),
@@ -565,5 +565,31 @@ mod tests {
         csc.write_matrix_market(full_path, true, 1e-16).unwrap();
         let res = Matrix::from_text_file(full_path).unwrap();
         mat_approx_eq(&res, correct, 1e-15);
+    }
+
+    #[test]
+    fn complex_csc_write_matrix_market_keeps_purely_imaginary_and_drops_zeros() {
+        use crate::ComplexCscMatrix;
+        use russell_lab::cpx;
+        let col_pointers = vec![0, 2, 4];
+        let row_indices = vec![0, 1, 0, 1];
+        let values = vec![
+            cpx!(0.0, 2.5),  // purely imaginary: must be written
+            cpx!(0.0, 0.0),  // zero: must be dropped
+            cpx!(3.0, 0.0),  // purely real: must be written
+            cpx!(0.0, -4.0), // purely imaginary: must be written
+        ];
+        let csc = ComplexCscMatrix::new(2, 2, col_pointers, row_indices, values, Sym::No).unwrap();
+        let full_path = "/tmp/russell_sparse/test_write_matrix_market_complex_pure_imag.mtx";
+        csc.write_matrix_market(full_path, false, 1e-16).unwrap();
+        let contents = fs::read_to_string(full_path).unwrap();
+        assert_eq!(
+            contents,
+            "%%MatrixMarket matrix coordinate complex general\n\
+             2 2 3\n\
+             1 1 0.0 2.5\n\
+             1 2 3.0 0.0\n\
+             2 2 0.0 -4.0\n"
+        );
     }
 }

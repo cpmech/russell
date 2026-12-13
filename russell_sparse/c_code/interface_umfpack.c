@@ -57,11 +57,9 @@ void solver_umfpack_drop(struct InterfaceUMFPACK *solver) {
 
     if (solver->symbolic != NULL) {
         umfpack_di_free_symbolic(&solver->symbolic);
-        free(solver->symbolic);
     }
     if (solver->numeric != NULL) {
         umfpack_di_free_numeric(&solver->numeric);
-        free(solver->numeric);
     }
 
     free(solver);
@@ -158,10 +156,13 @@ int32_t solver_umfpack_factorize(struct InterfaceUMFPACK *solver,
         return ERROR_NEED_INITIALIZATION;
     }
 
-    if (solver->factorization_completed == C_TRUE) {
+    if (solver->numeric != NULL) {
         // free the previous numeric to avoid memory leak
         umfpack_di_free_numeric(&solver->numeric);
     }
+
+    solver->factorization_completed = C_FALSE;
+    set_umfpack_verbose(solver, verbose);
 
     // perform numeric factorization
     int code = umfpack_di_numeric(col_pointers,
@@ -184,7 +185,7 @@ int32_t solver_umfpack_factorize(struct InterfaceUMFPACK *solver,
     *rcond_estimate = solver->info[UMFPACK_RCOND];
 
     // compute determinant
-    if (compute_determinant == C_TRUE) {
+    if (code == UMFPACK_OK && compute_determinant == C_TRUE) {
         code = umfpack_di_get_determinant(determinant_coefficient,
                                           determinant_exponent,
                                           solver->numeric,
@@ -194,7 +195,9 @@ int32_t solver_umfpack_factorize(struct InterfaceUMFPACK *solver,
         *determinant_exponent = 0.0;
     }
 
-    solver->factorization_completed = C_TRUE;
+    if (code == UMFPACK_OK) {
+        solver->factorization_completed = C_TRUE;
+    }
 
     return code;
 }

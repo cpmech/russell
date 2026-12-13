@@ -1,7 +1,7 @@
 use crate::{ProbabilityDistribution, StrError};
 use rand::Rng;
 use rand_distr::{Distribution, Normal};
-use russell_lab::math::{SQRT_2, SQRT_PI, erf};
+use russell_lab::math::{SQRT_2, SQRT_PI, erfc};
 
 /// Implements the Normal distribution
 ///
@@ -25,6 +25,9 @@ impl DistributionNormal {
     /// * `mu` -- mean μ
     /// * `sig` -- standard deviation σ
     pub fn new(mu: f64, sig: f64) -> Result<Self, StrError> {
+        if !mu.is_finite() || !sig.is_finite() || sig <= 0.0 {
+            return Err("invalid parameters");
+        }
         Ok(DistributionNormal {
             mu,
             sig,
@@ -69,7 +72,7 @@ impl ProbabilityDistribution for DistributionNormal {
     /// }
     /// ```
     fn cdf(&self, x: f64) -> f64 {
-        (1.0 + erf((x - self.mu) / (self.sig * SQRT_2))) / 2.0
+        0.5 * erfc(-(x - self.mu) / (self.sig * SQRT_2))
     }
 
     /// Returns the Mean
@@ -160,6 +163,26 @@ mod tests {
     #[test]
     fn normal_handles_errors() {
         assert_eq!(DistributionNormal::new(2.0, f64::INFINITY).err(), Some("invalid parameters"));
+        assert_eq!(DistributionNormal::new(2.0, f64::NEG_INFINITY).err(), Some("invalid parameters"));
+        assert_eq!(DistributionNormal::new(2.0, f64::NAN).err(), Some("invalid parameters"));
+        assert_eq!(DistributionNormal::new(2.0, 0.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionNormal::new(2.0, -1.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionNormal::new(f64::INFINITY, 1.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionNormal::new(f64::NEG_INFINITY, 1.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionNormal::new(f64::NAN, 1.0).err(), Some("invalid parameters"));
+    }
+
+    #[test]
+    fn normal_cdf_deep_left_tail_and_nan() {
+        let d = DistributionNormal::new(0.0, 1.0).unwrap();
+        // R: format(pnorm(-10), digits = 17) -> 7.6198530241605269e-24
+        let expected = 7.619853024160527e-24;
+        let got = d.cdf(-10.0);
+        assert!((got - expected).abs() / expected < 1e-13);
+        assert_eq!(d.cdf(f64::NEG_INFINITY), 0.0);
+        assert_eq!(d.cdf(f64::INFINITY), 1.0);
+        assert!(d.cdf(f64::NAN).is_nan());
+        assert!(d.pdf(f64::NAN).is_nan());
     }
 
     #[test]

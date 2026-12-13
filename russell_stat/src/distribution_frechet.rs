@@ -3,8 +3,6 @@ use rand::Rng;
 use rand_distr::{Distribution, Frechet};
 use russell_lab::math::gamma;
 
-const FRECHET_MIN_DELTA_X: f64 = 1e-15;
-
 /// Implements the Frechet distribution
 ///
 /// This is a Type II Extreme Value Distribution (largest value)
@@ -26,6 +24,7 @@ impl DistributionFrechet {
     /// # Input
     ///
     /// * `location` -- location parameter
+    /// * `scale` -- scale parameter
     /// * `shape` -- shape parameter
     pub fn new(location: f64, scale: f64, shape: f64) -> Result<Self, StrError> {
         Ok(DistributionFrechet {
@@ -55,11 +54,15 @@ impl ProbabilityDistribution for DistributionFrechet {
     /// }
     /// ```
     fn pdf(&self, x: f64) -> f64 {
-        if x - self.location < FRECHET_MIN_DELTA_X {
+        if x <= self.location {
             return 0.0;
         }
         let z = (x - self.location) / self.scale;
-        f64::exp(-f64::powf(z, -self.shape)) * f64::powf(z, -1.0 - self.shape) * self.shape / self.scale
+        let u = f64::powf(z, -self.shape);
+        if u.is_infinite() {
+            return 0.0;
+        }
+        f64::exp(-u - (1.0 + self.shape) * f64::ln(z)) * self.shape / self.scale
     }
 
     /// Evaluates the Cumulative Distribution Function (CDF)
@@ -82,7 +85,7 @@ impl ProbabilityDistribution for DistributionFrechet {
     /// }
     /// ```
     fn cdf(&self, x: f64) -> f64 {
-        if x - self.location < FRECHET_MIN_DELTA_X {
+        if x <= self.location {
             return 0.0;
         }
         let z = (x - self.location) / self.scale;
@@ -196,6 +199,30 @@ mod tests {
     #[test]
     fn frechet_handles_errors() {
         assert_eq!(DistributionFrechet::new(2.0, 3.0, f64::INFINITY).err(), Some("invalid parameters"));
+    }
+
+    #[test]
+    fn frechet_small_scale_high_shape_and_nan() {
+        // Small scale (scale = 1e-18 < 1e-15): at x = location + scale, z = 1
+        let scale = 1e-18;
+        let shape = 2.0;
+        let d_small = DistributionFrechet::new(0.0, scale, shape).unwrap();
+        let expected_pdf = f64::exp(-1.0) * shape / scale;
+        assert!((d_small.pdf(scale) - expected_pdf).abs() / expected_pdf < 1e-14);
+        approx_eq(d_small.cdf(scale), f64::exp(-1.0), 1e-15);
+
+        // High shape near location: must return 0.0 instead of NaN from inf * 0
+        let d_high = DistributionFrechet::new(0.0, 1.0, 25.0).unwrap();
+        assert_eq!(d_high.pdf(1e-14), 0.0);
+        assert_eq!(d_high.cdf(1e-14), 0.0);
+
+        // Infinities and NaN
+        assert_eq!(d_high.pdf(0.0), 0.0);
+        assert_eq!(d_high.pdf(-1.0), 0.0);
+        assert_eq!(d_high.pdf(f64::INFINITY), 0.0);
+        assert_eq!(d_high.cdf(f64::INFINITY), 1.0);
+        assert!(d_high.pdf(f64::NAN).is_nan());
+        assert!(d_high.cdf(f64::NAN).is_nan());
     }
 
     #[test]

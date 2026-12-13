@@ -52,6 +52,8 @@ impl DistributionGumbel {
 impl ProbabilityDistribution for DistributionGumbel {
     /// Evaluates the Probability Density Function (PDF)
     ///
+    /// # Examples
+    ///
     /// ```
     /// use russell_lab::approx_eq;
     /// use russell_stat::*;
@@ -70,10 +72,16 @@ impl ProbabilityDistribution for DistributionGumbel {
     /// ```
     fn pdf(&self, x: f64) -> f64 {
         let mz = (self.location - x) / self.scale;
-        f64::exp(mz) * f64::exp(-f64::exp(mz)) / self.scale
+        let emz = f64::exp(mz);
+        if emz.is_infinite() {
+            return 0.0;
+        }
+        f64::exp(mz - emz) / self.scale
     }
 
     /// Evaluates the Cumulative Distribution Function (CDF)
+    ///
+    /// # Examples
     ///
     /// ```
     /// use russell_lab::approx_eq;
@@ -97,6 +105,8 @@ impl ProbabilityDistribution for DistributionGumbel {
     }
 
     /// Returns the Mean
+    ///
+    /// # Examples
     ///
     /// ```
     /// use russell_lab::{approx_eq, math::EULER};
@@ -192,6 +202,18 @@ mod tests {
     fn gumbel_handles_errors() {
         assert_eq!(DistributionGumbel::new(2.0, f64::INFINITY).err(), Some("invalid parameters"));
         assert_eq!(DistributionGumbel::new_from_mu_sig(2.0, f64::INFINITY).err(), Some("invalid parameters"));
+    }
+
+    #[test]
+    fn gumbel_extreme_tails_and_nan() {
+        let d = DistributionGumbel::new(0.0, 1.0).unwrap();
+        assert_eq!(d.pdf(-1000.0), 0.0);
+        assert_eq!(d.pdf(f64::NEG_INFINITY), 0.0);
+        assert_eq!(d.pdf(f64::INFINITY), 0.0);
+        assert!(d.pdf(f64::NAN).is_nan());
+        assert_eq!(d.cdf(f64::NEG_INFINITY), 0.0);
+        assert_eq!(d.cdf(f64::INFINITY), 1.0);
+        assert!(d.cdf(f64::NAN).is_nan());
     }
 
     #[test]

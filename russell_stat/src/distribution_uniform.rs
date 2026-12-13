@@ -48,10 +48,10 @@ impl ProbabilityDistribution for DistributionUniform {
     /// }
     /// ```
     fn pdf(&self, x: f64) -> f64 {
-        if x < self.xmin {
-            return 0.0;
+        if x.is_nan() {
+            return f64::NAN;
         }
-        if x > self.xmax {
+        if x < self.xmin || x > self.xmax {
             return 0.0;
         }
         1.0 / (self.xmax - self.xmin)
@@ -94,7 +94,7 @@ impl ProbabilityDistribution for DistributionUniform {
     /// }
     /// ```
     fn mean(&self) -> f64 {
-        (self.xmin + self.xmax) / 2.0
+        self.xmin + 0.5 * (self.xmax - self.xmin)
     }
 
     /// Returns the Variance
@@ -193,6 +193,18 @@ mod tests {
         let d = DistributionUniform::new(1.0, 3.0).unwrap();
         approx_eq(d.mean(), 2.0, 1e-14);
         approx_eq(d.variance(), 1.0 / 3.0, 1e-14);
+
+        // Large bounds where (xmin + xmax) would overflow f64
+        let d_large = DistributionUniform::new(1.0e308, 1.5e308).unwrap();
+        assert!(d_large.mean().is_finite());
+        assert!((d_large.mean() - 1.25e308).abs() / 1.25e308 < 1e-15);
+    }
+
+    #[test]
+    fn uniform_nan_propagates() {
+        let d = DistributionUniform::new(1.0, 3.0).unwrap();
+        assert!(d.pdf(f64::NAN).is_nan());
+        assert!(d.cdf(f64::NAN).is_nan());
     }
 
     #[test]

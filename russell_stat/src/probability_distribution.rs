@@ -33,7 +33,7 @@ pub trait ProbabilityDistribution {
     /// # References
     ///
     /// * Kreyszig, E (2011) Advanced engineering mathematics; in collaboration with Kreyszig H,
-    ///   Edward JN 10th ed 2011, Hoboken, New Jersey, Wiley
+    ///   Norminton EJ 10th ed 2011, Hoboken, New Jersey, Wiley
     fn pdf(&self, x: f64) -> f64;
 
     /// Evaluates the Cumulative Distribution Function (CDF)
@@ -50,12 +50,12 @@ pub trait ProbabilityDistribution {
     /// ```
     ///
     /// where `X` is the continuous random variable, `P(X ≤ x)` is the probability that `X`
-    /// assumes values not exceeding `x`, and `f(x)` is the  probability density function (PDF).
+    /// assumes values not exceeding `x`, and `f(x)` is the probability density function (PDF).
     ///
     /// # References
     ///
     /// * Kreyszig, E (2011) Advanced engineering mathematics; in collaboration with Kreyszig H,
-    ///   Edward JN 10th ed 2011, Hoboken, New Jersey, Wiley
+    ///   Norminton EJ 10th ed 2011, Hoboken, New Jersey, Wiley
     fn cdf(&self, x: f64) -> f64;
 
     /// Returns the Mean

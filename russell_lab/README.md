@@ -34,6 +34,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
   - [Matrix visualization](#matrix-visualization)
   - [Computing eigenvalues and eigenvectors](#computing-eigenvalues-and-eigenvectors)
   - [Cholesky factorization](#cholesky-factorization)
+  - [QR factorization and linear least squares](#qr-factorization-and-linear-least-squares)
   - [Read a table-formatted data file](#read-a-table-formatted-data-file)
 - [OS information](#os-information)
 - [About the column major representation](#about-the-column-major-representation)
@@ -789,6 +790,36 @@ fn main() -> Result<(), StrError> {
     Ok(())
 }
 ```
+
+
+
+### QR factorization and linear least squares
+
+Compute full or reduced (thin) Householder QR factorizations with `mat_qr` and solve full-column-rank linear least-squares problems `min_x ‖A ⋅ x - b‖₂` with `mat_lstsq` (without explicitly forming `Q`).
+
+[See the code](https://github.com/cpmech/russell/tree/main/russell_lab/examples/mat_lstsq_polynomial_fit.rs)
+
+```rust
+use russell_lab::{approx_eq, mat_lstsq, vec_approx_eq, Matrix, StrError, Vector};
+
+fn main() -> Result<(), StrError> {
+    // Fit y = c0 + c1 * x to noisy samples
+    let x = [0.0, 1.0, 3.0, 5.0];
+    let b = Vector::from(&[1.0, 0.0, 2.0, 4.0]);
+    let a = Matrix::initialized(4, 2, |i, j| if j == 0 { 1.0 } else { x[i] });
+
+    let mut coeffs = Vector::new(2);
+    let residual_norm = mat_lstsq(&mut coeffs, &a, &b)?;
+
+    vec_approx_eq(&coeffs, &[0.1864406779661015, 0.6949152542372882], 1e-14);
+    approx_eq(residual_norm, 1.2755856082865611, 1e-14);
+    Ok(())
+}
+```
+
+Results for fitting noisy samples of `y = sin(π x) + 0.3 x²` with polynomials of degree 1, 3, and 5:
+
+![Least-squares polynomial fit via Householder QR](data/figures/mat_lstsq_polynomial_fit.svg)
 
 
 

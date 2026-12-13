@@ -1,3 +1,4 @@
+use crate::distribution_normal::erfc_inv_accurate;
 use crate::{ProbabilityDistribution, StrError};
 use rand::Rng;
 use rand_distr::{Distribution, LogNormal};
@@ -100,6 +101,40 @@ impl ProbabilityDistribution for DistributionLognormal {
             return 0.0;
         }
         0.5 * erfc(-(f64::ln(x) - self.mu_logx) / (self.sig_logx * SQRT_2))
+    }
+
+    /// Evaluates the Inverse Cumulative Distribution Function (quantile / percent-point function)
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_lab::approx_eq;
+    /// use russell_stat::*;
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let dist = DistributionLognormal::new(1.0, 0.5)?;
+    ///     let p = dist.cdf(2.0);
+    ///     approx_eq(dist.inv_cdf(p), 2.0, 1e-14);
+    ///     approx_eq(dist.inv_cdf(0.5), f64::exp(1.0), 1e-14);
+    ///     Ok(())
+    /// }
+    /// ```
+    fn inv_cdf(&self, p: f64) -> f64 {
+        if !(0.0..=1.0).contains(&p) {
+            return f64::NAN;
+        }
+        if p == 0.0 {
+            return 0.0;
+        }
+        if p == 1.0 {
+            return f64::INFINITY;
+        }
+        let z = if p <= 0.5 {
+            -SQRT_2 * erfc_inv_accurate(2.0 * p)
+        } else {
+            SQRT_2 * erfc_inv_accurate(2.0 * (1.0 - p))
+        };
+        f64::exp(self.mu_logx + self.sig_logx * z)
     }
 
     /// Returns the Mean
@@ -400,5 +435,33 @@ mod tests {
         let d = DistributionLognormal::new(1.0, 2.0).unwrap();
         let mut rng = get_rng();
         d.sample(&mut rng);
+    }
+
+    #[test]
+    fn lognormal_inv_cdf_works() {
+        let d = DistributionLognormal::new(1.0, 0.5).unwrap();
+
+        // median is exp(mu_logx)
+        approx_eq(d.inv_cdf(0.5), f64::exp(1.0), 1e-14);
+
+        // round-trips cdf(inv_cdf(p)) == p across bulk and both tails
+        let probs = [1e-12, 1e-8, 1e-4, 0.01, 0.25, 0.5, 0.75, 0.99, 1.0 - 1e-4, 1.0 - 1e-8, 1.0 - 1e-12];
+        for p in probs {
+            let x = d.inv_cdf(p);
+            assert!(x > 0.0 && x.is_finite());
+            approx_eq(d.cdf(x), p, 1e-12);
+        }
+
+        // round-trips inv_cdf(cdf(x)) == x
+        for x in [0.5, 1.0, 2.0, 3.0, 8.0, 15.0] {
+            approx_eq(d.inv_cdf(d.cdf(x)), x, 1e-12);
+        }
+
+        // endpoints and invalid inputs
+        assert_eq!(d.inv_cdf(0.0), 0.0);
+        assert_eq!(d.inv_cdf(1.0), f64::INFINITY);
+        assert!(d.inv_cdf(-0.1).is_nan());
+        assert!(d.inv_cdf(1.1).is_nan());
+        assert!(d.inv_cdf(f64::NAN).is_nan());
     }
 }

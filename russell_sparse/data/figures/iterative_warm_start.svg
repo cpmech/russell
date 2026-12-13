@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 360" width="620" height="360">
+<defs>
+  <clipPath id="clip0"><rect x="43.041" y="29.175" width="567.52" height="291.03" /></clipPath>
+</defs>
+<line x1="61.958" y1="29.175" x2="61.958" y2="320.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="137.627" y1="29.175" x2="137.627" y2="320.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="213.297" y1="29.175" x2="213.297" y2="320.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="288.966" y1="29.175" x2="288.966" y2="320.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="364.635" y1="29.175" x2="364.635" y2="320.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="440.305" y1="29.175" x2="440.305" y2="320.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="515.974" y1="29.175" x2="515.974" y2="320.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="591.643" y1="29.175" x2="591.643" y2="320.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="43.041" y1="278.629" x2="610.561" y2="278.629" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="43.041" y1="237.054" x2="610.561" y2="237.054" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="43.041" y1="195.478" x2="610.561" y2="195.478" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="43.041" y1="153.902" x2="610.561" y2="153.902" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="43.041" y1="112.326" x2="610.561" y2="112.326" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="43.041" y1="70.751" x2="610.561" y2="70.751" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<g clip-path="url(#clip0)">
+  <polygon points="61.958,133.114 99.793,112.326 137.627,133.114 175.462,133.114 213.297,153.902 251.131,153.902 288.966,174.69 326.801,195.478 364.635,195.478 402.47,216.266 440.305,237.054 478.139,237.054 515.974,257.841 553.809,278.629 591.643,278.629 591.643,112.326 553.809,112.326 515.974,112.326 478.139,112.326 440.305,112.326 402.47,112.326 364.635,112.326 326.801,112.326 288.966,112.326 251.131,112.326 213.297,112.326 175.462,112.326 137.627,112.326 99.793,112.326 61.958,133.114" stroke="none" fill="#2e7d5b" fill-opacity="0.14" />
+  <polyline points="61.958,133.114 99.793,112.326 137.627,112.326 175.462,112.326 213.297,112.326 251.131,112.326 288.966,112.326 326.801,112.326 364.635,112.326 402.47,112.326 440.305,112.326 478.139,112.326 515.974,112.326 553.809,112.326 591.643,112.326" stroke="#c9553d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <rect x="58.958" y="130.114" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="96.793" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="134.627" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="172.462" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="210.297" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="248.131" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="285.966" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="323.801" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="361.635" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="399.47" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="437.305" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="475.139" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="512.974" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="550.809" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <rect x="588.643" y="109.326" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+  <polyline points="61.958,133.114 99.793,112.326 137.627,133.114 175.462,133.114 213.297,153.902 251.131,153.902 288.966,174.69 326.801,195.478 364.635,195.478 402.47,216.266 440.305,237.054 478.139,237.054 515.974,257.841 553.809,278.629 591.643,278.629" stroke="#2f6f9f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <circle cx="61.958" cy="133.114" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="99.793" cy="112.326" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="137.627" cy="133.114" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="175.462" cy="133.114" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="213.297" cy="153.902" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="251.131" cy="153.902" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="288.966" cy="174.69" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="326.801" cy="195.478" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="364.635" cy="195.478" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="402.47" cy="216.266" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="440.305" cy="237.054" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="478.139" cy="237.054" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="515.974" cy="257.841" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="553.809" cy="278.629" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+  <circle cx="591.643" cy="278.629" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+</g>
+<text x="459.222" y="165.517" font-family="Libertinus Serif" font-size="11" fill="#2e7d5b" text-anchor="middle" dominant-baseline="auto">-38% total iterations</text>
+<line x1="43.041" y1="29.175" x2="43.041" y2="320.205" stroke="#000000" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="610.561" y1="29.175" x2="610.561" y2="320.205" stroke="#000000" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="43.041" y1="320.205" x2="610.561" y2="320.205" stroke="#000000" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="43.041" y1="29.175" x2="610.561" y2="29.175" stroke="#000000" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="61.958" y1="320.205" x2="61.958" y2="323.705" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="61.958" y="333.725" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="middle" dominant-baseline="auto">1</text>
+<line x1="137.627" y1="320.205" x2="137.627" y2="323.705" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="137.627" y="333.725" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="middle" dominant-baseline="auto">3</text>
+<line x1="213.297" y1="320.205" x2="213.297" y2="323.705" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="213.297" y="333.725" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="middle" dominant-baseline="auto">5</text>
+<line x1="288.966" y1="320.205" x2="288.966" y2="323.705" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="288.966" y="333.725" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="middle" dominant-baseline="auto">7</text>
+<line x1="364.635" y1="320.205" x2="364.635" y2="323.705" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="364.635" y="333.725" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="middle" dominant-baseline="auto">9</text>
+<line x1="440.305" y1="320.205" x2="440.305" y2="323.705" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="440.305" y="333.725" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="middle" dominant-baseline="auto">11</text>
+<line x1="515.974" y1="320.205" x2="515.974" y2="323.705" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="515.974" y="333.725" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="middle" dominant-baseline="auto">13</text>
+<line x1="591.643" y1="320.205" x2="591.643" y2="323.705" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="591.643" y="333.725" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="middle" dominant-baseline="auto">15</text>
+<line x1="43.041" y1="320.205" x2="39.541" y2="320.205" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="36.541" y="322.905" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="end" dominant-baseline="auto">0</text>
+<line x1="43.041" y1="278.629" x2="39.541" y2="278.629" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="36.541" y="281.329" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="end" dominant-baseline="auto">2</text>
+<line x1="43.041" y1="237.054" x2="39.541" y2="237.054" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="36.541" y="239.754" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="end" dominant-baseline="auto">4</text>
+<line x1="43.041" y1="195.478" x2="39.541" y2="195.478" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="36.541" y="198.178" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="end" dominant-baseline="auto">6</text>
+<line x1="43.041" y1="153.902" x2="39.541" y2="153.902" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="36.541" y="156.602" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="end" dominant-baseline="auto">8</text>
+<line x1="43.041" y1="112.326" x2="39.541" y2="112.326" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="36.541" y="115.026" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="end" dominant-baseline="auto">10</text>
+<line x1="43.041" y1="70.751" x2="39.541" y2="70.751" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="36.541" y="73.451" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="end" dominant-baseline="auto">12</text>
+<line x1="43.041" y1="29.175" x2="39.541" y2="29.175" stroke="#000000" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="36.541" y="31.875" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="end" dominant-baseline="auto">14</text>
+<text x="326.801" y="347.22" font-family="Libertinus Serif" font-size="10.7" fill="#000000" text-anchor="middle" dominant-baseline="auto">Continuation step</text>
+<g transform="rotate(-90 18.13 174.69)">
+  <text x="18.13" y="174.69" font-family="Libertinus Serif" font-size="10.7" fill="#000000" text-anchor="middle" dominant-baseline="auto">Krylov iterations</text>
+</g>
+<text x="326.801" y="22.175" font-family="Libertinus Serif" font-size="11.5" fill="#000000" text-anchor="middle" dominant-baseline="auto">2D Elliptic PDE Sequence (n = 900, PCG + SA-AMG)</text>
+<rect x="385.369" y="35.175" width="219.192" height="36.54" rx="2.5" ry="2.5" stroke="#8c8c8c" stroke-width="0.53" stroke-linecap="round" stroke-linejoin="round" fill="#ffffff" fill-opacity="0.92" />
+<line x1="392.869" y1="46.92" x2="410.869" y2="46.92" stroke="#c9553d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<rect x="398.869" y="43.92" width="6" height="6" stroke="#c9553d" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#c9553d" />
+<text x="416.369" y="49.62" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="start" dominant-baseline="auto">Cold start — solve (total: 149 iters)</text>
+<line x1="392.869" y1="59.97" x2="410.869" y2="59.97" stroke="#2f6f9f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<circle cx="401.869" cy="59.97" r="3" stroke="#2f6f9f" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#2f6f9f" />
+<text x="416.369" y="62.67" font-family="Libertinus Serif" font-size="9" fill="#000000" text-anchor="start" dominant-baseline="auto">Warm start — solve_warm (total: 92 iters)</text>
+</svg>

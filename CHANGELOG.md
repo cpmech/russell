@@ -25,7 +25,31 @@ All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `
 
 ### Added
 
-- `russell_lab`: added `using_open_blas()` alongside `using_intel_mkl()`.
+- `russell_lab`:
+  - Added `using_open_blas()` alongside `using_intel_mkl()`.
+  - Added Householder QR factorization (`mat_qr`, supporting both full and reduced/thin QR) and
+    general linear least squares (`mat_lstsq`), plus visual example
+    `examples/mat_lstsq_polynomial_fit.rs`.
+- `russell_stat`:
+  - Added inverse CDF / quantile method `ProbabilityDistribution::inv_cdf` across all five
+    distributions (`DistributionNormal`, `DistributionLognormal`, `DistributionUniform`,
+    `DistributionGumbel`, `DistributionFrechet`) and made `ProbabilityDistribution` dyn-compatible
+    by scoping `sample` with `where Self: Sized`.
+  - Added Latin Hypercube Sampling (`latin_hypercube_unit`, `latin_hypercube`), plus visual example
+    `examples/latin_hypercube_comparison.rs`.
+- `russell_tensor`:
+  - Added finite-strain isotropic tensor functions (`isotropic_fn_t2`, `t2_exp`, `t2_ln`, `t2_sqrt`,
+    `t2_pow`) and exact fourth-order Fréchet derivatives (`deriv_isotropic_fn_t2`, `deriv_t2_exp`,
+    `deriv_t2_ln`, `deriv_t2_sqrt`, `deriv_t2_pow`) with cancellation-free divided differences, plus
+    visual example `examples/finite_strain_measures.rs`.
+- `russell_sparse`:
+  - Added warm-start solving (`solve_warm`, backed by `algebra_linear::iterative::Solver::{solve_warm, solve_complex_warm}`
+    for iterative solvers) and multi-RHS solving (`solve_many`) to `LinSolTrait` and
+    `ComplexLinSolTrait`, plus visual example `examples/iterative_warm_start.rs`.
+- `russell_nonlin`, `russell_ode`, `russell_pde`:
+  - Added visual `figsvg` examples `arclength_fold_bratu.rs` (1D Bratu fold continuation),
+    `lotka_volterra_phase.rs` (Lotka-Volterra dense-output phase portrait), and
+    `heat_ring_spc_map.rs` (2D quarter-ring steady heat conduction).
 
 ### Changed
 
@@ -87,7 +111,8 @@ All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `
   Jacobian evaluation at `(u₀, λ₀)` and retry reset; removed exact `assert_eq!(self.x[ndim], 0.0)`
   under `Genie::Iterative`; prevented fold tangent overflow with `hypot`; fixed `SolverArclength::step`
   target-mode/ahead step capping, failed `polish` step accounting, `Logger::iteration` stale delta
-  printing, `Output::execute` recording on graceful stop, and `Config`/`Stop`/`DeltaLambda` validations.
+  printing, `Output::execute` recording on graceful stop, `Config`/`Stop`/`DeltaLambda` validations,
+  and duplicated reference lines in `Config` doc comments.
 
 ## [5.8.3] - 2026-12-13
 

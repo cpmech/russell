@@ -29,6 +29,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
     - [DoPri5](#dopri5)
     - [Radau5](#radau5)
   - [One-transistor amplifier](#one-transistor-amplifier)
+  - [Lotka-Volterra predator-prey phase portrait](#lotka-volterra-predator-prey-phase-portrait)
 - [For developers](#for-developers)
 
 
@@ -983,8 +984,13 @@ The results are plotted below:
 
 ![One-transistor Amplifier - Radau5](data/figures/amplifier1t_radau5.svg)
 
+### Lotka-Volterra predator-prey phase portrait
 
+This example integrates the nonlinear Lotka-Volterra predator-prey system (`y0' = α y0 - β y0 y1`, `y1' = δ y0 y1 - γ y1`) along four nested periodic orbits with `Method::DoPri8` and dense output, verifying conservation of the Hamiltonian first integral `H(y0, y1) = δ y0 - γ ln(y0) + β y1 - α ln(y1)` to `< 4e-10`.
 
+See the code [lotka_volterra_phase.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/lotka_volterra_phase.rs).
+
+![Lotka-Volterra predator-prey phase portrait](data/figures/lotka_volterra_phase.svg)
 
 ## For developers
 

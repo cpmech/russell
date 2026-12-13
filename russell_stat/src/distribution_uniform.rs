@@ -80,6 +80,31 @@ impl ProbabilityDistribution for DistributionUniform {
         (x - self.xmin) / (self.xmax - self.xmin)
     }
 
+    /// Evaluates the Inverse Cumulative Distribution Function (quantile / percent-point function)
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_stat::*;
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let dist = DistributionUniform::new(1.0, 3.0)?;
+    ///     assert_eq!(dist.inv_cdf(0.0), 1.0);
+    ///     assert_eq!(dist.inv_cdf(0.5), 2.0);
+    ///     assert_eq!(dist.inv_cdf(1.0), 3.0);
+    ///     Ok(())
+    /// }
+    /// ```
+    fn inv_cdf(&self, p: f64) -> f64 {
+        if !(0.0..=1.0).contains(&p) {
+            return f64::NAN;
+        }
+        if p == 1.0 {
+            return self.xmax;
+        }
+        self.xmin + p * (self.xmax - self.xmin)
+    }
+
     /// Returns the Mean
     ///
     /// # Examples
@@ -216,5 +241,31 @@ mod tests {
         let y = dist_y.sample(&mut rng);
         approx_eq(x, 0.23691851694908816, 1e-15);
         approx_eq(y, 0.16964948689475423, 1e-15);
+    }
+
+    #[test]
+    fn uniform_inv_cdf_works() {
+        let d = DistributionUniform::new(-2.5, 4.5).unwrap();
+
+        // median and endpoints (exact at 0.0 and 1.0)
+        assert_eq!(d.inv_cdf(0.0), -2.5);
+        assert_eq!(d.inv_cdf(0.5), 1.0);
+        assert_eq!(d.inv_cdf(1.0), 4.5);
+
+        // round-trips cdf(inv_cdf(p)) == p including extreme tails
+        let probs = [1e-12, 1e-8, 0.01, 0.25, 0.5, 0.75, 0.99, 1.0 - 1e-8, 1.0 - 1e-12];
+        for p in probs {
+            approx_eq(d.cdf(d.inv_cdf(p)), p, 1e-14);
+        }
+
+        // round-trips inv_cdf(cdf(x)) == x inside support
+        for x in [-2.5, -1.0, 0.0, 1.0, 3.25, 4.5] {
+            approx_eq(d.inv_cdf(d.cdf(x)), x, 1e-14);
+        }
+
+        // invalid inputs
+        assert!(d.inv_cdf(-1e-15).is_nan());
+        assert!(d.inv_cdf(1.0 + 1e-15).is_nan());
+        assert!(d.inv_cdf(f64::NAN).is_nan());
     }
 }

@@ -152,7 +152,7 @@ pub struct Spc1d<'a> {
     /// Sparse linear solver type
     ///
     /// Determines which solver backend to use (e.g., UMFPACK, MUMPS).
-    /// Default: `Genie::Faer`
+    /// Default: `Genie::Iterative`
     genie: Genie,
 }
 
@@ -223,7 +223,7 @@ impl<'a> Spc1d<'a> {
             mkx: -kx,
             equations,
             interp: interp_x,
-            genie: Genie::Faer,
+            genie: Genie::Iterative,
         })
     }
 
@@ -231,7 +231,7 @@ impl<'a> Spc1d<'a> {
     ///
     /// # Input
     ///
-    /// * `genie` - Sparse solver type (e.g., `Genie::Faer`, `Genie::Mumps`)
+    /// * `genie` - Sparse solver type (e.g., `Genie::Iterative`, `Genie::Mumps`)
     pub fn set_solver_options(&mut self, genie: Genie) {
         self.genie = genie;
     }

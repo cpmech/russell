@@ -25,7 +25,7 @@ umfpack = []
 mumps = []
 
 [dependencies]
-algebra_linear = "4.0"
+algebra_linear = "5.0"
 num-traits = "0.2"
 russell_lab = { path = "../russell_lab", version = "5.8" }
 structopt = "0.3"

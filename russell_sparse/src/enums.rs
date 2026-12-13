@@ -7,12 +7,10 @@ use serde::{Deserialize, Serialize};
 /// a breaking change for exhaustive matches.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Deserialize, Serialize)]
 pub enum Genie {
-    /// Selects the pure-Rust Faer LU solver
+    /// Selects the pure-Rust iterative sparse solver (Krylov + SA-AMG / ILUTP)
     ///
-    /// Ported from: <https://codeberg.org/sarah-quinones/faer>
-    ///
-    /// Further reference: <https://github.com/cpmech/algebra_linear>
-    Faer,
+    /// Reference: <https://github.com/cpmech/algebra_linear>
+    Iterative,
 
     /// Selects MUMPS (multi-frontal massively parallel sparse direct) solver
     ///
@@ -80,84 +78,84 @@ pub enum Ordering {
     /// Ordering using the approximate minimum degree
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ✅ available
     Amd,
 
     /// Ordering using the approximate minimum fill-in
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     Amf,
 
     /// Automatic ordering method selection (default)
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ✅ available (Colamd)
+    /// * Iterative: ✅ available (no reordering)
     /// * UMFPACK: ✅ available
     Auto,
 
     /// Try three methods and take the best
     ///
     /// * MUMPS: ❌ unavailable; defaults to automatic
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ✅ available
     Best,
 
     /// Block triangular form (BTF) combined with COLAMD. Supports global pivoting
     ///
     /// * MUMPS: ❌ unavailable; defaults to automatic
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     BtfColamd,
 
     /// Use Amd for symmetric, Colamd for unsymmetric, or Metis
     ///
     /// * MUMPS: ❌ unavailable; defaults to automatic
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ✅ available
     Cholmod,
 
     /// Use the column approximate minimum degree ordering algorithm
     ///
     /// * MUMPS: ❌ unavailable; defaults to automatic
-    /// * Faer: ✅ available
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     Colamd,
 
     /// Ordering by Karpis & Kumar from the University of Minnesota
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ✅ available
     Metis,
 
     /// The matrix is factorized as-is
     ///
     /// * MUMPS: ❌ unavailable; defaults to automatic
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ✅ available
     No,
 
     /// Ordering by Schulze from the University of Paderborn
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     Pord,
 
     /// Ordering using the automatic quasi-dense row detection
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     Qamd,
 
     /// Ordering using the Scotch package
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     Scotch,
 }
@@ -168,63 +166,63 @@ pub enum Scaling {
     /// Automatic scaling method selection (default)
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ✅ available (none)
+    /// * Iterative: ✅ available (none; enable `iterative_equilibrate` for Ruiz/diagonal scaling)
     /// * UMFPACK: ✅ available (defaults to sum-of-row scaling)
     Auto,
 
     /// Column scaling
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     Column,
 
     /// Diagonal scaling
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     Diagonal,
 
     /// Divide each row by the max absolute value in the row
     ///
     /// * MUMPS: ❌ unavailable; defaults to automatic
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ✅ available
     Max,
 
     /// No scaling applied or computed
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ✅ available
+    /// * Iterative: ✅ available
     /// * UMFPACK: ✅ available
     No,
 
     /// Row and column scaling based on infinite row/column norms
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     RowCol,
 
     /// Simultaneous row and column iterative scaling
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     RowColIter,
 
     /// Similar to RowColIter but more rigorous and expensive to compute
     ///
     /// * MUMPS: ✅ available
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ❌ unavailable; defaults to automatic
     RowColRig,
 
     /// Divide each row by the sum of the absolute values in the row
     ///
     /// * MUMPS: ❌ unavailable; defaults to automatic
-    /// * Faer: ❌ unavailable; defaults to automatic
+    /// * Iterative: ❌ unavailable; defaults to automatic
     /// * UMFPACK: ✅ available (also the default)
     Sum,
 }
@@ -232,25 +230,25 @@ pub enum Scaling {
 impl Genie {
     /// Returns the Genie by name
     ///
-    /// The recognized names are `faer`, `mumps`, and `umfpack`, compared
-    /// case-insensitively. Any other name yields an error.
+    /// The recognized names are `ITERATIVE`, `MUMPS`, and `UMFPACK`.
+    /// Any other name yields an error.
     ///
     /// # Output
     ///
     /// Returns the [`Genie`] matching `genie`, or
-    /// `"genie must be one of: FAER, MUMPS, UMFPACK"`.
+    /// `"genie must be one of: ITERATIVE, MUMPS, UMFPACK"`.
     pub fn from(genie: &str) -> Result<Self, StrError> {
         match genie {
-            "FAER" => Ok(Genie::Faer),
+            "ITERATIVE" => Ok(Genie::Iterative),
             "MUMPS" => Ok(Genie::Mumps),
             "UMFPACK" => Ok(Genie::Umfpack),
-            _ => Err("genie must be one of: FAER, MUMPS, UMFPACK"),
+            _ => Err("genie must be one of: ITERATIVE, MUMPS, UMFPACK"),
         }
     }
 
     /// Tells whether this solver is available in the current build
     ///
-    /// The Faer solver is pure Rust and always available. MUMPS and UMFPACK are
+    /// The Iterative solver is pure Rust and always available. MUMPS and UMFPACK are
     /// compiled in only when the crate feature of the same name is enabled:
     ///
     /// * `Mumps` requires the `mumps` feature
@@ -261,7 +259,7 @@ impl Genie {
     /// an error naming the feature to enable.
     pub fn is_available(&self) -> bool {
         match self {
-            Genie::Faer => true,
+            Genie::Iterative => true,
             Genie::Mumps => cfg!(feature = "mumps"),
             Genie::Umfpack => cfg!(feature = "umfpack"),
         }
@@ -271,7 +269,7 @@ impl Genie {
     pub fn get_sym(&self, symmetric: bool) -> Sym {
         if symmetric {
             match self {
-                Genie::Faer => Sym::YesFull,
+                Genie::Iterative => Sym::YesFull,
                 Genie::Mumps => Sym::YesLower,
                 Genie::Umfpack => Sym::YesFull,
             }
@@ -284,7 +282,7 @@ impl Genie {
 impl std::fmt::Display for Genie {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Genie::Faer => write!(f, "FAER"),
+            Genie::Iterative => write!(f, "ITERATIVE"),
             Genie::Mumps => write!(f, "MUMPS"),
             Genie::Umfpack => write!(f, "UMFPACK"),
         }
@@ -464,16 +462,16 @@ mod tests {
 
     #[test]
     fn genie_functions_work() {
-        assert_eq!(Genie::from("FAER"), Ok(Genie::Faer));
+        assert_eq!(Genie::from("ITERATIVE"), Ok(Genie::Iterative));
         assert_eq!(Genie::from("MUMPS"), Ok(Genie::Mumps));
         assert_eq!(Genie::from("UMFPACK"), Ok(Genie::Umfpack));
 
         // unknown names are errors; there is no fallback and no aliases
-        let message = "genie must be one of: FAER, MUMPS, UMFPACK";
+        let message = "genie must be one of: ITERATIVE, MUMPS, UMFPACK";
         assert_eq!(Genie::from("blah-blah-blah"), Err(message));
 
-        let genie = Genie::Faer;
-        assert_eq!(genie.to_string(), "FAER");
+        let genie = Genie::Iterative;
+        assert_eq!(genie.to_string(), "ITERATIVE");
         assert_eq!(Genie::from(&genie.to_string()), Ok(genie));
         assert_eq!(genie.get_sym(false), Sym::No);
         assert_eq!(genie.get_sym(true), Sym::YesFull);
@@ -493,7 +491,7 @@ mod tests {
 
     #[test]
     fn genie_availability_matches_the_features() {
-        assert!(Genie::Faer.is_available());
+        assert!(Genie::Iterative.is_available());
         assert_eq!(Genie::Mumps.is_available(), cfg!(feature = "mumps"));
         assert_eq!(Genie::Umfpack.is_available(), cfg!(feature = "umfpack"));
     }

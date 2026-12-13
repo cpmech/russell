@@ -20,6 +20,7 @@
 [![Rocky](https://github.com/cpmech/russell/actions/workflows/rocky.yml/badge.svg)](https://github.com/cpmech/russell/actions/workflows/rocky.yml)
 [![macOS](https://github.com/cpmech/russell/actions/workflows/macos.yml/badge.svg)](https://github.com/cpmech/russell/actions/workflows/macos.yml)
 [![Windows](https://github.com/cpmech/russell/actions/workflows/windows.yml/badge.svg)](https://github.com/cpmech/russell/actions/workflows/windows.yml)
+[![Wasm](https://github.com/cpmech/russell/actions/workflows/wasm.yml/badge.svg)](https://github.com/cpmech/russell/actions/workflows/wasm.yml)
 
 ---
 
@@ -36,6 +37,7 @@
 ## Contents <!-- omit from toc --> 
 
 - [Introduction](#introduction)
+  - [Gallery](#gallery)
   - [External associated and recommended crates](#external-associated-and-recommended-crates)
   - [Features](#features)
 - [WebAssembly](#webassembly)
@@ -136,11 +138,21 @@ russell_lab
   │     └── russell_nonlin
 ```
 
+### Gallery
+
+Selected figures produced by the workspace examples and tests (rendered in pure Rust with [`figsvg`](https://crates.io/crates/figsvg)):
+
+| `russell_lab` — Adaptive Chebyshev interpolation | `russell_nonlin` — Pseudo-arclength continuation | `russell_ode` — Arenstorf orbit (DoPri8) |
+| :---: | :---: | :---: |
+| ![Adaptive Chebyshev](russell_lab/data/figures/algo_interp_chebyshev_adapt.svg) | ![B-spline continuation](russell_nonlin/data/figures/doc_arclength_bspline.svg) | ![Arenstorf orbit](russell_ode/data/figures/arenstorf_dopri8.svg) |
+| **`russell_pde` — Mapped 2D spectral collocation** | **`russell_stat` — Normal PDF and CDF** | **`russell_sparse` — Sparse matrix structure** |
+| ![2D mapped spectral collocation](russell_pde/data/figures/doc_example_spc_map.svg) | ![Normal distribution](russell_stat/data/figures/plot_distribution_functions_normal.svg) | ![Sparse matrix visualization](russell_sparse/data/figures/readme-vismatrix.png) |
+
 ### External associated and recommended crates
 
 The following crates are not part of `russell` but are associated with it and recommended:
 
-- [plotpy](https://github.com/cpmech/plotpy) Plotting tools using Python3/Matplotlib as an engine (for quality graphics)
+- [figsvg](https://crates.io/crates/figsvg) Pure-Rust scientific SVG plotting library (used as a dev-dependency for examples and test figures)
 - [tritet](https://github.com/cpmech/tritet) Triangle and tetrahedron mesh generators (with Triangle and Tetgen)
 - [gemlab](https://github.com/cpmech/gemlab) Geometry, meshes, and numerical integration for finite element analyses
 - [benchmark-russell](https://github.com/cpmech/benchmark-russell) Performance benchmarks for this project
@@ -576,7 +588,7 @@ The nonlinear problem is defined as follows:
 G(u, λ) = u - C(λ)
 ```
 
-where C(λ) is a point on a 2D B-spline curve parametrized by λ ∈ `[0,1]`.
+where C(λ) is a point on a 2D B-spline curve parameterized by λ ∈ `[0,1]`.
 
 [See the code: arclength_bspline.rs](https://github.com/cpmech/russell/tree/main/russell_nonlin/examples/arclength_bspline.rs)
 
@@ -588,14 +600,15 @@ The plot looks like this:
 
 ### (sparse) Solution of a sparse linear system
 
-[See the code: doc_umfpack_quickstart_coo.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/doc_umfpack_quickstart_coo.rs)
+Default pure-Rust Iterative solver: [doc_lin_solver_compute.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/doc_lin_solver_compute.rs)
 
-
-
+With `--features umfpack`: [doc_umfpack_quickstart_coo.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/doc_umfpack_quickstart_coo.rs)
 
 ### (sparse) Solution of a complex sparse linear system
 
-[See the code: doc_complex_umfpack_tiny.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/doc_complex_umfpack_tiny.rs)
+Default pure-Rust Iterative solver: [doc_complex_lin_solver_compute.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/doc_complex_lin_solver_compute.rs)
+
+With `--features umfpack`: [doc_complex_umfpack_tiny.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/doc_complex_umfpack_tiny.rs)
 
 
 ### (ode) Solution of the Brusselator ODE
@@ -683,26 +696,26 @@ max = 26248.036672205748
 mean = 12.268212841918867
 std_dev = 312.7131690782321
 
-[  0,0.5) | 1370 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
-[0.5,  1) | 2313 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
-[  1,1.5) | 1451 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
-[1.5,  2) |  971 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
-[  2,2.5) |  659 🟦🟦🟦🟦🟦🟦🟦🟦
-[2.5,  3) |  460 🟦🟦🟦🟦🟦
-[  3,3.5) |  345 🟦🟦🟦🟦
-[3.5,  4) |  244 🟦🟦🟦
-[  4,4.5) |  216 🟦🟦
-[4.5,  5) |  184 🟦🟦
-[  5,5.5) |  133 🟦
-[5.5,  6) |  130 🟦
-[  6,6.5) |  115 🟦
-[6.5,  7) |  108 🟦
-[  7,7.5) |   70 
-[7.5,  8) |   75 
-[  8,8.5) |   57 
-[8.5,  9) |   48 
-[  9,9.5) |   59 
-      sum = 9008
+[  0, 0.5) | 1370 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+[0.5,   1) | 2313 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+[  1, 1.5) | 1451 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+[1.5,   2) |  971 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+[  2, 2.5) |  659 🟦🟦🟦🟦🟦🟦🟦🟦
+[2.5,   3) |  460 🟦🟦🟦🟦🟦
+[  3, 3.5) |  345 🟦🟦🟦🟦
+[3.5,   4) |  244 🟦🟦🟦
+[  4, 4.5) |  216 🟦🟦
+[4.5,   5) |  184 🟦🟦
+[  5, 5.5) |  133 🟦
+[5.5,   6) |  130 🟦
+[  6, 6.5) |  115 🟦
+[6.5,   7) |  108 🟦
+[  7, 7.5) |   70 
+[7.5,   8) |   75 
+[  8, 8.5) |   57 
+[8.5,   9) |   48 
+[  9, 9.5) |   59 
+       sum = 9008
 ```
 
 
@@ -806,7 +819,7 @@ With neither accelerator feature enabled, `russell_lab/build.rs` compiles no C c
 - `intel_mkl` — builds against Intel oneAPI MKL: resolves `MKL_VERSION` (env var, default `latest`), adds `/opt/intel/oneapi/mkl/{version}` to the include path, defines `USE_INTEL_MKL`, and links `mkl_intel_lp64`, `mkl_intel_thread`, `mkl_core`, `pthread`, `m`, `dl`, `iomp5`.
 - `open_blas` (used only when `intel_mkl` is off) — split by OS:
   - Windows: locates headers/libraries via the `MSYS2_PREFIX` environment variable.
-  - Other OS: probes `pkg-config` (`probe_blas_lapack`), trying `openblas` first and then the `cblas` + `lapack` pair (Nix). Before trusting a probe, it verifies the headers (`cblas.h`, `lapack.h`) actually exist — this avoids the RHEL/Rocky case where `lapack.pc` exists but ships no `lapack.h`. It falls back to hardcoded Homebrew/system paths (filtered via `existing_dirs` to drop non-existent directories) and links the `openblas` and `lapack` shared libraries.
+  - Other OS: probes `pkg-config` (`resolve` / `from_pkg_config`), trying `openblas` first and then the `cblas` + `lapack` pair (Nix). Before trusting a probe, it verifies the headers (`cblas.h`, `lapack.h`) actually exist — this avoids the RHEL/Rocky case where `lapack.pc` exists but ships no `lapack.h`. It falls back to hardcoded Homebrew/system paths (filtered via `existing_dirs` to drop non-existent directories) and links the `openblas` and `lapack` shared libraries.
 
 Build-dependencies: `cc`, `pkg-config`.
 

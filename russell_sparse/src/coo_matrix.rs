@@ -80,10 +80,10 @@ where
     ///
     /// # Input
     ///
-    /// * `nrow` -- (≥ 1) Is the number of rows of the sparse matrix (must be fit i32)
-    /// * `ncol` -- (≥ 1) Is the number of columns of the sparse matrix (must be fit i32)
+    /// * `nrow` -- (≥ 1) Is the number of rows of the sparse matrix (must fit in i32)
+    /// * `ncol` -- (≥ 1) Is the number of columns of the sparse matrix (must fit in i32)
     /// * `max_nnz` -- (≥ 1) Maximum number of entries ≥ nnz (number of non-zeros),
-    ///   including entries with repeated indices. (must be fit i32)
+    ///   including entries with repeated indices (must fit in i32)
     /// * `symmetric` -- indicates whether the matrix is symmetric or not.
     ///   If symmetric, indicates the representation too.
     ///
@@ -199,8 +199,8 @@ where
     ///
     /// # Input
     ///
-    /// * `nrow` -- (≥ 1) Is the number of rows of the sparse matrix (must be fit i32)
-    /// * `ncol` -- (≥ 1) Is the number of columns of the sparse matrix (must be fit i32)
+    /// * `nrow` -- (≥ 1) Is the number of rows of the sparse matrix (must fit in i32)
+    /// * `ncol` -- (≥ 1) Is the number of columns of the sparse matrix (must fit in i32)
     /// * `row_indices` -- (len = nnz) Is the array of row indices
     /// * `col_indices` -- (len = nnz) Is the array of columns indices
     /// * `values` -- (len = nnz) Is the array of non-zero values
@@ -213,7 +213,7 @@ where
     /// use russell_sparse::StrError;
     ///
     /// fn main() -> Result<(), StrError> {
-    ///     // allocate a square matrix and store as CSC matrix
+    ///     // allocate a square matrix and store as COO matrix
     ///     // ┌                ┐
     ///     // │  2  3  0  0  0 │
     ///     // │  3  0  4  0  6 │
@@ -260,6 +260,9 @@ where
         if values.len() != nnz {
             return Err("values.len() must be = nnz");
         }
+        if symmetric != Sym::No && nrow != ncol {
+            return Err("symmetric storage requires a square matrix");
+        }
         let m = to_i32(nrow);
         let n = to_i32(ncol);
         for k in 0..nnz {
@@ -268,6 +271,12 @@ where
             }
             if col_indices[k] < 0 || col_indices[k] >= n {
                 return Err("col index is out-of-range");
+            }
+            if symmetric == Sym::YesLower && col_indices[k] > row_indices[k] {
+                return Err("COO matrix: j > i is incorrect for lower triangular storage");
+            }
+            if symmetric == Sym::YesUpper && col_indices[k] < row_indices[k] {
+                return Err("COO matrix: j < i is incorrect for upper triangular storage");
             }
         }
         Ok(NumCooMatrix {
@@ -493,7 +502,7 @@ where
     ///
     /// # Note
     ///
-    /// This method is not highly efficient but should useful with small matrices or verifications.
+    /// This method is not highly efficient but should be useful with small matrices or verifications.
     ///
     /// # Examples
     ///
@@ -575,7 +584,7 @@ where
     ///
     /// # Note
     ///
-    /// This method is not highly efficient but should useful with small matrices or verifications.
+    /// This method is not highly efficient but should be useful with small matrices or verifications.
     ///
     /// # Examples
     ///
@@ -643,7 +652,7 @@ where
     ///
     /// ```text
     ///  v  :=  α ⋅  aᵀ ⋅  u
-    /// (m)        (m,n)  (n)
+    /// (n)        (n,m)  (m)
     /// ```
     ///
     /// # Input
@@ -656,7 +665,7 @@ where
     ///
     /// # Note
     ///
-    /// This method is not highly efficient but should useful with small matrices or verifications.
+    /// This method is not highly efficient but should be useful with small matrices or verifications.
     ///
     /// # Examples
     ///
@@ -944,7 +953,7 @@ where
         &self.values[..self.nnz]
     }
 
-    /// Get a mutable access the values
+    /// Get mutable access to the values
     ///
     /// ```text
     /// values.len() == nnz
@@ -1008,6 +1017,9 @@ mod tests {
         assert_eq!(NumCooMatrix::<f32>::from(1, 1, vec![ 1], vec![ 0], vec![0.0], Sym::No).err(), Some("row index is out-of-range"));
         assert_eq!(NumCooMatrix::<f32>::from(1, 1, vec![ 0], vec![-1], vec![0.0], Sym::No).err(), Some("col index is out-of-range"));
         assert_eq!(NumCooMatrix::<f32>::from(1, 1, vec![ 0], vec![ 1], vec![0.0], Sym::No).err(), Some("col index is out-of-range"));
+        assert_eq!(NumCooMatrix::<f32>::from(2, 1, vec![ 0], vec![ 0], vec![0.0], Sym::YesFull).err(), Some("symmetric storage requires a square matrix"));
+        assert_eq!(NumCooMatrix::<f32>::from(2, 2, vec![ 0], vec![ 1], vec![0.0], Sym::YesLower).err(), Some("COO matrix: j > i is incorrect for lower triangular storage"));
+        assert_eq!(NumCooMatrix::<f32>::from(2, 2, vec![ 1], vec![ 0], vec![0.0], Sym::YesUpper).err(), Some("COO matrix: j < i is incorrect for upper triangular storage"));
     }
 
     #[test]

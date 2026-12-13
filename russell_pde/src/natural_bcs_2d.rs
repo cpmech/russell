@@ -224,30 +224,7 @@ impl<'a> NaturalBcs2d<'a> {
     /// * Corner nodes: Returns `true` if either adjacent side has an NBC
     /// * Interior nodes: Always returns `false`
     pub(crate) fn enabled_ij(&self, i: usize, j: usize, grid: &Grid2d) -> bool {
-        // edges
-        if i == 0 {
-            self.sides[0]
-        } else if i == grid.nx() - 1 {
-            self.sides[1]
-        } else if j == 0 {
-            self.sides[2]
-        } else if j == grid.ny() - 1 {
-            self.sides[3]
-        }
-        // corners
-        else if i == 0 && j == 0 {
-            self.sides[0] || self.sides[2]
-        } else if i == 0 && j == grid.ny() - 1 {
-            self.sides[0] || self.sides[3]
-        } else if i == grid.nx() - 1 && j == 0 {
-            self.sides[1] || self.sides[2]
-        } else if i == grid.nx() - 1 && j == grid.ny() - 1 {
-            self.sides[1] || self.sides[3]
-        }
-        // Interior
-        else {
-            false
-        }
+        (i == 0 && self.sides[0]) || (i == grid.nx() - 1 && self.sides[1]) || (j == 0 && self.sides[2]) || (j == grid.ny() - 1 && self.sides[3])
     }
 }
 
@@ -311,5 +288,36 @@ mod tests {
         assert!(natural_bcs.enabled_ij(0, 2, &grid)); // corner
         assert!(natural_bcs.enabled_ij(1, 2, &grid));
         assert!(natural_bcs.enabled_ij(2, 2, &grid)); // corner
+    }
+
+    #[test]
+    fn enabled_ij_handles_corners_with_only_y_side() {
+        let grid = Grid2d::new_uniform(0.0, 1.0, 0.0, 1.0, 3, 3).unwrap();
+
+        // Only Ymin active: corners (0,0) and (nx-1,0) must return true
+        let mut nbcs_ymin = NaturalBcs2d::new();
+        nbcs_ymin.set(Side::Ymin, |_, _| -1.0);
+        assert!(nbcs_ymin.enabled_ij(0, 0, &grid));
+        assert!(nbcs_ymin.enabled_ij(1, 0, &grid));
+        assert!(nbcs_ymin.enabled_ij(2, 0, &grid));
+        assert!(!nbcs_ymin.enabled_ij(0, 1, &grid));
+        assert!(!nbcs_ymin.enabled_ij(1, 1, &grid));
+        assert!(!nbcs_ymin.enabled_ij(2, 1, &grid));
+        assert!(!nbcs_ymin.enabled_ij(0, 2, &grid));
+        assert!(!nbcs_ymin.enabled_ij(1, 2, &grid));
+        assert!(!nbcs_ymin.enabled_ij(2, 2, &grid));
+
+        // Only Ymax active: corners (0,ny-1) and (nx-1,ny-1) must return true
+        let mut nbcs_ymax = NaturalBcs2d::new();
+        nbcs_ymax.set(Side::Ymax, |_, _| 1.0);
+        assert!(!nbcs_ymax.enabled_ij(0, 0, &grid));
+        assert!(!nbcs_ymax.enabled_ij(1, 0, &grid));
+        assert!(!nbcs_ymax.enabled_ij(2, 0, &grid));
+        assert!(!nbcs_ymax.enabled_ij(0, 1, &grid));
+        assert!(!nbcs_ymax.enabled_ij(1, 1, &grid));
+        assert!(!nbcs_ymax.enabled_ij(2, 1, &grid));
+        assert!(nbcs_ymax.enabled_ij(0, 2, &grid));
+        assert!(nbcs_ymax.enabled_ij(1, 2, &grid));
+        assert!(nbcs_ymax.enabled_ij(2, 2, &grid));
     }
 }

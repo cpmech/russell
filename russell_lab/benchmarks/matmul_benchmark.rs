@@ -1,10 +1,10 @@
 //! Square matrix-matrix multiplication throughput.
 //!
-//! The native path's `dgemm` is a naive triple loop (see `native/blas.rs`), and
-//! every decomposition in the crate eventually leans on BLAS-3 through it. This
-//! measures the baseline so that a blocked kernel's effect is a number, not an
-//! opinion, and so that the question "is a blocked LAPACK port worth it?" has
-//! evidence behind it.
+//! The default path routes `mat_mat_mul` through `algebra_linear::blas::dgemm`
+//! (a Goto-style blocked kernel with an AVX2+FMA micro-kernel), while enabling
+//! `open_blas` or `intel_mkl` dispatches to CBLAS. This benchmark measures
+//! square `mat_mat_mul` throughput across sizes so backend changes are backed
+//! by numbers.
 //!
 //! Throughput is reported as elements per iteration; multiply by 2 to get FLOPs
 //! (one multiply and one add per inner-loop step), so `Elements` here is really
@@ -19,8 +19,7 @@ use russell_lab::{Matrix, mat_mat_mul};
 fn bench_mat_mat_mul(c: &mut Criterion) {
     let sizes = [64usize, 128, 256, 384, 512];
     let mut group = c.benchmark_group("mat_mat_mul");
-    // The largest case is seconds-scale with a naive kernel; keep the sample
-    // count low so a full run stays practical.
+    // Keep the sample count modest so the largest sizes finish promptly.
     group.sample_size(10);
     for size in sizes {
         // n^3 inner-loop steps.

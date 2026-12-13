@@ -2,7 +2,7 @@ use figsvg::{Axes, FOREST, Figure, LegendPos, LineStyle, Marker, STEEL_BLUE, TER
 use russell_lab::algo::{InterpGrid, InterpLagrange, InterpParams};
 use russell_lab::math::{GOLDEN_RATIO, PI};
 use russell_lab::{StrError, Vector, mat_vec_mul};
-use russell_ode::{Method, NoArgs, OdeSolver, Params, System};
+use russell_ode::{Method, OdeSolver, Params, System};
 use std::fs;
 use std::path::Path;
 
@@ -55,9 +55,9 @@ struct Args {
 ///
 /// # Output
 ///
-/// * `err_f` -- the interpolation error
-/// * `err_g` -- the first derivative error
-/// * `err_h` -- the second derivative error
+/// * `err_f` -- the maximum PDE solution error against the analytical `u(x, t1)`
+/// * `err_g` -- the maximum first spatial derivative error against `∂u/∂x(x, t1)`
+/// * `err_h` -- the maximum second spatial derivative error against `∂²u/∂x²(x, t1)`
 ///
 /// # Reference
 ///
@@ -71,6 +71,13 @@ fn run(
     do_plot: bool,
     calc_errors: bool,
 ) -> Result<(f64, f64, f64), StrError> {
+    // ChebyshevGauss nodes lie strictly inside (-1, 1) and do not include the boundary
+    // points x = -1 and x = 1, so zeroing dudt[0] and dudt[nn] would pin interior nodes
+    // rather than imposing the homogeneous Dirichlet BCs u(-1, t) = u(1, t) = 0.
+    if grid_type == InterpGrid::ChebyshevGauss {
+        return Err("ChebyshevGauss grid does not include boundary nodes x = ±1");
+    }
+
     // ODE system
     let ndim = nn + 1; // degree N plus one
     let system = System::new(
@@ -114,13 +121,21 @@ fn run(
         println!("{}", ode.stats());
     }
 
-    // calc errors
-    let f = |x, _: &mut NoArgs| Ok(-f64::exp(-PI * PI * t1) * f64::sin(PI * x));
-    let g = |x, _: &mut NoArgs| Ok(-f64::exp(-PI * PI * t1) * f64::cos(PI * x) * PI);
-    let h = |x, _: &mut NoArgs| Ok(f64::exp(-PI * PI * t1) * f64::sin(PI * x) * PI * PI);
-    let aa = &mut 0;
+    // calc actual PDE errors from the ODE-integrated nodal solution uu
+    let f = |x: f64| -f64::exp(-PI * PI * t1) * f64::sin(PI * x);
+    let g = |x: f64| -f64::exp(-PI * PI * t1) * f64::cos(PI * x) * PI;
+    let h = |x: f64| f64::exp(-PI * PI * t1) * f64::sin(PI * x) * PI * PI;
     let (err_f, err_g, err_h) = if calc_errors {
-        args.interp.estimate_max_error_all(true, aa, f, g, h)?
+        let mut ef = 0.0_f64;
+        let mut eg = 0.0_f64;
+        let mut eh = 0.0_f64;
+        let xx_probe = Vector::linspace(-1.0, 1.0, 201)?;
+        for &x in xx_probe.as_data() {
+            ef = ef.max(f64::abs(args.interp.eval(x, &uu)? - f(x)));
+            eg = eg.max(f64::abs(args.interp.eval_deriv1(x, &uu)? - g(x)));
+            eh = eh.max(f64::abs(args.interp.eval_deriv2(x, &uu)? - h(x)));
+        }
+        (ef, eg, eh)
     } else {
         (0.0, 0.0, 0.0)
     };
@@ -128,7 +143,7 @@ fn run(
     // plot the results @ t1
     if do_plot {
         let xx_ana = Vector::linspace(-1.0, 1.0, 201)?;
-        let uu_ana = xx_ana.get_mapped(|x| f(x, aa).unwrap());
+        let uu_ana = xx_ana.get_mapped(f);
         let mut ax = Axes::new();
         ax.plot(xx_ana.as_data(), uu_ana.as_data()).color(STEEL_BLUE);
         ax.scatter(xx.as_data(), uu.as_data())
@@ -148,8 +163,8 @@ fn run(
 }
 
 fn main() -> Result<(), StrError> {
-    // grid types
-    let grid_types = [InterpGrid::Uniform, InterpGrid::ChebyshevGauss, InterpGrid::ChebyshevGaussLobatto];
+    // grid types that include the boundary points x = -1 and x = 1
+    let grid_types = [InterpGrid::Uniform, InterpGrid::ChebyshevGaussLobatto];
 
     // plot solutions
     for grid_type in &grid_types {

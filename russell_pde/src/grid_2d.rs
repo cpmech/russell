@@ -646,7 +646,7 @@ impl Grid2d {
     ///
     /// * For uniform grids: dx = (xmax - xmin) / (nx - 1), dy = (ymax - ymin) / (ny - 1)
     /// * Chebyshev-Gauss-Lobatto grids are non-uniform and return `None`
-    /// * Uses a tolerance of 10×ε to check for uniform spacing
+    /// * Uses a relative tolerance of `10·ε·max(1, |coord|, |prev_coord|)` to check for uniform spacing
     pub fn get_dx_dy(&self) -> Option<(f64, f64)> {
         let mut dx = f64::NEG_INFINITY;
         let mut dy = f64::NEG_INFINITY;
@@ -661,14 +661,20 @@ impl Grid2d {
                 if dx == f64::NEG_INFINITY {
                     dx = x - xl;
                     assert!(dx > 0.0);
-                } else if f64::abs(x - xl - dx) > 10.0 * f64::EPSILON {
-                    return None; // non-uniform in x
+                } else {
+                    let tol_x = 10.0 * f64::EPSILON * f64::max(1.0, f64::max(x.abs(), xl.abs()));
+                    if f64::abs(x - xl - dx) > tol_x {
+                        return None; // non-uniform in x
+                    }
                 }
                 if dy == f64::NEG_INFINITY {
                     dy = y - yb;
                     assert!(dy > 0.0);
-                } else if f64::abs(y - yb - dy) > 10.0 * f64::EPSILON {
-                    return None; // non-uniform in y
+                } else {
+                    let tol_y = 10.0 * f64::EPSILON * f64::max(1.0, f64::max(y.abs(), yb.abs()));
+                    if f64::abs(y - yb - dy) > tol_y {
+                        return None; // non-uniform in y
+                    }
                 }
             }
         }
@@ -1264,9 +1270,9 @@ mod tests {
         assert!((result.0 - 5e5).abs() < 1e-9); // dx = 1e6 / 2 = 5e5
         assert!((result.1 - 5e5).abs() < 1e-9); // dy = 1e6 / 2 = 5e5
 
-        // Test grid that's almost uniform but has tiny differences beyond epsilon
+        // Test grid that's almost uniform but has tiny differences beyond scaled epsilon
         let mut xx = vec![0.0, 1.0, 2.0, 3.0];
-        xx[2] += 11.0 * f64::EPSILON; // Add small perturbation beyond epsilon
+        xx[2] += 25.0 * f64::EPSILON; // Beyond 10 * EPSILON * max(1, 2) = 20 * EPSILON
         let yy = &[0.0, 1.0, 2.0];
         let grid = Grid2d::new(&xx, yy).unwrap();
         assert_eq!(grid.get_dx_dy(), None); // Should detect as non-uniform
@@ -1277,6 +1283,12 @@ mod tests {
         let yy = &[0.0, 1.0, 2.0];
         let grid = Grid2d::new(&xx, yy).unwrap();
         assert_eq!(grid.get_dx_dy(), Some((1.0, 1.0))); // Should still be uniform
+
+        // Uniform grid with large coordinates and non-power-of-two spacing
+        let grid = Grid2d::new_uniform(0.0, 100.0, 0.0, 100.0, 50, 50).unwrap();
+        let (dx, dy) = grid.get_dx_dy().unwrap();
+        assert!((dx - 100.0 / 49.0).abs() < 1e-13);
+        assert!((dy - 100.0 / 49.0).abs() < 1e-13);
     }
 
     #[test]

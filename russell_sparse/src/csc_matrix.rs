@@ -146,6 +146,7 @@ where
     /// # Examples
     ///
     /// ```
+    /// use russell_lab::Matrix;
     /// use russell_sparse::prelude::*;
     /// use russell_sparse::StrError;
     ///
@@ -182,7 +183,8 @@ where
     ///     let csc = CscMatrix::new(nrow, ncol, col_pointers, row_indices, values, Sym::No)?;
     ///
     ///     // convert to dense
-    ///     let a = csc.as_dense();
+    ///     let mut a = Matrix::new(nrow, ncol);
+    ///     csc.to_dense(&mut a)?;
     ///     let correct = "┌                ┐\n\
     ///                    │  2  3  0  0  0 │\n\
     ///                    │  3  0  4  0  6 │\n\
@@ -241,6 +243,9 @@ where
                     }
                 }
             }
+        }
+        if col_pointers[0] != 0 {
+            return Err("col_pointers[0] must be = 0");
         }
         Ok(NumCscMatrix {
             symmetric,
@@ -319,7 +324,7 @@ where
     ///     let pp = csc.get_col_pointers();
     ///     let ii = csc.get_row_indices();
     ///     let vv = csc.get_values();
-    ///     let final_nnz = pp[nrow] as usize;
+    ///     let final_nnz = pp[ncol] as usize;
     ///     assert_eq!(final_nnz, 12);
     ///     assert_eq!(pp, correct_pp);
     ///     assert_eq!(&ii[0..final_nnz], correct_ii);
@@ -542,7 +547,7 @@ where
             bp[aj[k] as usize] += 1;
         }
 
-        // perform the cumulative sum of the nnz per row to get bp
+        // perform the cumulative sum of the nnz per column to get bp
         let mut sum = 0;
         for j in 0..ncol {
             let temp = bp[j];
@@ -640,6 +645,7 @@ where
     /// # Examples
     ///
     /// ```
+    /// use russell_lab::Matrix;
     /// use russell_sparse::prelude::*;
     /// use russell_sparse::StrError;
     ///
@@ -676,7 +682,8 @@ where
     ///     let csc = CscMatrix::new(nrow, ncol, col_pointers, row_indices, values, Sym::No)?;
     ///
     ///     // convert to dense
-    ///     let a = csc.as_dense();
+    ///     let mut a = Matrix::new(nrow, ncol);
+    ///     csc.to_dense(&mut a)?;
     ///     let correct = "┌                ┐\n\
     ///                    │  2  3  0  0  0 │\n\
     ///                    │  3  0  4  0  6 │\n\
@@ -865,6 +872,10 @@ mod tests {
         assert_eq!(
             NumCscMatrix::<f64>::new(1, 1, vec![2, 1], vec![0], vec![0.0], Sym::No).err(),
             Some("col pointers must be sorted in ascending order")
+        );
+        assert_eq!(
+            NumCscMatrix::<f64>::new(1, 1, vec![1, 2], vec![0, 0], vec![0.0, 0.0], Sym::No).err(),
+            Some("col_pointers[0] must be = 0")
         );
         assert_eq!(
             NumCscMatrix::<f64>::new(1, 1, vec![0, 1], vec![-1], vec![0.0], Sym::No).err(),

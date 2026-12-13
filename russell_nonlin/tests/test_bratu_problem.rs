@@ -15,7 +15,7 @@ use std::path::Path;
 // ——— + ——— + λ exp(ϕ/(1 + α ϕ)) = 0
 // ∂x²   ∂y²
 //
-// on the unit square `[0,0]×[1,1]` with homogeneous boundary conditions.
+// on the unit square `[0,1]×[0,1]` with homogeneous boundary conditions.
 //
 // ϕ is discretized into values a = [a₀, a₁, a₂, ..., aₙ₋₁]ᵀ, where n is the number of grid points.
 // The prescribed values are collected in the vector ǎ = [ǎ₀, ǎ₁, ǎ₂, ..., ǎₘ₋₁]ᵀ, where m is
@@ -60,7 +60,7 @@ use std::path::Path;
 //
 //           ⎧ R(u, λ) = K a + λ b + Cᵀℓ = 0  (neq = nphi)
 // G(u, λ) = ⎨
-//           ⎩ S(u, λ) = C ℓ - ǎ = 0          (np)
+//           ⎩ S(u, λ) = C a - ǎ = 0          (np)
 //
 // where ndim = neq + np.
 //
@@ -580,7 +580,7 @@ fn run_test(combo: Combo, alpha0_lam_crit_tol: f64, alpha02_1st_lam_crit_tol: f6
         let (u_crit2, l_crit2) = find_critical_point(nrm_vals, lam_vals, ii_valleys[0], &interp, false)?;
         println!("1st critical point: ‖u‖∞ = {}, λ = {}", u_crit1, l_crit1);
         println!("2nd critical point: ‖u‖∞ = {}, λ = {}", u_crit2, l_crit2);
-        ((u_crit1, l_crit1), (u_crit2, l_crit2)) // dummy values for the critical points; we won't use them in the checks below
+        ((u_crit1, l_crit1), (u_crit2, l_crit2))
     };
 
     // ----------------- check the results ----------------
@@ -690,11 +690,11 @@ fn do_plot<'a>(
     // First critical point
     ax.hline(lam_crit_1).color(ref_gray).dashed().width(1.0);
     ax.vline(nrm_crit_1).color(ref_gray).dashed().width(1.0);
-    ax.text(nrm_vals[last], lam_crit_1, &format!("{:.9}", nrm_crit_1))
+    ax.text(nrm_vals[last], lam_crit_1, &format!("{:.9}", lam_crit_1))
         .anchor(Anchor::EndBaseline)
         .box_fill(Color::WHITE.fill())
         .box_border(Stroke::none());
-    ax.text(nrm_crit_1, 0.0, &format!("{:.9}", lam_crit_1))
+    ax.text(nrm_crit_1, 0.0, &format!("{:.9}", nrm_crit_1))
         .rotation(-90.0)
         .anchor(Anchor::StartBaseline)
         .box_fill(Color::WHITE.fill())
@@ -704,11 +704,11 @@ fn do_plot<'a>(
     if combo.alpha == 0.2 {
         ax.hline(lam_crit_2).color(ref_gray).dashed().width(1.0);
         ax.vline(nrm_crit_2).color(ref_gray).dashed().width(1.0);
-        ax.text(nrm_vals[last], lam_crit_2, &format!("{:.9}", nrm_crit_2))
+        ax.text(nrm_vals[last], lam_crit_2, &format!("{:.9}", lam_crit_2))
             .anchor(Anchor::EndBaseline)
             .box_fill(Color::WHITE.fill())
             .box_border(Stroke::none());
-        ax.text(nrm_crit_2, 0.0, &format!("{:.9}", lam_crit_2))
+        ax.text(nrm_crit_2, 0.0, &format!("{:.9}", nrm_crit_2))
             .rotation(-90.0)
             .anchor(Anchor::StartBaseline)
             .box_fill(Color::WHITE.fill())

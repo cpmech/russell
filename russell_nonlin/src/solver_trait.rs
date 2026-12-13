@@ -29,7 +29,7 @@ pub(crate) trait SolverTrait<A>: Send {
     /// Returns `rdiff = chord / tg_control_tol` used in stepsize adaptation
     fn accept(&mut self, work: &mut Workspace, u: &mut Vector, l: &mut f64, args: &mut A) -> Result<f64, StrError>;
 
-    /// Handles the reject case by calculating a new stepsize
+    /// Handles the reject case by restoring the external state and method-specific scratch state
     fn reject(&mut self, work: &mut Workspace, args: &mut A);
 
     /// Restores the external state variables to the snapshot taken at the start of the step

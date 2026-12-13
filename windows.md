@@ -54,7 +54,7 @@ pacman -S mingw-w64-ucrt-x86_64-openblas
 pacman -S mingw-w64-ucrt-x86_64-suitesparse
 ```
 
-The above commands will update the package database and install `openblas` and `suitesparse`, as required by this project.
+The above commands update the package database and install `openblas` and `suitesparse`, which are needed for the optional `open_blas`, `umfpack`, and `mumps` features.
 
 Finally, set the environment variable in the `MSYS2 UCRT64` terminal. Open a text editor (e.g., Notepad) and add the following line to `~/.bashrc`:
 
@@ -93,6 +93,7 @@ Open the `MSYS2 UCRT64` terminal, navigate to the Russell project directory and 
 ```bash
 cd /c/russell
 cargo test
+cargo test --features open_blas,umfpack
 ```
 
 ## (Optional) Compile and install the MUMPS solver — GNU toolchain only

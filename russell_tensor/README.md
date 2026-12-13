@@ -30,12 +30,12 @@ This library implements structures and functions for tensor analysis and calculu
 * `Tensor2` — second-order tensors (symmetric or not) with functions such as the determinant, inverse, norm, and invariants (principal, deviatoric, Lode, octahedral, ...)
 * `Tensor3` — third-order tensors (minor-symmetric or not)
 * `Tensor4` — fourth-order tensors (minor-symmetric or not)
-* Operations between tensors — addition, single and double contractions (dot and ddot), and dyadic products; most operations support both overwriting (`SET`) and accumulation (`ADD`)
+* Operations between tensors — addition, single and double contractions (dot and ddot), and dyadic products; most operations support both overwriting (`TensorOp::Set` / `SET`) and accumulation (`TensorOp::Add` / `ADD`)
 * Analytical derivatives — first and second derivatives of invariants and tensor functions (e.g., the inverse and squared tensors) with respect to tensors
 * `EigenValuesT2`, `eigen_projectors`, `eigen_projectors_sorted`, `spectral_hessian_t2` — eigenvalues, rank-one orthonormal eigenprojectors, and fourth-order spectral Hessians of symmetric second-order tensors
 * `LinElasticity` — the linear elasticity equations for small-strain problems (Hooke's law)
 * `PiezoDatabase` — a database of piezoelectric materials (permittivity, piezoelectric, and stiffness tensors) loaded from JSON
-* Constants — identity, transposition, and projector tensors, as well as the `ADD`/`SET` operation selectors
+* Constants — identity, transposition, and projector tensors, as well as the `TensorOp` (`ADD`/`SET`) operation selectors
 * Polar decomposition — `F = R U = V R` via the classic Eigen/SVD algorithms, Brannon's iterative algorithm, or the quaternion-based Higham & Noferini (2016) algorithm (`PolarAlgo`, `polar_decomp_mx`)
 
 ### Kelvin-Mandel notation

@@ -21,7 +21,7 @@ impl TransfiniteSamples {
     ///             Γ2(r)
     /// ```
     ///
-    /// Note that: r ϵ [-1,+1] and s ϵ [-1,+1]
+    /// Note that: r ∈ [-1,+1] and s ∈ [-1,+1]
     pub fn quadrilateral_2d(xa: &[f64], xb: &[f64], xc: &[f64], xd: &[f64]) -> Transfinite2d {
         let (xa_0, xa_1) = (xa[0], xa[1]);
         let (xb_0, xb_1) = (xb[0], xb[1]);
@@ -34,22 +34,22 @@ impl TransfiniteSamples {
         let (scale3_0, scale3_1) = ((xc_0 - xd_0) / 2.0, (xc_1 - xd_1) / 2.0);
 
         let boundary_functions: Vec<FnVec1Param1> = vec![
-            // Γ0(s) with s ϵ [-1,+1]
+            // Γ0(s) with s ∈ [-1,+1]
             Box::new(move |x, s| {
                 x[0] = xa_0 + (1.0 + s) * scale0_0;
                 x[1] = xa_1 + (1.0 + s) * scale0_1;
             }),
-            // Γ1(s) with s ϵ [-1,+1]
+            // Γ1(s) with s ∈ [-1,+1]
             Box::new(move |x, s| {
                 x[0] = xb_0 + (1.0 + s) * scale1_0;
                 x[1] = xb_1 + (1.0 + s) * scale1_1;
             }),
-            // Γ2(r) with r ϵ [-1,+1]
+            // Γ2(r) with r ∈ [-1,+1]
             Box::new(move |x, r| {
                 x[0] = xa_0 + (1.0 + r) * scale2_0;
                 x[1] = xa_1 + (1.0 + r) * scale2_1;
             }),
-            // Γ3(r) with r ϵ [-1,+1]
+            // Γ3(r) with r ∈ [-1,+1]
             Box::new(move |x, r| {
                 x[0] = xd_0 + (1.0 + r) * scale3_0;
                 x[1] = xd_1 + (1.0 + r) * scale3_1;

@@ -25,6 +25,9 @@ struct InterfaceMUMPS {
 
     /// @brief indicates that the factorization (at least once) has been completed
     C_BOOL factorization_completed;
+
+    /// @brief stores the scaling requested at initialization so it can be restored when determinant is off
+    int32_t initial_scaling;
 };
 
 /// @brief Sets verbose mode
@@ -117,10 +120,10 @@ int32_t solver_mumps_initialize(struct InterfaceMUMPS *solver,
     solver->data.comm_fortran = MUMPS_IGNORED;
     solver->data.par = MUMPS_PAR_HOST_ALSO_WORKS;
     solver->data.sym = 0; // unsymmetric (page 27)
-    if (general_symmetric == C_TRUE) {
-        solver->data.sym = 2; // general symmetric (page 27)
-    } else if (positive_definite == C_TRUE) {
+    if (positive_definite == C_TRUE) {
         solver->data.sym = 1; // symmetric positive-definite (page 27)
+    } else if (general_symmetric == C_TRUE) {
+        solver->data.sym = 2; // general symmetric (page 27)
     }
 
     set_mumps_verbose(&solver->data, C_FALSE);
@@ -146,6 +149,7 @@ int32_t solver_mumps_initialize(struct InterfaceMUMPS *solver,
     solver->data.ICNTL(6) = MUMPS_ICNTL6_PERMUT_AUTO;
     solver->data.ICNTL(7) = ordering;
     solver->data.ICNTL(8) = scaling;
+    solver->initial_scaling = scaling;
     solver->data.ICNTL(14) = pct_inc_workspace;
     solver->data.ICNTL(16) = openmp_num_threads;
     solver->data.ICNTL(18) = MUMPS_ICNTL18_CENTRALIZED;
@@ -181,6 +185,7 @@ int32_t solver_mumps_initialize(struct InterfaceMUMPS *solver,
 /// @param determinant_exponent Returns the determinant exponent
 /// @param compute_determinant Requests the computation of the determinant
 /// @param verbose Shows messages
+/// @param values_aij Are the COO matrix values
 /// @return A success or error code
 int32_t solver_mumps_factorize(struct InterfaceMUMPS *solver,
                                int32_t *effective_ordering,
@@ -188,7 +193,8 @@ int32_t solver_mumps_factorize(struct InterfaceMUMPS *solver,
                                double *determinant_coefficient,
                                double *determinant_exponent,
                                C_BOOL compute_determinant,
-                               C_BOOL verbose) {
+                               C_BOOL verbose,
+                               double const *values_aij) {
     if (solver == NULL) {
         return ERROR_NULL_POINTER;
     }
@@ -197,6 +203,9 @@ int32_t solver_mumps_factorize(struct InterfaceMUMPS *solver,
         return ERROR_NEED_INITIALIZATION;
     }
 
+    solver->factorization_completed = C_FALSE;
+    solver->data.a = (double *)values_aij;
+
     // handle requests
 
     if (compute_determinant == C_TRUE) {
@@ -204,6 +213,7 @@ int32_t solver_mumps_factorize(struct InterfaceMUMPS *solver,
         solver->data.ICNTL(8) = 0; // it's recommended to disable scaling when computing the determinant
     } else {
         solver->data.ICNTL(33) = 0;
+        solver->data.ICNTL(8) = solver->initial_scaling;
     }
 
     // perform factorization
@@ -212,6 +222,8 @@ int32_t solver_mumps_factorize(struct InterfaceMUMPS *solver,
     solver->data.job = MUMPS_JOB_FACTORIZE;
     dmumps_c(&solver->data);
 
+    int32_t code = solver->data.INFOG(1);
+
     // save the output params
 
     *effective_ordering = solver->data.INFOG(7);
@@ -219,7 +231,7 @@ int32_t solver_mumps_factorize(struct InterfaceMUMPS *solver,
 
     // read the determinant
 
-    if (compute_determinant == C_TRUE && solver->data.ICNTL(33) == 1) {
+    if (code == 0 && compute_determinant == C_TRUE && solver->data.ICNTL(33) == 1) {
         *determinant_coefficient = solver->data.RINFOG(12);
         *determinant_exponent = solver->data.INFOG(34);
     } else {
@@ -227,9 +239,11 @@ int32_t solver_mumps_factorize(struct InterfaceMUMPS *solver,
         *determinant_exponent = 0.0;
     }
 
-    solver->factorization_completed = C_TRUE;
+    if (code == 0) {
+        solver->factorization_completed = C_TRUE;
+    }
 
-    return solver->data.INFOG(1);
+    return code;
 }
 
 /// @brief Computes the solution of the linear system

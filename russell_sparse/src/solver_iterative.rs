@@ -171,9 +171,6 @@ pub(crate) fn resolve_iterative_config(params: &LinSolParams, symmetric_full: bo
 /// }
 /// ```
 pub struct SolverIterative {
-    /// Holds the CSC matrix used in the last preprocess
-    csc: Option<CscMatrix>,
-
     /// The underlying solver backend (iterative Krylov or dense LU for small `Auto` systems)
     backend: Option<RealBackend>,
 
@@ -222,7 +219,6 @@ impl SolverIterative {
     /// Allocates a new instance
     pub fn new() -> Result<Self, StrError> {
         Ok(SolverIterative {
-            csc: None,
             backend: None,
             effective_method: "",
             effective_equilibrate: false,
@@ -256,7 +252,7 @@ impl LinSolTrait for SolverIterative {
             if mat.symmetric != self.initialized_sym {
                 return Err("subsequent factorizations must use the same matrix (symmetric differs)");
             }
-            if mat.nrow != self.initialized_ndim {
+            if mat.nrow != self.initialized_ndim || mat.ncol != self.initialized_ndim {
                 return Err("subsequent factorizations must use the same matrix (ndim differs)");
             }
             if mat.nnz != self.initialized_nnz {
@@ -275,6 +271,7 @@ impl LinSolTrait for SolverIterative {
             if col_pointers != self.initialized_col_ptr || row_indices != self.initialized_row_idx {
                 return Err("the structure of the matrix changed; allocate a new solver");
             }
+            self.preprocessed = false;
             match self.backend.as_mut().unwrap() {
                 RealBackend::Iterative(solver) => {
                     let res = if mat.symmetric == Sym::YesFull {
@@ -293,7 +290,6 @@ impl LinSolTrait for SolverIterative {
                     stats.nnz_precond = mat.nrow * mat.nrow;
                 }
             }
-            self.csc = Some(csc);
         } else {
             if mat.nrow != mat.ncol {
                 return Err("the matrix must be square");
@@ -352,7 +348,6 @@ impl LinSolTrait for SolverIterative {
             self.initialized_row_idx = row_indices;
             self.effective_method = effective_label;
             self.effective_equilibrate = !use_dense && cfg.equilibrate;
-            self.csc = Some(csc);
             self.backend = Some(backend);
             self.initialized = true;
         }
@@ -559,6 +554,29 @@ mod tests {
         coo.put(0, 0, 1.0).unwrap();
         coo.put(1, 1, 0.0).unwrap();
         assert_eq!(solver.preprocess(&coo, None), Err("the matrix is singular"));
+    }
+
+    #[test]
+    fn failed_refactorization_clears_preprocessed_flag() {
+        let mut solver = SolverIterative::new().unwrap();
+        let mut coo = CooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        coo.put(0, 0, 2.0).unwrap();
+        coo.put(1, 1, 5.0).unwrap();
+        solver.preprocess(&coo, None).unwrap();
+        assert!(solver.preprocessed);
+
+        let mut singular = CooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        singular.put(0, 0, 2.0).unwrap();
+        singular.put(1, 1, 0.0).unwrap();
+        assert_eq!(solver.preprocess(&singular, None), Err("the matrix is singular"));
+        assert!(!solver.preprocessed);
+
+        let rhs = Vector::from(&[1.0, 2.0]);
+        let mut x = Vector::new(2);
+        assert_eq!(
+            solver.solve(&mut x, &rhs, false),
+            Err("the function preprocess must be called before solve")
+        );
     }
 
     #[test]

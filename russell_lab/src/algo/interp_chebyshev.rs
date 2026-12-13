@@ -263,8 +263,8 @@ impl InterpChebyshev {
     /// where Zⱼ are the Chebyshev-Gauss-Lobatto coordinates, i.e., Zⱼ = -cos(j π / N), j = 0, ..., N.
     pub fn set_gen_data(&mut self, xx_gen: &[f64], yy_gen: &[f64]) -> Result<(), StrError> {
         let np = xx_gen.len();
-        if np < 1 {
-            return Err("the number of points (xx_gen.len()) must be ≥ 1");
+        if np < 2 {
+            return Err("the number of points (xx_gen.len()) must be ≥ 2");
         }
         if yy_gen.len() != np {
             return Err("the number of points in xx_gen and yy_gen must be the same");
@@ -280,35 +280,31 @@ impl InterpChebyshev {
             return Err("the last point in xx_gen must be equal to xb");
         }
         self.nn = nn;
-        if self.nn == 0 {
-            self.constant_fx = yy_gen[0];
-        } else {
-            let zz = InterpChebyshev::points(self.nn);
-            for i_cheby in 0..zz.dim() {
-                let z = zz[i_cheby];
-                let x = (self.xb + self.xa + self.dx * z) / 2.0;
-                // perform linear interpolation
-                let mut found = false;
-                for i_gen in 0..np {
-                    let x_gen = xx_gen[i_gen];
-                    if x <= x_gen {
-                        let u = if i_gen == 0 {
-                            yy_gen[0]
-                        } else {
-                            let x_prev = xx_gen[i_gen - 1];
-                            let y_prev = yy_gen[i_gen - 1];
-                            let y_gen = yy_gen[i_gen];
-                            y_prev + (y_gen - y_prev) * (x - x_prev) / (x_gen - x_prev)
-                        };
-                        self.uu_rev[self.nn - i_cheby] = u;
-                        found = true;
-                        break;
-                    }
+        let zz = InterpChebyshev::points(self.nn);
+        for i_cheby in 0..zz.dim() {
+            let z = zz[i_cheby];
+            let x = (self.xb + self.xa + self.dx * z) / 2.0;
+            // perform linear interpolation
+            let mut found = false;
+            for i_gen in 0..np {
+                let x_gen = xx_gen[i_gen];
+                if x <= x_gen {
+                    let u = if i_gen == 0 {
+                        yy_gen[0]
+                    } else {
+                        let x_prev = xx_gen[i_gen - 1];
+                        let y_prev = yy_gen[i_gen - 1];
+                        let y_gen = yy_gen[i_gen];
+                        y_prev + (y_gen - y_prev) * (x - x_prev) / (x_gen - x_prev)
+                    };
+                    self.uu_rev[self.nn - i_cheby] = u;
+                    found = true;
+                    break;
                 }
-                assert!(found); // will always be found because the last point in xx_gen must be equal to xb
             }
-            chebyshev_coefficients(&mut self.a, &self.uu_rev, self.nn);
+            assert!(found); // will always be found because the last point in xx_gen must be equal to xb
         }
+        chebyshev_coefficients(&mut self.a, &self.uu_rev, self.nn);
         self.ready = true;
         Ok(())
     }
@@ -1291,7 +1287,11 @@ mod tests {
         let mut interp = InterpChebyshev::new(2, xa, xb).unwrap();
         assert_eq!(
             interp.set_gen_data(&[], &[]).err(),
-            Some("the number of points (xx_gen.len()) must be ≥ 1")
+            Some("the number of points (xx_gen.len()) must be ≥ 2")
+        );
+        assert_eq!(
+            interp.set_gen_data(&[0.0], &[1.0]).err(),
+            Some("the number of points (xx_gen.len()) must be ≥ 2")
         );
         assert_eq!(
             interp.set_gen_data(&[0.0, 0.5, 1.0], &[1.0, 2.0]).err(),

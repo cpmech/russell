@@ -35,5 +35,14 @@ fn main() -> Result<(), StrError> {
         let path = format!("{}/math_bessel_functions_{}{}.svg", OUT_DIR, s.to_lowercase(), n);
         ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0).map_err(|_| "cannot save figure")?;
     }
+    // combined J0, J1, J2 plot for README
+    let mut ax = Axes::new();
+    for (k, dat) in data.iter().take(3).enumerate() {
+        let (_, x, y) = dat;
+        ax.plot(x.as_data(), y.as_data()).label(&format!("J{}", k));
+    }
+    ax.grid_labels_legend("$x$", "$J_0(x),\\; J_1(x),\\; J_2(x)$");
+    let path = format!("{}/math_bessel_functions_1.svg", OUT_DIR);
+    ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0).map_err(|_| "cannot save figure")?;
     Ok(())
 }

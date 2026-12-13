@@ -245,7 +245,7 @@ impl Quadrature {
                     //
                     n_ib = 0.5 - f64::ln(c) / LN2;
                     let nib = n_ib as usize;
-                    lmx = usize::min(n_lmx, n_bit - nib - 7);
+                    lmx = usize::min(n_lmx, n_bit.saturating_sub(nib + 7));
                     if lmx < 1 {
                         return Err("the lower and upper bounds must not be so close one from another");
                     }
@@ -726,6 +726,13 @@ mod tests {
         let c = 1.0 / (35184372088832.0 * SQRT_2);
         let b = 1.0;
         let a = (1.0 - c) * b;
+        assert_eq!(
+            quad.integrate(a, b, args, f).err(),
+            Some("the lower and upper bounds must not be so close one from another")
+        );
+
+        // even closer bounds where `nib + 7 > n_bit` (must not underflow)
+        let a = 1.0 - 1e-14;
         assert_eq!(
             quad.integrate(a, b, args, f).err(),
             Some("the lower and upper bounds must not be so close one from another")

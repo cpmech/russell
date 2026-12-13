@@ -16,9 +16,6 @@ pub(crate) struct Workspace {
     /// Holds statistics and benchmarking data
     pub(crate) stats: Stats,
 
-    /// Indicates automatic stepsize adjustment
-    pub(crate) auto: bool,
-
     /// Current number of iterations
     pub(crate) n_iteration: usize,
 
@@ -33,26 +30,11 @@ pub(crate) struct Workspace {
     /// 3. max number of iterations reached
     pub(crate) n_continued_failure: usize,
 
-    /// Records the number of times that a step update was rejected
-    ///
-    /// The rejection may occur due to the following criteria:
-    ///
-    /// 1. The distance between the predictor and the converged result is too large
-    /// 2. A measure of curvature from the previous to the converged result is too large
-    /// 3. The number of iterations exceeded a desired number of iterations
-    pub(crate) n_continued_rejection: usize,
-
     /// Indicates that this step follows a previously failed step
     pub(crate) follows_failure: bool,
 
     /// Indicates that this step follows a previously rejected step
     pub(crate) follows_rejection: bool,
-
-    /// Indicates the target λ or uᵢ has been reached
-    pub(crate) target_reached: bool,
-
-    /// Indicates that the solver should stop gracefully (e.g., requested by the secondary update function)
-    pub(crate) stop_gracefully: bool,
 
     /// Indicates that a fresh step must copy the external state variables before it starts
     ///
@@ -111,14 +93,10 @@ impl Workspace {
 
             // stats and flags
             stats: Stats::new(config),
-            auto: false,
             n_iteration: 0,
             n_continued_failure: 0,
-            n_continued_rejection: 0,
             follows_failure: false,
             follows_rejection: false,
-            target_reached: false,
-            stop_gracefully: false,
             backup_needed: true,
             step_in_flight: false,
 
@@ -138,14 +116,10 @@ impl Workspace {
     /// Resets stats and flags
     pub(crate) fn reset_stats_and_flags(&mut self, auto: bool) {
         self.stats.reset(auto);
-        self.auto = auto;
         self.n_iteration = 0;
         self.n_continued_failure = 0;
-        self.n_continued_rejection = 0;
         self.follows_failure = false;
         self.follows_rejection = false;
-        self.target_reached = false;
-        self.stop_gracefully = false;
         self.backup_needed = true;
         self.step_in_flight = false;
     }

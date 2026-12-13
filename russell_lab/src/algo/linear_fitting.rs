@@ -18,8 +18,8 @@ use std::ops::{AddAssign, Mul};
 ///
 /// This function returns `(0.0, f64::INFINITY)` in two situations:
 ///
-/// * If `pass_through_zero == True` and `sum(X) == 0`
-/// * If `pass_through_zero == False` and the line is vertical (null denominator)
+/// * If `pass_through_zero == true` and `sum(X²) == 0`
+/// * If `pass_through_zero == false` and the line is vertical (null denominator)
 ///
 /// # Panics
 ///

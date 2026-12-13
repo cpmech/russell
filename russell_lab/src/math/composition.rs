@@ -20,7 +20,7 @@
 ///
 /// # Special cases
 ///
-/// * `float_split(±Inf) = ±Inf, NaN`
+/// * `float_split(±Inf) = ±Inf, ±0.0`
 /// * `float_split(NaN) = NaN, NaN`
 ///
 /// # Examples

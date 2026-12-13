@@ -17,7 +17,7 @@ sudo () {
 USE_INTEL_MKL=${1:-0}
 
 # Installation paths
-PREFIX="/usr/local"
+PREFIX="${RUSSELL_LOCAL_PREFIX:-${PREFIX:-/usr/local}}"
 # The layout the `umfpack` feature expects: $PREFIX/{include,lib}/umfpack
 INCDIR=$PREFIX/include/umfpack
 LIBDIR=$PREFIX/lib/umfpack
@@ -30,7 +30,7 @@ if [ "${USE_INTEL_MKL}" = "1" ]; then
     set -u
     export | grep -i MKLROOT
 else
-    sudo pacman -S --noconfirm clang openblas
+    sudo pacman -S --noconfirm clang openblas openmp
 fi
 
 # set the compiler/linker and cmake options for SuiteSparse

@@ -267,7 +267,7 @@ impl<const N: usize> Tensor4<N> {
     /// # Warning
     ///
     /// For `N = 6` and `N = 4`, the input matrix must be symmetric
-    /// (i.e., the tensor has minor symmetry). Otherwise, an error is returned.
+    /// (i.e., the tensor must also have major symmetry). Otherwise, an error is returned.
     ///
     /// # Errors
     ///
@@ -304,7 +304,7 @@ impl<const N: usize> Tensor4<N> {
         if m != N || n != N {
             return Err("the input matrix must have dimensions equal to N");
         }
-        // check symmetry (the Kelvin-Mandel matrix of a symmetric tensor must be symmetric)
+        // check major symmetry (the Kelvin-Mandel matrix of a major-symmetric tensor is symmetric)
         if N != 9 {
             for i in 0..N {
                 for j in (i + 1)..N {
@@ -618,7 +618,7 @@ impl<const N: usize> Tensor4<N> {
     /// # Warning
     ///
     /// For `N = 6` and `N = 4`, the input matrix must be symmetric
-    /// (i.e., the tensor has minor symmetry). Otherwise, an error is returned.
+    /// (i.e., the tensor must also have major symmetry). Otherwise, an error is returned.
     ///
     /// # Errors
     ///
@@ -781,7 +781,7 @@ impl<const N: usize> Tensor4<N> {
     /// Calculates the Euclidean norm
     ///
     /// ```text
-    /// norm(D) = √(D:D)
+    /// norm(D) = √(Σᵢ Σⱼ Σₖ Σₗ Dᵢⱼₖₗ²) = √(Σₘ Σₙ Dₘₙ²)
     /// ```
     ///
     /// The norm is computed with the Kelvin-Mandel components, which yields the
@@ -1214,8 +1214,8 @@ impl<const N: usize> Tensor4<N> {
     ///
     /// # Notes
     ///
-    /// 1. The tensor must be symmetric and (i,j) must correspond to the possible
-    ///    combination due to the space dimension, otherwise a panic may occur.
+    /// 1. The tensor must be minor-symmetric and `(i,j)` and `(k,l)` must correspond to the
+    ///    represented components, otherwise a panic may occur.
     ///
     /// # Panics
     ///
@@ -1293,7 +1293,7 @@ impl<const N: usize> Tensor4<N> {
     ///
     ///     ee.set_tensor(1.0, &dd);
     ///
-    ///     mat_approx_eq(&dd.as_std_matrix(), data, 1e-14);
+    ///     mat_approx_eq(&ee.as_std_matrix(), data, 1e-14);
     ///     Ok(())
     /// }
     /// ```
@@ -1460,7 +1460,11 @@ impl<const N: usize> Tensor4<N> {
 
     /// Returns the symmetric making projector (Psym)
     ///
-    /// Note: this tensor can be represented in reduced-dimension.
+    /// Note: this tensor can be represented in reduced-dimension (`N = 6`), but not with `N = 4`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `N == 4`.
     ///
     /// ```text
     /// Definition:
@@ -1576,7 +1580,7 @@ impl<const N: usize> Tensor4<N> {
 
     /// Returns the symmetric-deviatoric making projector Psymdev
     ///
-    /// Note: this tensor can be represented in reduced-dimension, but not with N = 4.
+    /// Note: this tensor can be represented in reduced-dimension (`N = 6` or `N = 4`).
     ///
     /// ```text
     /// Definition:
@@ -1618,7 +1622,7 @@ impl<const N: usize> Tensor4<N> {
         pp_symdev
     }
 
-    /// Sets this tensor equal the symmetric-deviatoric making projector (Psymdev)
+    /// Sets this tensor equal to the symmetric-deviatoric making projector (Psymdev)
     ///
     /// ```text
     /// Definition:
@@ -2200,7 +2204,7 @@ mod tests {
                 approx_eq(aa_inv.get(m, n), aa_kel_inv_expected[m][n], 1e-10);
             }
         }
-        // Check Dijpq Dpqkl⁻¹ = δik δjl
+        // Check Dijrs Drskl⁻¹ = δik δjl
         let aa_inv_std = aa_inv.as_std_array();
         let aa_inv_std_expected = [
             [
@@ -2225,9 +2229,9 @@ mod tests {
                     for l in 0..3 {
                         approx_eq(aa_inv_std[i][j][k][l], aa_inv_std_expected[i][j][k][l], 1e-10);
                         let mut sum = 0.0;
-                        for p in 0..3 {
-                            for q in 0..3 {
-                                sum += aa_std[i][j][p][q] * aa_inv_std[p][q][k][l];
+                        for r in 0..3 {
+                            for s in 0..3 {
+                                sum += aa_std[i][j][r][s] * aa_inv_std[r][s][k][l];
                             }
                         }
                         if i == k && j == l {

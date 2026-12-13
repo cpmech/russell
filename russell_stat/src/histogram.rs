@@ -84,6 +84,9 @@ where
         if stations.len() < 2 {
             return Err("histogram must have at least 2 stations");
         }
+        if !stations.windows(2).all(|w| w[1] > w[0]) {
+            return Err("histogram stations must be strictly increasing");
+        }
         let nbins = stations.len() - 1;
         Ok(Histogram {
             stations: Vec::from(stations),
@@ -121,7 +124,7 @@ where
         self
     }
 
-    /// Sets the maximum length (number of characters) used in histogram draw by Display
+    /// Sets the maximum length (number of characters) used in histogram drawn by Display
     pub fn set_bar_max_len(&mut self, bar_max_len: usize) -> &mut Self {
         self.bar_max_len = bar_max_len;
         self
@@ -135,12 +138,9 @@ where
 
     /// Finds which bin contains x
     fn find_bin(&self, x: T) -> Option<usize> {
-        // handle values outside range
+        // handle values outside range (including NaN)
         let nstation = self.stations.len();
-        if x < self.stations[0] {
-            return None;
-        }
-        if x >= self.stations[nstation - 1] {
+        if !(x >= self.stations[0] && x < self.stations[nstation - 1]) {
             return None;
         }
 
@@ -170,7 +170,7 @@ where
         for i in 0..nbins {
             // find c_max and string l_c_max
             let c = self.counts[i];
-            write!(&mut buf, "{}", c).unwrap();
+            write!(&mut buf, "{}", c)?;
             c_max = cmp::max(c_max, c);
             l_c_max = cmp::max(l_c_max, buf.chars().count());
             buf.clear();
@@ -178,16 +178,16 @@ where
 
         // check count_max
         if c_max < 1 {
-            writeln!(f, "zero data").unwrap();
+            writeln!(f, "zero data")?;
             return Ok(());
         }
 
         // find number of characters of station number
-        let precision = f.precision().unwrap_or(0);
+        let precision = f.precision();
         let mut l_s_max = 0; // max length of station numbers
         for i in 0..self.stations.len() {
             let station = self.stations[i];
-            write_formatted_number(&mut buf, station, 0, Some(precision), self.scientific_fmt_precision);
+            write_formatted_number(&mut buf, station, 0, precision, self.scientific_fmt_precision);
             l_s_max = cmp::max(l_s_max, buf.chars().count());
             buf.clear();
         }
@@ -201,16 +201,16 @@ where
             let count = self.counts[i];
             let (left, right) = (self.stations[i], self.stations[i + 1]);
             total += count;
-            write_formatted_number(&mut bl, left, l_s_max, Some(precision), self.scientific_fmt_precision);
-            write_formatted_number(&mut br, right, l_s_max, Some(precision), self.scientific_fmt_precision);
-            write!(f, "[{}, {}) | {:>w$}", bl, br, count, w = l_c_max).unwrap();
+            write_formatted_number(&mut bl, left, l_s_max, precision, self.scientific_fmt_precision);
+            write_formatted_number(&mut br, right, l_s_max, precision, self.scientific_fmt_precision);
+            write!(f, "[{}, {}) | {:>w$}", bl, br, count, w = l_c_max)?;
             bl.clear();
             br.clear();
             let n = scale * (count as f64);
             let bar = std::iter::repeat_n(self.bar_char, n as usize).collect::<String>();
-            writeln!(f, " {}", bar).unwrap();
+            writeln!(f, " {}", bar)?;
         }
-        writeln!(f, "{:>1$}", format!("sum = {}", total), 2 * l_s_max + l_c_max + 7).unwrap();
+        writeln!(f, "{:>1$}", format!("sum = {}", total), 2 * l_s_max + l_c_max + 7)?;
         Ok(())
     }
 }
@@ -224,6 +224,24 @@ mod tests {
     #[test]
     fn new_fails_on_wrong_input() {
         assert_eq!(Histogram::<i32>::new(&[]).err(), Some("histogram must have at least 2 stations"));
+        assert_eq!(Histogram::<i32>::new(&[1]).err(), Some("histogram must have at least 2 stations"));
+        assert_eq!(Histogram::new(&[1, 0]).err(), Some("histogram stations must be strictly increasing"));
+        assert_eq!(
+            Histogram::new(&[0, 1, 1, 2]).err(),
+            Some("histogram stations must be strictly increasing")
+        );
+        assert_eq!(
+            Histogram::new(&[0.0, f64::NAN, 2.0]).err(),
+            Some("histogram stations must be strictly increasing")
+        );
+        assert_eq!(
+            Histogram::new(&[f64::NAN, 1.0]).err(),
+            Some("histogram stations must be strictly increasing")
+        );
+        assert_eq!(
+            Histogram::new(&[0.0, f64::NAN]).err(),
+            Some("histogram stations must be strictly increasing")
+        );
     }
 
     #[test]
@@ -268,6 +286,46 @@ mod tests {
 
         let res = hist.find_bin(4.999999);
         assert_eq!(res, Some(4));
+
+        assert_eq!(hist.find_bin(f64::NAN), None);
+    }
+
+    #[test]
+    fn count_ignores_nan() {
+        let stations = [0.0, 1.0, 2.0];
+        let mut hist = Histogram::new(&stations).unwrap();
+        hist.count(&[f64::NAN, 0.5, f64::NAN, 1.5]);
+        assert_eq!(hist.get_counts(), &[1, 1]);
+    }
+
+    #[test]
+    fn display_preserves_fractional_stations_without_precision() {
+        let stations = [0.0, 0.5, 1.0, 1.5, 2.0];
+        let mut hist = Histogram::new(&stations).unwrap();
+        hist.set_bar_char('#').set_bar_max_len(4);
+        hist.count(&[0.2, 0.7, 0.8, 1.2]);
+        assert_eq!(
+            format!("{}", hist),
+            "[  0, 0.5) | 1 ##\n\
+             [0.5,   1) | 2 ####\n\
+             [  1, 1.5) | 1 ##\n\
+             [1.5,   2) | 0 \n\
+             \x20\x20\x20\x20\x20\x20\x20sum = 4\n"
+        );
+    }
+
+    #[test]
+    fn display_propagates_fmt_error() {
+        struct FailWriter;
+        impl std::fmt::Write for FailWriter {
+            fn write_str(&mut self, _s: &str) -> std::fmt::Result {
+                Err(std::fmt::Error)
+            }
+        }
+        let mut hist = Histogram::new(&[0.0, 1.0]).unwrap();
+        assert!(std::fmt::write(&mut FailWriter, format_args!("{}", hist)).is_err());
+        hist.count(&[0.5]);
+        assert!(std::fmt::write(&mut FailWriter, format_args!("{}", hist)).is_err());
     }
 
     #[test]

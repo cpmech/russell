@@ -1,10 +1,10 @@
 //! Browser-target smoke test for the Iterative solver.
 //!
-//! The browser target has neither a clock nor a filesystem: the symbolic
-//! analysis and the numeric factorization must read the time through the
-//! browser clock, and the helpers that take a file path can only return an
-//! error. That is the one code path the WASI suite cannot reach, because WASI
-//! does provide both. This test preprocesses and solves a small system there.
+//! The browser target has no `std::time::Instant` and no filesystem: setup and
+//! solve must read the time through `web-time` (the browser clock), and the
+//! helpers that take a file path can only return an error. That is the one code
+//! path the WASI suite cannot reach, because WASI provides both. This test
+//! preprocesses and solves a small system there.
 #![cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 
 use russell_lab::Vector;

@@ -17,7 +17,7 @@ sudo () {
 USE_INTEL_MKL=${1:-0}
 
 # Installation paths
-PREFIX="${PREFIX:-/usr/local}"
+PREFIX="${RUSSELL_LOCAL_PREFIX:-${PREFIX:-/usr/local}}"
 INCDIR="$PREFIX/include/mumps"
 LIBDIR="$PREFIX/lib/mumps"
 PDIR="$(pwd)/zscripts/makefiles-mumps"
@@ -30,7 +30,7 @@ if [ "${USE_INTEL_MKL}" = "1" ]; then
     set -u
     export | grep -i MKLROOT
 else
-    sudo pacman -S --noconfirm gcc-fortran openmp
+    sudo pacman -S --noconfirm clang gcc-fortran openmp
 fi
 
 # Metis is needed for graph-partitioning-based reordering;

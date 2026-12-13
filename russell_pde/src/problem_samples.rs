@@ -70,7 +70,7 @@ impl ProblemSamples {
     /// * `ebcs` are the essential boundary conditions
     /// * `nbcs` are the natural boundary conditions
     ///
-    /// This problem simulates the heat conduction-confection of a 1D rod.
+    /// This problem simulates the heat conduction-convection of a 1D rod.
     ///
     /// The rod has a length of lx = 0.05 m and the conductivity coefficient
     /// is 0.01571 W/m/°C. The surrounding environment has a temperature
@@ -117,7 +117,7 @@ impl ProblemSamples {
     ///                           cosh(m lx)
     /// ```
     ///
-    /// where m = √(β / kx)
+    /// where m = √(α / kx)
     pub fn d1_problem_02<'a>() -> (
         f64,
         f64,
@@ -159,7 +159,7 @@ impl ProblemSamples {
     /// * `ebcs` are the essential boundary conditions
     /// * `nbcs` are the natural boundary conditions
     ///
-    /// This problem simulates the heat conduction-confection of a 1D rod.
+    /// This problem simulates the heat conduction-convection of a 1D rod.
     ///
     /// (With flux prescribed at the right-hand side)
     ///
@@ -432,7 +432,7 @@ impl ProblemSamples {
     /// * `nbcs` -- natural boundary conditions
     /// * `source` -- source term function `s(x, y)`
     /// * `analytical` -- analytical solution function `ϕ(x, y)`
-    /// * `ana_flow` -- analytical function to calculate the wx component of the flow vector
+    /// * `ana_flow` -- analytical function to calculate the (wx, wy) components of the flow vector
     ///
     /// # Problem
     ///
@@ -447,7 +447,7 @@ impl ProblemSamples {
     /// on a `[0,1]×[0,1]` square with the following boundary conditions:
     ///
     /// * `case_a == true`: homogeneous Dirichlet (essential) boundary conditions on all sides
-    /// * `case_b == false`:
+    /// * `case_a == false`:
     ///  - Left   (Xmin): ∂ϕ/∂n = exp(-y) (y-1) y
     ///  - Bottom (Ymin): ∂ϕ/∂n = exp( x) (x-1) x
     ///  - Right  (Xmax): ϕ = 0
@@ -504,7 +504,7 @@ impl ProblemSamples {
 
     /// 2D Problem # 02 - Poisson
     ///
-    /// Returns `(xmin, xmax, ymin, ymax, kx, ky, ebcs, nbcs, source, analytical, ana_flow)`, where:
+    /// Returns `(xmin, xmax, ymin, ymax, kx, ky, ebcs, nbcs, source, analytical)`, where:
     ///
     /// * `xmin`, `xmax`, `ymin`, `ymax` -- domain limits
     /// * `kx`, `ky` -- diffusion coefficients
@@ -512,7 +512,6 @@ impl ProblemSamples {
     /// * `nbcs` -- natural boundary conditions
     /// * `source` -- source term function `s(x, y)`
     /// * `analytical` -- analytical solution function `ϕ(x, y)`
-    /// * `ana_flow` -- analytical flow vector function `w(x, y)`
     ///
     /// # Problem
     ///
@@ -569,7 +568,7 @@ impl ProblemSamples {
 
     /// 2D Problem # 03 - Helmholtz/Poisson
     ///
-    /// Returns `(xmin, xmax, ymin, ymax, kx, ky, ebcs, nbcs, source, analytical)`, where:
+    /// Returns `(xmin, xmax, ymin, ymax, kx, ky, ebcs, nbcs, source, analytical, ana_flow)`, where:
     ///
     /// * `xmin`, `xmax`, `ymin`, `ymax` -- domain limits
     /// * `kx`, `ky` -- diffusion coefficients
@@ -577,6 +576,7 @@ impl ProblemSamples {
     /// * `nbcs` -- natural boundary conditions
     /// * `source` -- source term function `s(x, y)`
     /// * `analytical` -- analytical solution function `ϕ(x, y)`
+    /// * `ana_flow` -- analytical function to calculate the (wx, wy) components of the flow vector
     ///
     /// # Problem
     ///

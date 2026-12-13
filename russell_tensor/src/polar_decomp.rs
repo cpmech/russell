@@ -47,6 +47,13 @@ pub enum PolarAlgo {
 ///
 /// * `ff` -- (in) F: the deformation gradient
 ///
+/// # Notes on singular / zero inputs
+///
+/// * [PolarAlgo::Quaternion] and [PolarAlgo::SVD] support singular and rank-deficient tensors;
+///   for the zero tensor `F = 0`, both return `R = I` and `U = V = 0`.
+/// * [PolarAlgo::Eigen] and [PolarAlgo::Iterative] require `F` to be invertible and return an error
+///   on the zero tensor.
+///
 /// # Returns
 ///
 /// Returns the number of iterations taken for the rotation tensor to converge.
@@ -71,6 +78,13 @@ pub fn polar_decomp(rr: &mut Tensor2<9>, uu: &mut Tensor2<6>, vv: Option<&mut Te
 ///
 /// * `algo` -- the algorithm to use
 /// * `ff` -- (in) F: the deformation gradient
+///
+/// # Notes on singular / zero inputs
+///
+/// * [PolarAlgo::Quaternion] and [PolarAlgo::SVD] support singular and rank-deficient tensors;
+///   for the zero tensor `F = 0`, both return `R = I` and `U = V = 0`.
+/// * [PolarAlgo::Eigen] and [PolarAlgo::Iterative] require `F` to be invertible and return an error
+///   on the zero tensor.
 ///
 /// # Returns
 ///
@@ -289,6 +303,33 @@ mod tests {
             let mut u_s = Tensor2::<6>::new();
             polar_decomp_mx(&mut r_s, &mut u_s, None, PolarAlgo::SVD, &a).unwrap();
             check_polar(&a, &r_s, &u_s, tol);
+        }
+    }
+
+    #[test]
+    fn polar_decomp_zero_matrix_is_consistent() {
+        let zero = Tensor2::<9>::new();
+        let eye = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let zmat = [[0.0; 3]; 3];
+
+        // Quaternion and SVD both return (I, 0, 0) for F = 0
+        for algo in [PolarAlgo::Quaternion, PolarAlgo::SVD] {
+            let mut rr = Tensor2::<9>::new();
+            let mut uu = Tensor2::<6>::new();
+            let mut vv = Tensor2::<6>::new();
+            let nit = polar_decomp_mx(&mut rr, &mut uu, Some(&mut vv), algo, &zero).unwrap();
+            assert_eq!(nit, 0);
+            check_polar(&zero, &rr, &uu, 1e-14);
+            mat_approx_eq(&rr.as_std_matrix(), &eye, 1e-14);
+            mat_approx_eq(&uu.as_std_matrix(), &zmat, 1e-14);
+            mat_approx_eq(&vv.as_std_matrix(), &zmat, 1e-14);
+        }
+
+        // Eigen and Iterative require invertible F
+        for algo in [PolarAlgo::Eigen, PolarAlgo::Iterative] {
+            let mut rr = Tensor2::<9>::new();
+            let mut uu = Tensor2::<6>::new();
+            assert!(polar_decomp_mx(&mut rr, &mut uu, None, algo, &zero).is_err());
         }
     }
 }

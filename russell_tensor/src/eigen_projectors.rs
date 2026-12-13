@@ -1,5 +1,5 @@
 use crate::StrError;
-use crate::{ADD, SQRT_2};
+use crate::{ADD, SQRT_2, TensorOp};
 use crate::{Tensor2, Tensor4};
 use crate::{qsd_fn, t2_dyad_t2};
 
@@ -207,12 +207,12 @@ pub fn eigen_projectors_sorted<const N: usize>(ll: &mut [f64; 3], projs: &mut [T
 ///
 /// # Output
 ///
-/// * `hh` -- fourth-order tensor (`N = 4` or `N = 6`) receiving the result ([crate::SET] overwrites,
-///   [ADD] accumulates)
+/// * `hh` -- fourth-order tensor (`N = 4` or `N = 6`) receiving the result ([TensorOp::Set] / [crate::SET] overwrites,
+///   [TensorOp::Add] / [ADD] accumulates)
 ///
 /// # Input
 ///
-/// * `op` -- operation selector: [crate::SET] or [ADD]
+/// * `op` -- operation selector: [TensorOp::Set] (`SET`) or [TensorOp::Add] (`ADD`)
 /// * `projs` -- rank-one orthonormal eigenprojectors `[P₀, P₁, P₂]`
 /// * `dd` -- `3×3` spectral Jacobian matrix `D_ij = ∂f_i/∂λ_j` (symmetric or non-symmetric)
 /// * `ee` -- cross-term coefficients `[E₀₁, E₁₂, E₂₀]` (`E_ij = (f_i - f_j)/(λ_i - λ_j)`, with
@@ -254,10 +254,11 @@ pub fn eigen_projectors_sorted<const N: usize>(ll: &mut [f64; 3], projs: &mut [T
 ///     Ok(())
 /// }
 /// ```
-pub fn spectral_hessian_t2<const N: usize>(hh: &mut Tensor4<N>, op: u8, projs: &[Tensor2<N>; 3], dd: &[[f64; 3]; 3], ee: &[f64; 3]) {
+pub fn spectral_hessian_t2<const N: usize>(hh: &mut Tensor4<N>, op: TensorOp, projs: &[Tensor2<N>; 3], dd: &[[f64; 3]; 3], ee: &[f64; 3]) {
     assert!(N == 4 || N == 6, "the tensor must be symmetric with N = 4 or N = 6");
-    if op != ADD {
-        hh.clear();
+    match op {
+        TensorOp::Add => {}
+        TensorOp::Set => hh.clear(),
     }
     for i in 0..3 {
         for j in 0..3 {

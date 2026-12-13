@@ -46,7 +46,7 @@ fn test_linear_constant() {
     assert_eq!(stats.n_function, niter);
     assert_eq!(stats.n_jacobian, 1);
     assert_eq!(stats.n_factor, 1);
-    assert_eq!(stats.n_lin_sol, 0);
+    assert_eq!(stats.n_lin_sol, nstep);
     assert_eq!(stats.n_steps, nstep);
     assert_eq!(stats.n_accepted, nstep);
     assert_eq!(stats.n_rejected, 0);
@@ -54,7 +54,7 @@ fn test_linear_constant() {
     assert!(stats.nanos_step_max > 0);
     assert!(stats.nanos_jacobian_max > 0);
     assert!(stats.nanos_factor_max > 0);
-    assert!(stats.nanos_lin_sol_max == 0);
+    assert!(stats.nanos_lin_sol_max > 0);
     assert!(stats.nanos_total > 0);
 }
 
@@ -142,7 +142,7 @@ fn test_linear_constant_backward() {
     assert_eq!(stats.n_function, niter);
     assert_eq!(stats.n_jacobian, 1); // because no iterations happen due to linear problem and Euler predictor needs this
     assert_eq!(stats.n_factor, 1); // same reason as above
-    assert_eq!(stats.n_lin_sol, 0);
+    assert_eq!(stats.n_lin_sol, nstep);
     assert_eq!(stats.n_steps, nstep);
     assert_eq!(stats.n_accepted, nstep);
     assert_eq!(stats.n_rejected, 0);
@@ -196,7 +196,7 @@ fn test_linear_list() {
     assert_eq!(stats.n_function, niter);
     assert_eq!(stats.n_jacobian, 1);
     assert_eq!(stats.n_factor, 1);
-    assert_eq!(stats.n_lin_sol, 0);
+    assert_eq!(stats.n_lin_sol, nstep);
     assert_eq!(stats.n_steps, nstep);
     assert_eq!(stats.n_accepted, nstep);
     assert_eq!(stats.n_rejected, 0);

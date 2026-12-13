@@ -1,4 +1,4 @@
-use crate::{ADD, SQRT_2};
+use crate::{SQRT_2, TensorOp};
 use crate::{Tensor1, Tensor2};
 use russell_lab::StrError;
 
@@ -132,7 +132,7 @@ pub fn t2_ddot_t2<const N: usize>(a: &Tensor2<N>, b: &Tensor2<N>) -> f64 {
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `alpha` -- the `α` multiplier
 /// * `a` -- the second-order tensor
 /// * `u` -- a 3D vector (first-order tensor)
@@ -164,33 +164,36 @@ pub fn t2_ddot_t2<const N: usize>(a: &Tensor2<N>, b: &Tensor2<N>) -> f64 {
 ///     Ok(())
 /// }
 /// ```
-pub fn t2_dot_t1<const N: usize>(v: &mut Tensor1, op: u8, alpha: f64, a: &Tensor2<N>, u: &Tensor1) {
-    if op == ADD {
-        v.add(
-            0,
-            alpha * (a.get_std(0, 0) * u.get(0) + a.get_std(0, 1) * u.get(1) + a.get_std(0, 2) * u.get(2)),
-        );
-        v.add(
-            1,
-            alpha * (a.get_std(1, 0) * u.get(0) + a.get_std(1, 1) * u.get(1) + a.get_std(1, 2) * u.get(2)),
-        );
-        v.add(
-            2,
-            alpha * (a.get_std(2, 0) * u.get(0) + a.get_std(2, 1) * u.get(1) + a.get_std(2, 2) * u.get(2)),
-        );
-    } else {
-        v.set(
-            0,
-            alpha * (a.get_std(0, 0) * u.get(0) + a.get_std(0, 1) * u.get(1) + a.get_std(0, 2) * u.get(2)),
-        );
-        v.set(
-            1,
-            alpha * (a.get_std(1, 0) * u.get(0) + a.get_std(1, 1) * u.get(1) + a.get_std(1, 2) * u.get(2)),
-        );
-        v.set(
-            2,
-            alpha * (a.get_std(2, 0) * u.get(0) + a.get_std(2, 1) * u.get(1) + a.get_std(2, 2) * u.get(2)),
-        );
+pub fn t2_dot_t1<const N: usize>(v: &mut Tensor1, op: TensorOp, alpha: f64, a: &Tensor2<N>, u: &Tensor1) {
+    match op {
+        TensorOp::Add => {
+            v.add(
+                0,
+                alpha * (a.get_std(0, 0) * u.get(0) + a.get_std(0, 1) * u.get(1) + a.get_std(0, 2) * u.get(2)),
+            );
+            v.add(
+                1,
+                alpha * (a.get_std(1, 0) * u.get(0) + a.get_std(1, 1) * u.get(1) + a.get_std(1, 2) * u.get(2)),
+            );
+            v.add(
+                2,
+                alpha * (a.get_std(2, 0) * u.get(0) + a.get_std(2, 1) * u.get(1) + a.get_std(2, 2) * u.get(2)),
+            );
+        }
+        TensorOp::Set => {
+            v.set(
+                0,
+                alpha * (a.get_std(0, 0) * u.get(0) + a.get_std(0, 1) * u.get(1) + a.get_std(0, 2) * u.get(2)),
+            );
+            v.set(
+                1,
+                alpha * (a.get_std(1, 0) * u.get(0) + a.get_std(1, 1) * u.get(1) + a.get_std(1, 2) * u.get(2)),
+            );
+            v.set(
+                2,
+                alpha * (a.get_std(2, 0) * u.get(0) + a.get_std(2, 1) * u.get(1) + a.get_std(2, 2) * u.get(2)),
+            );
+        }
     }
 }
 
@@ -215,7 +218,7 @@ pub fn t2_dot_t1<const N: usize>(v: &mut Tensor1, op: u8, alpha: f64, a: &Tensor
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `alpha` -- the `α` multiplier
 /// * `u` -- the first-order tensor (3D vector)
 /// * `a` -- the second-order tensor
@@ -247,33 +250,36 @@ pub fn t2_dot_t1<const N: usize>(v: &mut Tensor1, op: u8, alpha: f64, a: &Tensor
 ///     Ok(())
 /// }
 /// ```
-pub fn t1_dot_t2<const N: usize>(v: &mut Tensor1, op: u8, alpha: f64, u: &Tensor1, a: &Tensor2<N>) {
-    if op == ADD {
-        v.add(
-            0,
-            alpha * (u.get(0) * a.get_std(0, 0) + u.get(1) * a.get_std(1, 0) + u.get(2) * a.get_std(2, 0)),
-        );
-        v.add(
-            1,
-            alpha * (u.get(0) * a.get_std(0, 1) + u.get(1) * a.get_std(1, 1) + u.get(2) * a.get_std(2, 1)),
-        );
-        v.add(
-            2,
-            alpha * (u.get(0) * a.get_std(0, 2) + u.get(1) * a.get_std(1, 2) + u.get(2) * a.get_std(2, 2)),
-        );
-    } else {
-        v.set(
-            0,
-            alpha * (u.get(0) * a.get_std(0, 0) + u.get(1) * a.get_std(1, 0) + u.get(2) * a.get_std(2, 0)),
-        );
-        v.set(
-            1,
-            alpha * (u.get(0) * a.get_std(0, 1) + u.get(1) * a.get_std(1, 1) + u.get(2) * a.get_std(2, 1)),
-        );
-        v.set(
-            2,
-            alpha * (u.get(0) * a.get_std(0, 2) + u.get(1) * a.get_std(1, 2) + u.get(2) * a.get_std(2, 2)),
-        );
+pub fn t1_dot_t2<const N: usize>(v: &mut Tensor1, op: TensorOp, alpha: f64, u: &Tensor1, a: &Tensor2<N>) {
+    match op {
+        TensorOp::Add => {
+            v.add(
+                0,
+                alpha * (u.get(0) * a.get_std(0, 0) + u.get(1) * a.get_std(1, 0) + u.get(2) * a.get_std(2, 0)),
+            );
+            v.add(
+                1,
+                alpha * (u.get(0) * a.get_std(0, 1) + u.get(1) * a.get_std(1, 1) + u.get(2) * a.get_std(2, 1)),
+            );
+            v.add(
+                2,
+                alpha * (u.get(0) * a.get_std(0, 2) + u.get(1) * a.get_std(1, 2) + u.get(2) * a.get_std(2, 2)),
+            );
+        }
+        TensorOp::Set => {
+            v.set(
+                0,
+                alpha * (u.get(0) * a.get_std(0, 0) + u.get(1) * a.get_std(1, 0) + u.get(2) * a.get_std(2, 0)),
+            );
+            v.set(
+                1,
+                alpha * (u.get(0) * a.get_std(0, 1) + u.get(1) * a.get_std(1, 1) + u.get(2) * a.get_std(2, 1)),
+            );
+            v.set(
+                2,
+                alpha * (u.get(0) * a.get_std(0, 2) + u.get(1) * a.get_std(1, 2) + u.get(2) * a.get_std(2, 2)),
+            );
+        }
     }
 }
 
@@ -301,7 +307,7 @@ pub fn t1_dot_t2<const N: usize>(v: &mut Tensor1, op: u8, alpha: f64, u: &Tensor
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `alpha` -- the `α` multiplier
 /// * `u` -- the first-order tensor; 3D vector
 /// * `v` -- the first-order tensor; 3D vector
@@ -329,13 +335,13 @@ pub fn t1_dot_t2<const N: usize>(v: &mut Tensor1, op: u8, alpha: f64, u: &Tensor
 ///     Ok(())
 /// }
 /// ```
-pub fn t1_dyad_t1<const N: usize>(a: &mut Tensor2<N>, op: u8, alpha: f64, u: &Tensor1, v: &Tensor1) -> Result<(), StrError> {
+pub fn t1_dyad_t1<const N: usize>(a: &mut Tensor2<N>, op: TensorOp, alpha: f64, u: &Tensor1, v: &Tensor1) -> Result<(), StrError> {
     // check
     if N == 4 {
         if (u.get(0) * v.get(1)) != (u.get(1) * v.get(0)) {
             return Err("dyadic product between u and v does not generate a symmetric tensor");
         }
-        if u.get(2) != 0.0 || v.get(2) != 0.0 {
+        if (u.get(0) * v.get(2)) != 0.0 || (u.get(2) * v.get(0)) != 0.0 || (u.get(1) * v.get(2)) != 0.0 || (u.get(2) * v.get(1)) != 0.0 {
             return Err("dyadic product between u and v does not generate a generalized plane tensor");
         }
     } else if N == 6 {
@@ -347,42 +353,45 @@ pub fn t1_dyad_t1<const N: usize>(a: &mut Tensor2<N>, op: u8, alpha: f64, u: &Te
         }
     }
     // compute
-    if op == ADD {
-        if N == 4 {
-            a.vec[0] += alpha * u.get(0) * v.get(0);
-            a.vec[1] += alpha * u.get(1) * v.get(1);
-            a.vec[2] += 0.0;
-            a.vec[3] += alpha * (u.get(0) * v.get(1) + u.get(1) * v.get(0)) / SQRT_2;
-        } else {
-            a.vec[0] += alpha * u.get(0) * v.get(0);
-            a.vec[1] += alpha * u.get(1) * v.get(1);
-            a.vec[2] += alpha * u.get(2) * v.get(2);
-            a.vec[3] += alpha * (u.get(0) * v.get(1) + u.get(1) * v.get(0)) / SQRT_2;
-            a.vec[4] += alpha * (u.get(1) * v.get(2) + u.get(2) * v.get(1)) / SQRT_2;
-            a.vec[5] += alpha * (u.get(0) * v.get(2) + u.get(2) * v.get(0)) / SQRT_2;
-            if N > 6 {
-                a.vec[6] += alpha * (u.get(0) * v.get(1) - u.get(1) * v.get(0)) / SQRT_2;
-                a.vec[7] += alpha * (u.get(1) * v.get(2) - u.get(2) * v.get(1)) / SQRT_2;
-                a.vec[8] += alpha * (u.get(0) * v.get(2) - u.get(2) * v.get(0)) / SQRT_2;
+    match op {
+        TensorOp::Add => {
+            if N == 4 {
+                a.vec[0] += alpha * u.get(0) * v.get(0);
+                a.vec[1] += alpha * u.get(1) * v.get(1);
+                a.vec[2] += alpha * u.get(2) * v.get(2);
+                a.vec[3] += alpha * (u.get(0) * v.get(1) + u.get(1) * v.get(0)) / SQRT_2;
+            } else {
+                a.vec[0] += alpha * u.get(0) * v.get(0);
+                a.vec[1] += alpha * u.get(1) * v.get(1);
+                a.vec[2] += alpha * u.get(2) * v.get(2);
+                a.vec[3] += alpha * (u.get(0) * v.get(1) + u.get(1) * v.get(0)) / SQRT_2;
+                a.vec[4] += alpha * (u.get(1) * v.get(2) + u.get(2) * v.get(1)) / SQRT_2;
+                a.vec[5] += alpha * (u.get(0) * v.get(2) + u.get(2) * v.get(0)) / SQRT_2;
+                if N > 6 {
+                    a.vec[6] += alpha * (u.get(0) * v.get(1) - u.get(1) * v.get(0)) / SQRT_2;
+                    a.vec[7] += alpha * (u.get(1) * v.get(2) - u.get(2) * v.get(1)) / SQRT_2;
+                    a.vec[8] += alpha * (u.get(0) * v.get(2) - u.get(2) * v.get(0)) / SQRT_2;
+                }
             }
         }
-    } else {
-        if N == 4 {
-            a.vec[0] = alpha * u.get(0) * v.get(0);
-            a.vec[1] = alpha * u.get(1) * v.get(1);
-            a.vec[2] = 0.0;
-            a.vec[3] = alpha * (u.get(0) * v.get(1) + u.get(1) * v.get(0)) / SQRT_2;
-        } else {
-            a.vec[0] = alpha * u.get(0) * v.get(0);
-            a.vec[1] = alpha * u.get(1) * v.get(1);
-            a.vec[2] = alpha * u.get(2) * v.get(2);
-            a.vec[3] = alpha * (u.get(0) * v.get(1) + u.get(1) * v.get(0)) / SQRT_2;
-            a.vec[4] = alpha * (u.get(1) * v.get(2) + u.get(2) * v.get(1)) / SQRT_2;
-            a.vec[5] = alpha * (u.get(0) * v.get(2) + u.get(2) * v.get(0)) / SQRT_2;
-            if N > 6 {
-                a.vec[6] = alpha * (u.get(0) * v.get(1) - u.get(1) * v.get(0)) / SQRT_2;
-                a.vec[7] = alpha * (u.get(1) * v.get(2) - u.get(2) * v.get(1)) / SQRT_2;
-                a.vec[8] = alpha * (u.get(0) * v.get(2) - u.get(2) * v.get(0)) / SQRT_2;
+        TensorOp::Set => {
+            if N == 4 {
+                a.vec[0] = alpha * u.get(0) * v.get(0);
+                a.vec[1] = alpha * u.get(1) * v.get(1);
+                a.vec[2] = alpha * u.get(2) * v.get(2);
+                a.vec[3] = alpha * (u.get(0) * v.get(1) + u.get(1) * v.get(0)) / SQRT_2;
+            } else {
+                a.vec[0] = alpha * u.get(0) * v.get(0);
+                a.vec[1] = alpha * u.get(1) * v.get(1);
+                a.vec[2] = alpha * u.get(2) * v.get(2);
+                a.vec[3] = alpha * (u.get(0) * v.get(1) + u.get(1) * v.get(0)) / SQRT_2;
+                a.vec[4] = alpha * (u.get(1) * v.get(2) + u.get(2) * v.get(1)) / SQRT_2;
+                a.vec[5] = alpha * (u.get(0) * v.get(2) + u.get(2) * v.get(0)) / SQRT_2;
+                if N > 6 {
+                    a.vec[6] = alpha * (u.get(0) * v.get(1) - u.get(1) * v.get(0)) / SQRT_2;
+                    a.vec[7] = alpha * (u.get(1) * v.get(2) - u.get(2) * v.get(1)) / SQRT_2;
+                    a.vec[8] = alpha * (u.get(0) * v.get(2) - u.get(2) * v.get(0)) / SQRT_2;
+                }
             }
         }
     }
@@ -394,7 +403,7 @@ pub fn t1_dyad_t1<const N: usize>(a: &mut Tensor2<N>, op: u8, alpha: f64, u: &Te
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SET, Tensor1, t2_approx_eq};
+    use crate::{ADD, SET, Tensor1, t2_approx_eq};
     use russell_lab::{approx_eq, mat_approx_eq};
 
     #[test]
@@ -638,7 +647,7 @@ mod tests {
         // symmetric
         let u = Tensor1::from(&[-2.0, -3.0, -4.0]);
         let v = Tensor1::from(&[4.0, 3.0, 2.0]);
-        let mut tt = Tensor2::<4>::new();
+        let mut tt = Tensor2::<6>::new();
         assert_eq!(
             t1_dyad_t1(&mut tt, SET, 1.0, &u, &v).err(),
             Some("dyadic product between u and v does not generate a symmetric tensor")
@@ -697,6 +706,14 @@ mod tests {
         t1_dyad_t1(&mut tt, SET, 2.0, &u, &v).unwrap();
         let correct = &[-8.0, -18.0, 0.0, -12.0 * SQRT_2];
         t2_approx_eq(&tt, &tensor2_from_kelvin(correct), 1e-14);
+
+        // symmetric generalized plane: out-of-plane normal dyad e2 ⊗ e2
+        let e2 = Tensor1::from(&[0.0, 0.0, 1.0]);
+        let mut tt = Tensor2::<4>::new();
+        t1_dyad_t1(&mut tt, SET, 3.0, &e2, &e2).unwrap();
+        t2_approx_eq(&tt, &tensor2_from_kelvin(&[0.0, 0.0, 3.0, 0.0]), 1e-14);
+        t1_dyad_t1(&mut tt, ADD, 2.0, &e2, &e2).unwrap();
+        t2_approx_eq(&tt, &tensor2_from_kelvin(&[0.0, 0.0, 5.0, 0.0]), 1e-14);
     }
 
     #[test]

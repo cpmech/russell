@@ -10,7 +10,7 @@ use crate::{StrError, deriv1_central5};
 /// dx │x=at_x
 /// ```
 ///
-/// The numerical derivative is computed using a using central differences with 5 points
+/// The numerical derivative is computed using central differences with 5 points
 ///
 /// # Panics
 ///

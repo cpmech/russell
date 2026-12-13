@@ -29,7 +29,7 @@ fn test_newton_problems_ok_1() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -127,7 +127,7 @@ fn test_newton_problems_ok_2() {
     assert_eq!(stats.n_function, n_iter);
     assert_eq!(stats.n_jacobian, n_jac + 1);
     assert_eq!(stats.n_factor, n_jac + 1);
-    assert_eq!(stats.n_lin_sol, n_jac);
+    assert_eq!(stats.n_lin_sol, n_jac + 1);
     assert_eq!(stats.n_steps, 1);
     assert_eq!(stats.n_accepted, 1);
     assert_eq!(stats.n_rejected, 0);
@@ -179,7 +179,7 @@ fn test_two_eq_nr_prob_1_singular() {
 
 #[cfg(feature = "mumps")]
 #[test]
-fn _test_two_eq_nr_prob_1_singular_mumps() {
+fn test_two_eq_nr_prob_1_singular_mumps() {
     // problem
     let (system, mut u, _, mut args) = Samples::two_eq_nr_prob_1();
 

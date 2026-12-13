@@ -38,22 +38,11 @@ use crate::Complex64;
 /// assert_eq!(math::i_pow_n(-3), cpx!( 0.0,  1.0));
 /// ```
 pub fn i_pow_n(n: i32) -> Complex64 {
-    if n == 0 {
-        Complex64::new(1.0, 0.0)
-    } else if n > 0 {
-        match n % 4 {
-            1 => Complex64::new(0.0, 1.0),  //  i
-            2 => Complex64::new(-1.0, 0.0), // -1
-            3 => Complex64::new(0.0, -1.0), // -i
-            _ => Complex64::new(1.0, 0.0),  //  1
-        }
-    } else {
-        match (-n) % 4 {
-            1 => Complex64::new(0.0, -1.0), // -i
-            2 => Complex64::new(-1.0, 0.0), // -1
-            3 => Complex64::new(0.0, 1.0),  //  i
-            _ => Complex64::new(1.0, 0.0),  //  1
-        }
+    match n.rem_euclid(4) {
+        1 => Complex64::new(0.0, 1.0),  //  i
+        2 => Complex64::new(-1.0, 0.0), // -1
+        3 => Complex64::new(0.0, -1.0), // -i
+        _ => Complex64::new(1.0, 0.0),  //  1
     }
 }
 
@@ -75,13 +64,13 @@ pub fn i_pow_n(n: i32) -> Complex64 {
 /// (x⋅i)⁹ = x⁹⋅i   (x⋅i)¹⁰ = -x¹⁰   (x⋅i)¹¹ = -x¹¹⋅i   (x⋅i)¹² = x¹²
 /// ```
 ///
-/// Some results with negative n (even n yields the same results as above; odd n yields the negative of the above results):
+/// Some results with negative n (even n yields the same sign as above; odd n yields the opposite sign):
 ///
 /// ```text
-///             odd              even                odd             even
-/// (x⋅i)⁻¹ = -x¹⋅i   (x⋅i)⁻²  = -x²    (x⋅i)⁻³  = x³ ⋅i   (x⋅i)⁻⁴  =  x⁴
-/// (x⋅i)⁻⁵ = -x⁵⋅i   (x⋅i)⁻⁶  = -x⁶    (x⋅i)⁻⁷  = x⁷ ⋅i   (x⋅i)⁻⁸  =  x⁸
-/// (x⋅i)⁻⁹ = -x⁹⋅i   (x⋅i)⁻¹⁰ = -x¹⁰   (x⋅i)⁻¹¹ = x¹¹⋅i   (x⋅i)⁻¹² = x¹²
+///              odd               even                 odd              even
+/// (x⋅i)⁻¹ = -x⁻¹⋅i   (x⋅i)⁻²  = -x⁻²    (x⋅i)⁻³  = x⁻³ ⋅i   (x⋅i)⁻⁴  =  x⁻⁴
+/// (x⋅i)⁻⁵ = -x⁻⁵⋅i   (x⋅i)⁻⁶  = -x⁻⁶    (x⋅i)⁻⁷  = x⁻⁷ ⋅i   (x⋅i)⁻⁸  =  x⁻⁸
+/// (x⋅i)⁻⁹ = -x⁻⁹⋅i   (x⋅i)⁻¹⁰ = -x⁻¹⁰   (x⋅i)⁻¹¹ = x⁻¹¹⋅i   (x⋅i)⁻¹² =  x⁻¹²
 /// ```
 ///
 /// # Examples
@@ -97,20 +86,12 @@ pub fn i_pow_n(n: i32) -> Complex64 {
 pub fn x_times_i_pow_n(x: f64, n: i32) -> Complex64 {
     if n == 0 {
         Complex64::new(1.0, 0.0)
-    } else if n > 0 {
+    } else {
         let xn = f64::powi(x, n);
-        match n % 4 {
+        match n.rem_euclid(4) {
             1 => Complex64::new(0.0, xn),  //  i⋅xn
             2 => Complex64::new(-xn, 0.0), // -1⋅xn
             3 => Complex64::new(0.0, -xn), // -i⋅xn
-            _ => Complex64::new(xn, 0.0),  //  1⋅xn
-        }
-    } else {
-        let xn = f64::powi(x, n);
-        match (-n) % 4 {
-            1 => Complex64::new(0.0, -xn), // -i⋅xn
-            2 => Complex64::new(-xn, 0.0), // -1⋅xn
-            3 => Complex64::new(0.0, xn),  //  i⋅xn
             _ => Complex64::new(xn, 0.0),  //  1⋅xn
         }
     }
@@ -133,6 +114,10 @@ mod tests {
             assert_eq!(i_pow_n(n), i.powi(n));
             n += 1;
         }
+        assert_eq!(i_pow_n(i32::MIN), Complex64::new(1.0, 0.0));
+        assert_eq!(i_pow_n(i32::MIN + 1), Complex64::new(0.0, 1.0));
+        assert_eq!(i_pow_n(i32::MIN + 2), Complex64::new(-1.0, 0.0));
+        assert_eq!(i_pow_n(i32::MIN + 3), Complex64::new(0.0, -1.0));
     }
 
     #[test]
@@ -145,6 +130,8 @@ mod tests {
             assert_eq!(x_times_i_pow_n(x, n), x.powi(n) * i.powi(n));
             n += 1;
         }
+        assert_eq!(x_times_i_pow_n(1.0, i32::MIN), Complex64::new(1.0, 0.0));
+        assert_eq!(x_times_i_pow_n(1.0, i32::MIN + 1), Complex64::new(0.0, 1.0));
     }
 
     /*

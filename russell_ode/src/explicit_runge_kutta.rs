@@ -73,6 +73,9 @@ pub(crate) struct ExplicitRungeKutta<'a, A> {
 
     /// Handles the dense output
     dense_out: Option<ErkDenseOut>,
+
+    /// Indicates that k[0] already holds f(x, y) from the previous accepted step (e.g., DoPri8 k13)
+    has_cached_k0: bool,
 }
 
 impl<'a, A> ExplicitRungeKutta<'a, A> {
@@ -143,6 +146,7 @@ impl<'a, A> ExplicitRungeKutta<'a, A> {
             k: vec![Vector::new(ndim); nstage],
             w: Vector::new(ndim),
             dense_out: None,
+            has_cached_k0: false,
         })
     }
 }
@@ -161,10 +165,11 @@ impl<'a, A> OdeSolverTrait<A> for ExplicitRungeKutta<'a, A> {
         let v = &mut self.v;
 
         // compute k0 (otherwise, use k0 saved in accept)
-        if (work.stats.n_accepted == 0 || !self.info.first_step_same_as_last) && !work.follows_reject_step {
+        if !self.has_cached_k0 && (work.stats.n_accepted == 0 || !self.info.first_step_same_as_last) && !work.follows_reject_step {
             work.stats.n_function += 1;
             (self.system.function)(&mut k[0], x, y, args)?; // k0 := f(x0, y0)
         }
+        self.has_cached_k0 = false;
 
         // compute ki
         for i in 1..self.nstage {
@@ -242,6 +247,10 @@ impl<'a, A> OdeSolverTrait<A> for ExplicitRungeKutta<'a, A> {
         // save data for dense output
         if let Some(out) = self.dense_out.as_mut() {
             work.stats.n_function += out.update(&self.system, *x, y, h, &self.w, &self.k, args)?;
+            if self.params.method == Method::DoPri8 {
+                vec_copy(&mut self.k[0], out.k13()).unwrap(); // k0 := k13 = f(x + h, w) for next step
+                self.has_cached_k0 = true;
+            }
         }
 
         // update x and y
@@ -285,13 +294,18 @@ impl<'a, A> OdeSolverTrait<A> for ExplicitRungeKutta<'a, A> {
                 }
                 detect_stiffness(work, *x - h, &self.params)?;
             } else if self.params.method == Method::DoPri8 {
-                const NEW: usize = 10; // to use k[NEW] as a temporary workspace
-                work.stats.n_function += 1;
-                (self.system.function)(&mut self.k[NEW], *x, y, args)?; // line 663 of dop853.f
+                let k_new = if self.has_cached_k0 {
+                    &self.k[0]
+                } else {
+                    const NEW: usize = 10; // to use k[NEW] as a temporary workspace
+                    work.stats.n_function += 1;
+                    (self.system.function)(&mut self.k[NEW], *x, y, args)?; // line 663 of dop853.f
+                    &self.k[NEW]
+                };
                 let mut num = 0.0;
                 let mut den = 0.0;
                 for m in 0..self.system.ndim {
-                    let delta_k = self.k[NEW][m] - self.k[11][m]; // line 670 of dop843.f
+                    let delta_k = k_new[m] - self.k[11][m]; // line 670 of dop853.f
                     let delta_v = y[m] - self.v[11][m];
                     num += delta_k * delta_k;
                     den += delta_v * delta_v;
@@ -349,9 +363,18 @@ impl<'a, A> OdeSolverTrait<A> for ExplicitRungeKutta<'a, A> {
         }
     }
 
+    /// Resets the internal state of the solver before a new solve call
+    fn reset(&mut self) {
+        self.has_cached_k0 = false;
+    }
+
     /// Update the parameters (e.g., for sensitive analyses)
-    fn update_params(&mut self, params: Params) {
+    fn update_params(&mut self, params: Params) -> Result<(), StrError> {
+        self.lund_factor = 1.0 / ((self.info.order_of_estimator + 1) as f64) - params.erk.lund_beta * params.erk.lund_m;
+        self.d_min = 1.0 / params.step.m_min;
+        self.d_max = 1.0 / params.step.m_max;
         self.params = params;
+        Ok(())
     }
 }
 
@@ -713,6 +736,8 @@ mod tests {
                 Err("f: count = 6 (dense output)")
             } else if args.count_f == 8 {
                 Err("f: count = 8 (dense output)")
+            } else if args.count_f == 10 {
+                Err("f: count = 10 (dense output)")
             } else {
                 Ok(())
             }
@@ -754,8 +779,20 @@ mod tests {
             solver.accept(&mut work, &mut x, &mut y, h, &mut args).err(),
             Some("f: count = 8 (dense output)")
         );
+        assert_eq!(
+            solver.accept(&mut work, &mut x, &mut y, h, &mut args).err(),
+            Some("f: count = 10 (dense output)")
+        );
 
-        solver.update_params(params);
+        let mut new_params = params;
+        new_params.step.m_min = 0.25;
+        new_params.step.m_max = 4.0;
+        new_params.erk.lund_beta = 0.05;
+        new_params.erk.lund_m = 0.5;
+        solver.update_params(new_params).unwrap();
+        approx_eq(solver.d_min, 4.0, 1e-15);
+        approx_eq(solver.d_max, 0.25, 1e-15);
+        approx_eq(solver.lund_factor, 1.0 / 8.0 - 0.025, 1e-15);
     }
 
     #[test]

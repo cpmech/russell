@@ -3,9 +3,6 @@ use super::{Config, DeltaLambda, IniDir, Method, SolverTrait, Stop, System};
 use crate::StrError;
 use russell_lab::{Vector, vec_all_finite};
 
-/// Default number of equal steps for generating evenly spaced solution points
-pub const N_EQUAL_STEPS: usize = 10;
-
 /// Solver for parameterized nonlinear systems using Numerical Continuation
 ///
 /// This is the main entry point of the crate. Given a [`System`] and a [`Config`],
@@ -97,7 +94,7 @@ impl<'a, A> Solver<'a, A> {
     /// * `args` -- extra arguments to be passed to the system functions
     /// * `(u, l)` -- the initial state `(u₀, λ₀)` with a non-singular `Gu₀ = ∂G/∂u|₀` (Jacobian) matrix.
     ///   The state will be updated with the new solution (u, λ) until a stop criterion is reached.
-    /// * `dir` -- the direction to follow on the solution branch (pseudo-arclength method).
+    /// * `dir` -- the initial direction along the solution branch (sign of `dλ/ds₀` in Arclength or sign of `Δλ` in Natural)
     /// * `stop` -- stop criterion (e.g, either a final λ value or a number of steps)
     /// * `ddl` -- specifies how Δλ is adjusted
     /// * `output` -- output object to write results files, record the results, or execute a callback function
@@ -168,7 +165,7 @@ impl<'a, A> Solver<'a, A> {
 
         // perform initialization (compute the actual initial stepsize and tangent vector)
         self.actual.initialize(&mut self.work, ddl_ini, u, *l, dir, args)?;
-        if self.work.h > self.config.h_max {
+        if ddl.auto && self.work.h > self.config.h_max {
             self.work.h = self.config.h_max;
         }
         self.work.stats.h_next = self.work.h;
@@ -177,6 +174,7 @@ impl<'a, A> Solver<'a, A> {
         if let Some(out) = output.as_deref_mut() {
             let stop_gracefully = out.execute(&self.work, u, *l, self.work.h, args)?;
             if stop_gracefully {
+                self.work.stats.stop_sw_total();
                 return Ok(Status::Success);
             }
         }
@@ -229,24 +227,6 @@ impl<'a, A> Solver<'a, A> {
                 self.work.stats.n_accepted += 1;
                 let rdiff = self.actual.accept(&mut self.work, u, l, args)?;
                 let h_used = self.work.h;
-
-                // update the stepsize if a list is given
-                if i + 1 < ddl.list.len() {
-                    let ddl_next = ddl.list[i + 1];
-                    if ddl_next <= CONFIG_H_MIN {
-                        return Err("requirement: ddl > 1e-10");
-                    }
-                    self.work.h = match self.config.method {
-                        Method::Arclength => {
-                            let den = f64::abs(self.work.dlds);
-                            if den < CONFIG_H_MIN {
-                                return Err("dλ/ds is too small to calculate the stepsize");
-                            }
-                            ddl_next / den
-                        }
-                        Method::Natural => ddl_next,
-                    };
-                }
                 let h_next = self.work.h;
                 self.work.stats.h_accepted = h_used;
                 self.work.stats.h_next = h_next;
@@ -282,6 +262,31 @@ impl<'a, A> Solver<'a, A> {
                 if stop.now(i, u, *l) {
                     stop_reached = true;
                     break;
+                }
+
+                // update the stepsize if a list is given and another step will be taken
+                if i + 1 < ddl.list.len() {
+                    let ddl_next = ddl.list[i + 1];
+                    if !ddl_next.is_finite() || ddl_next <= CONFIG_H_MIN {
+                        return Err("requirement: ddl > 1e-10");
+                    }
+                    self.work.h = match self.config.method {
+                        Method::Arclength => {
+                            let den = f64::abs(self.work.dlds);
+                            if !den.is_finite() || den < CONFIG_H_MIN {
+                                return Err("dλ/ds is too small to calculate the stepsize");
+                            }
+                            ddl_next / den
+                        }
+                        Method::Natural => ddl_next,
+                    };
+                    self.work.stats.h_next = self.work.h;
+                    self.work.stats.step_h_next = self.work.h;
+                    if let Some(summaries) = &mut self.work.stats.step_summaries {
+                        if let Some(last) = summaries.last_mut() {
+                            last.h_next = self.work.h;
+                        }
+                    }
                 }
             }
         } else {
@@ -350,25 +355,6 @@ impl<'a, A> Solver<'a, A> {
                         break;
                     }
 
-                    // handle continued rejections
-                    if self.work.n_continued_rejection >= self.config.n_cont_rejection_max {
-                        status = Status::ContinuedRejection;
-                        self.work.stats.h_next = h_used;
-                        self.work.stats.record_step_attempt(StepSummary {
-                            step_index: self.work.stats.n_steps,
-                            accepted: false,
-                            status: attempt_status,
-                            h_used,
-                            h_next: h_used,
-                            rdiff: 0.0,
-                            n_iteration: n_iter,
-                            residual_0: res_0,
-                            residual_last: res_last,
-                            lambda: *l,
-                        });
-                        break;
-                    }
-
                     // set flags
                     self.work.stats.n_rejected += 1;
                     self.work.follows_rejection = true;
@@ -405,26 +391,6 @@ impl<'a, A> Solver<'a, A> {
                     // check for anomalies
                     vec_all_finite(u, self.config.verbose)?;
 
-                    // exit point: target u or λ reached
-                    if self.work.target_reached {
-                        self.work.stats.h_accepted = h_used;
-                        self.work.stats.h_next = h_used;
-                        self.work.stats.record_step_attempt(StepSummary {
-                            step_index: self.work.stats.n_steps,
-                            accepted: true,
-                            status: Status::Success,
-                            h_used,
-                            h_next: h_used,
-                            rdiff,
-                            n_iteration: n_iter,
-                            residual_0: res_0,
-                            residual_last: res_last,
-                            lambda: *l,
-                        });
-                        stop_reached = true;
-                        break;
-                    }
-
                     // adapt stepsize
                     let mut h_estimate = self.adapt_stepsize(rdiff);
                     if self.work.follows_failure || self.work.follows_rejection {
@@ -450,7 +416,6 @@ impl<'a, A> Solver<'a, A> {
 
                     // reset flags
                     self.work.n_continued_failure = 0;
-                    self.work.n_continued_rejection = 0;
                     self.work.follows_failure = false;
                     self.work.follows_rejection = false;
 
@@ -495,9 +460,9 @@ impl<'a, A> Solver<'a, A> {
             if let Some((l1, _)) = stop.lambda() {
                 if f64::abs(*l - l1) > CONFIG_H_MIN {
                     if let Some(polish_status) = self.actual.polish(&mut self.work, u, *l, stop, args)? {
+                        self.work.stats.n_steps += 1;
                         let (n_iter, res_0, res_last) = self.current_step_residuals();
                         if polish_status.success() {
-                            self.work.stats.n_steps += 1;
                             self.work.stats.n_accepted += 1;
                             let rdiff = self.actual.accept(&mut self.work, u, l, args)?;
                             let h_used = self.work.h;
@@ -519,12 +484,13 @@ impl<'a, A> Solver<'a, A> {
                             if let Some(out) = output {
                                 let _ = out.execute(&self.work, u, *l, h_used, args)?;
                             }
+                            self.work.stats.stop_sw_step();
                         } else {
                             let h_used = self.work.h;
                             self.work.stats.record_rejection_status(&polish_status);
                             self.work.stats.h_next = h_used;
                             self.work.stats.record_step_attempt(StepSummary {
-                                step_index: self.work.stats.n_steps + 1,
+                                step_index: self.work.stats.n_steps,
                                 accepted: false,
                                 status: polish_status.clone(),
                                 h_used,
@@ -535,6 +501,7 @@ impl<'a, A> Solver<'a, A> {
                                 residual_last: res_last,
                                 lambda: *l,
                             });
+                            self.work.stats.stop_sw_step();
                             status = polish_status;
                         }
                     }
@@ -558,16 +525,17 @@ impl<'a, A> Solver<'a, A> {
     /// Logs the header (method name and column headers)
     ///
     /// Writes the solver method name and column headers to the configured
-    /// log output (stdout or a log file). Only has an effect if
-    /// `Config.verbose_header_footer` is enabled.
+    /// log output (stdout or a log file). Only has an effect if logging is
+    /// enabled via [`Config::set_verbose_only`] or [`Config::set_log_file`].
     pub fn log_header(&mut self) {
         self.work.log.header();
     }
 
-    /// Logs the footer with statistics and final status
+    /// Logs the footer with statistics and [`Status::Success`]
     ///
-    /// Writes a summary of the solver statistics and the final status
-    /// to the configured log output (stdout or a log file).
+    /// Writes a summary of the solver statistics and [`Status::Success`]
+    /// to the configured log output (stdout or a log file). Only has an effect
+    /// if logging is enabled via [`Config::set_verbose_only`] or [`Config::set_log_file`].
     ///
     /// # Panics
     ///
@@ -779,20 +747,150 @@ mod tests {
             let n = calls.fetch_add(1, Ordering::SeqCst);
             Ok(n > 0) // false on the initial output, true after the first step
         });
+        assert_eq!(
+            solver
+                .solve(
+                    &mut args,
+                    &mut u,
+                    &mut l,
+                    IniDir::Pos,
+                    Stop::Steps(5),
+                    &DeltaLambda::constant(1.0),
+                    Some(&mut out),
+                )
+                .unwrap(),
+            Status::Success
+        );
+        assert_eq!(solver.get_stats().n_steps, 1);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn graceful_stop_records_output_and_stops_total_stopwatch() {
+        let (system, mut u, mut l, mut args) = Samples::simple_linear_problem(Sym::No);
+        let config = Config::new();
+        let mut solver = Solver::new(&config, system.clone()).unwrap();
+        let mut out = Output::new();
+        out.set_recording(true, &[0], &[]);
+        out.set_callback(|_stats, _u, _l, _h, _args| Ok(true));
         let status = solver
             .solve(
                 &mut args,
                 &mut u,
                 &mut l,
                 IniDir::Pos,
-                Stop::Steps(5),
-                &DeltaLambda::constant(1.0),
+                Stop::MaxLambda(1.0),
+                &DeltaLambda::constant(0.1),
                 Some(&mut out),
             )
             .unwrap();
         assert_eq!(status, Status::Success);
-        assert_eq!(solver.get_stats().n_steps, 1);
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(out.get_l_values().len(), 1);
+        assert!(solver.get_stats().nanos_total > 0);
+
+        // Stopping gracefully after step 1 must also record step 1.
+        let mut solver = Solver::new(&config, system).unwrap();
+        let mut u = Vector::from(&[0.0]);
+        let mut l = 0.0;
+        let calls = AtomicUsize::new(0);
+        let mut out = Output::new();
+        out.set_recording(true, &[0], &[]);
+        out.set_callback(|_stats, _u, _l, _h, _args| Ok(calls.fetch_add(1, Ordering::SeqCst) > 0));
+        let status = solver
+            .solve(
+                &mut args,
+                &mut u,
+                &mut l,
+                IniDir::Pos,
+                Stop::MaxLambda(1.0),
+                &DeltaLambda::constant(0.1),
+                Some(&mut out),
+            )
+            .unwrap();
+        assert_eq!(status, Status::Success);
+        assert_eq!(out.get_l_values().len(), 2);
+        approx_eq(out.get_l_values()[1], 0.1, 1e-14);
+    }
+
+    #[test]
+    fn fixed_and_list_steps_ignore_h_max_and_unused_trailing_list_entry() {
+        let (system, mut u, mut l, mut args) = Samples::simple_linear_problem(Sym::No);
+        let mut config = Config::new();
+        config.set_h_max(0.05);
+        let mut solver = Solver::new(&config, system.clone()).unwrap();
+        let status = solver
+            .solve(&mut args, &mut u, &mut l, IniDir::Pos, Stop::Steps(1), &DeltaLambda::constant(0.2), None)
+            .unwrap();
+        assert_eq!(status, Status::Success);
+        approx_eq(l, 0.2, 1e-14);
+
+        // Unused trailing bad list entry must not fail a run that already met Stop::Steps(1).
+        let mut solver = Solver::new(&config, system.clone()).unwrap();
+        let mut u = Vector::from(&[0.0]);
+        let mut l = 0.0;
+        let status = solver
+            .solve(
+                &mut args,
+                &mut u,
+                &mut l,
+                IniDir::Pos,
+                Stop::Steps(1),
+                &DeltaLambda::list(&[0.2, f64::NAN]),
+                None,
+            )
+            .unwrap();
+        assert_eq!(status, Status::Success);
+        approx_eq(l, 0.2, 1e-14);
+
+        // When another step IS required, a NaN list entry must be rejected.
+        let mut solver = Solver::new(&config, system).unwrap();
+        let mut u = Vector::from(&[0.0]);
+        let mut l = 0.0;
+        let err = solver
+            .solve(
+                &mut args,
+                &mut u,
+                &mut l,
+                IniDir::Pos,
+                Stop::Steps(2),
+                &DeltaLambda::list(&[0.2, f64::NAN]),
+                None,
+            )
+            .err();
+        assert_eq!(err, Some("requirement: ddl > 1e-10"));
+    }
+
+    #[test]
+    fn failed_polish_counts_step_and_stops_stopwatch() {
+        // Circle u² + λ² = 2, starting at (1, 1); list of 1 step lands short of 1.2, triggering polish,
+        // where n_iteration_max = 1 causes polish to fail with ReachedMaxIterations or LargeDelta.
+        let (system, mut u, mut l, mut args) = Samples::circle_ul(russell_lab::math::SQRT_2);
+        let mut config = Config::new();
+        config
+            .set_method(Method::Arclength)
+            .set_record_step_summary(true)
+            .set_delta_max_allowed_h(1.01);
+        let mut solver = Solver::new(&config, system).unwrap();
+        let status = solver
+            .solve(
+                &mut args,
+                &mut u,
+                &mut l,
+                IniDir::Pos,
+                Stop::MaxLambda(1.4),
+                &DeltaLambda::list(&[0.05]),
+                None,
+            )
+            .unwrap();
+        assert_eq!(status, Status::LargeDelta);
+        let stats = solver.get_stats();
+        assert_eq!(stats.n_accepted, 1);
+        assert_eq!(stats.n_steps, 2);
+        assert!(stats.nanos_step_max > 0);
+        let summaries = stats.step_summaries.as_ref().unwrap();
+        assert_eq!(summaries.len(), 2);
+        assert!(!summaries[1].accepted);
+        assert_eq!(summaries[1].step_index, 2);
     }
 
     /// A listed Δλ below the solver's minimum must be refused instead of producing a
@@ -830,7 +928,7 @@ mod tests {
         assert_eq!(stats.n_function, 7);
         assert_eq!(stats.n_jacobian, 7);
         assert_eq!(stats.n_factor, 7);
-        assert_eq!(stats.n_lin_sol, 6);
+        assert_eq!(stats.n_lin_sol, 7);
         assert_eq!(stats.n_steps, 1);
         assert_eq!(stats.n_accepted, 1);
         assert_eq!(stats.n_rejected, 0);
@@ -852,7 +950,7 @@ mod tests {
         assert_eq!(stats.n_function, 7);
         assert_eq!(stats.n_jacobian, 7);
         assert_eq!(stats.n_factor, 7);
-        assert_eq!(stats.n_lin_sol, 6);
+        assert_eq!(stats.n_lin_sol, 7);
         assert_eq!(stats.n_steps, 1);
         assert_eq!(stats.n_accepted, 1);
         assert_eq!(stats.n_rejected, 0);

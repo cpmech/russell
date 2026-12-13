@@ -5,7 +5,7 @@ use russell_lab::{Matrix, Vector, mat_inverse, vec_inner};
 ///
 /// # Definitions
 ///
-/// * Reference coordinates: `ξ = (r, s)`
+/// * Reference coordinates: `ξ = (r, s)` in 2D or `ξ = (r, s, t)` in 3D
 /// * Covariant base vectors: `gᵢ = ∂x/∂ξⁱ`
 /// * Contravariant base vectors: `gⁱ = ∂ξⁱ/∂x`
 /// * Covariant metric tensor: `gᵢⱼ = gᵢ ⋅ gⱼ`
@@ -26,31 +26,31 @@ pub struct Metrics {
 
     /// Covariant base vectors gᵢ
     ///
-    /// dim = 2
+    /// len = ndim, each with dim = ndim
     pub g_cov: Vec<Vector>,
 
     /// Contravariant base vectors gⁱ
     ///
-    /// dim = 2
+    /// len = ndim, each with dim = ndim
     pub g_ctr: Vec<Vector>,
 
     /// Matrix with the covariant metric tensor gᵢⱼ
     ///
-    /// dim = 2 x 2
+    /// dim = ndim x ndim
     pub g_mat: Matrix,
 
     /// Matrix with the contravariant metric tensor gⁱʲ
     ///
-    /// dim = 2 x 2
+    /// dim = ndim x ndim
     pub gg_mat: Matrix,
 
     /// Christoffel symbols of the second kind Γᵏᵢⱼ where the ij values equal the ji values
     ///
-    /// The values can be obtained by calling `gamma[k][i][j]`
+    /// The values can be accessed via `christoffel_second[k][i][j]`
     ///
     /// Only available if `homogeneous` is `false`
     ///
-    /// size = 2 x 2 x 2
+    /// size = ndim x ndim x ndim
     pub christoffel_second: Vec<Vec<Vec<f64>>>,
 
     /// Zero vector for internal algorithms
@@ -312,11 +312,11 @@ impl Metrics {
     /// Lᵏ = Γᵏᵢⱼ gⁱʲ
     /// ```
     ///
-    /// **Warning**: `homogeneous` must be true and `calculate()` must be called before using this method.
+    /// **Warning**: `homogeneous` must be `false` and `calculate_2d()` or `calculate_3d()` must be called before using this method.
     ///
     /// # Panics
     ///
-    /// A panic will occur if `homogeneous` is false and the Christoffel symbols have not been calculated.
+    /// A panic will occur if `homogeneous` is `true` because the Christoffel symbols have not been allocated or calculated.
     pub fn ell_coefficient_for_laplacian(&self, k: usize) -> f64 {
         let mut ell = 0.0;
         for i in 0..self.ndim {
@@ -736,9 +736,9 @@ mod tests {
         // θ(t) = (π / 4) (1 + t)
         // dρ/ds = (b - a) / 2
         // dθ/dt = π / 4
-        // dx/dr = [h / 2, 0.0, 0.0] = g₃
-        // dx/ds = dx/dρ dρ/ds = [0.0, cos(θ) dρ/ds, sin(θ) dρ/ds] = g₁
-        // dx/dt = dx/dθ dθ/dt = [0.0, -ρ sin(θ) dθ/dt, ρ cos(θ) dθ/dt] = g₂
+        // dx/dr = [h / 2, 0.0, 0.0] = g₁
+        // dx/ds = dx/dρ dρ/ds = [0.0, cos(θ) dρ/ds, sin(θ) dρ/ds] = g₂
+        // dx/dt = dx/dθ dθ/dt = [0.0, -ρ sin(θ) dθ/dt, ρ cos(θ) dθ/dt] = g₃
         let (a, b, h) = (1.0, 2.0, 3.0);
         let mut map = TransfiniteSamples::quarter_ring_3d(a, b, h);
         let mut x = Vector::new(3);

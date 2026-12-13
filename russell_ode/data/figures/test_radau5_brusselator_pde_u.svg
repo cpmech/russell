@@ -1,1224 +1,143 @@
-<?xml version="1.0" encoding="utf-8" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
-  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="522.258287pt" height="518.59116pt" viewBox="0 0 522.258287 518.59116" xmlns="http://www.w3.org/2000/svg" version="1.1">
- <metadata>
-  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-   <cc:Work>
-    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-09-24T09:29:34.335013</dc:date>
-    <dc:format>image/svg+xml</dc:format>
-    <dc:creator>
-     <cc:Agent>
-      <dc:title>Matplotlib v3.11.1, https://matplotlib.org/</dc:title>
-     </cc:Agent>
-    </dc:creator>
-   </cc:Work>
-  </rdf:RDF>
- </metadata>
- <defs>
-  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
- </defs>
- <g id="figure_1">
-  <g id="patch_1">
-   <path d="M 0 518.59116 
-L 522.258287 518.59116 
-L 522.258287 0 
-L 0 0 
-z
-" style="fill: #ffffff"/>
-  </g>
-  <g id="patch_2">
-   <path d="M 21.6 496.99116 
-L 481.873973 496.99116 
-L 481.873973 36.717187 
-L 21.6 36.717187 
-z
-" style="fill: #ffffff"/>
-  </g>
-  <g id="pane3d_1">
-   <g id="patch_3">
-    <path d="M 56.353859 383.502349 
-L 208.351357 256.095033 
-L 206.238446 72.350906 
-L 46.967084 188.579892 
-" style="fill: #f2f2f2; opacity: 0.5; stroke: #f2f2f2; stroke-linejoin: miter"/>
-   </g>
-  </g>
-  <g id="pane3d_2">
-   <g id="patch_4">
-    <path d="M 208.351357 256.095033 
-L 452.253107 326.987642 
-L 460.957101 136.91466 
-L 206.238446 72.350906 
-" style="fill: #e6e6e6; opacity: 0.5; stroke: #e6e6e6; stroke-linejoin: miter"/>
-   </g>
-  </g>
-  <g id="pane3d_3">
-   <g id="patch_5">
-    <path d="M 56.353859 383.502349 
-L 314.901628 467.94405 
-L 452.253107 326.987642 
-L 208.351357 256.095033 
-" style="fill: #ececec; opacity: 0.5; stroke: #ececec; stroke-linejoin: miter"/>
-   </g>
-  </g>
-  <g id="grid3d_1">
-   <g id="Line3DCollection_1">
-    <path d="M 72.012869 388.616582 
-L 223.184715 260.406504 
-L 221.698969 76.269698 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 115.495338 402.817956 
-L 264.332838 272.366639 
-L 264.607635 87.145794 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 159.774489 417.279526 
-L 306.172049 284.527646 
-L 308.268289 98.212497 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 204.872417 432.00851 
-L 348.719904 296.894628 
-L 352.700872 109.474862 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 250.812045 447.012392 
-L 391.994561 309.472862 
-L 397.92604 120.938124 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 297.617159 462.298942 
-L 436.014805 322.267809 
-L 443.965191 132.607707 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-   </g>
-  </g>
-  <g id="grid3d_2">
-   <g id="Line3DCollection_2">
-    <path d="M 57.981094 180.542369 
-L 66.827771 374.722908 
-L 324.405287 458.190957 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 87.535438 158.974955 
-L 94.960008 351.141909 
-L 349.902833 432.024203 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 116.164593 138.082702 
-L 122.249367 328.267428 
-L 374.596612 406.682311 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 143.911334 117.834394 
-L 148.73317 306.068179 
-L 398.524039 382.126884 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 170.815838 98.200712 
-L 174.446566 284.5147 
-L 421.720246 358.32187 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 196.915881 79.15409 
-L 199.422691 263.579217 
-L 444.218245 335.233388 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-   </g>
-  </g>
-  <g id="grid3d_3">
-   <g id="Line3DCollection_3">
-    <path d="M 452.678952 317.688282 
-L 208.247774 247.087246 
-L 55.895345 373.981008 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 454.212398 284.201749 
-L 207.874957 214.66608 
-L 54.243633 339.682129 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 455.770187 250.183614 
-L 207.496505 181.754923 
-L 52.564694 304.81789 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 457.352904 215.621116 
-L 207.11229 148.342581 
-L 50.857852 269.374195 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 458.961152 180.501083 
-L 206.722178 114.41752 
-L 49.122403 233.336478 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-    <path d="M 460.595554 144.809916 
-L 206.326035 79.967846 
-L 47.357623 196.68968 
-" style="fill: none; stroke: #b0b0b0; stroke-width: 0.8"/>
-   </g>
-  </g>
-  <g id="axis3d_1">
-   <g id="line2d_1">
-    <path d="M 56.353859 383.502349 
-L 314.901628 467.94405 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-   </g>
-   <g id="xtick_1">
-    <g id="line2d_2">
-     <path d="M 73.329265 387.500135 
-L 69.374428 390.854265 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_1">
-     <!-- 0.0 -->
-     <g transform="translate(56.544044 411.900352) scale(0.1 -0.1)">
-      <defs>
-       <path id="DejaVuSans-13" d="M 2034 4250 
-Q 1547 4250 1301 3770 
-Q 1056 3291 1056 2328 
-Q 1056 1369 1301 889 
-Q 1547 409 2034 409 
-Q 2525 409 2770 889 
-Q 3016 1369 3016 2328 
-Q 3016 3291 2770 3770 
-Q 2525 4250 2034 4250 
-z
-M 2034 4750 
-Q 2819 4750 3233 4129 
-Q 3647 3509 3647 2328 
-Q 3647 1150 3233 529 
-Q 2819 -91 2034 -91 
-Q 1250 -91 836 529 
-Q 422 1150 422 2328 
-Q 422 3509 836 4129 
-Q 1250 4750 2034 4750 
-z
-" transform="scale(0.015625)"/>
-       <path id="DejaVuSans-11" d="M 684 794 
-L 1344 794 
-L 1344 0 
-L 684 0 
-L 684 794 
-z
-" transform="scale(0.015625)"/>
-      </defs>
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_2">
-    <g id="line2d_3">
-     <path d="M 116.792363 401.681156 
-L 112.895673 405.096479 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_2">
-     <!-- 0.2 -->
-     <g transform="translate(100.05228 426.275181) scale(0.1 -0.1)">
-      <defs>
-       <path id="DejaVuSans-15" d="M 1228 531 
-L 3431 531 
-L 3431 0 
-L 469 0 
-L 469 531 
-Q 828 903 1448 1529 
-Q 2069 2156 2228 2338 
-Q 2531 2678 2651 2914 
-Q 2772 3150 2772 3378 
-Q 2772 3750 2511 3984 
-Q 2250 4219 1831 4219 
-Q 1534 4219 1204 4116 
-Q 875 4013 500 3803 
-L 500 4441 
-Q 881 4594 1212 4672 
-Q 1544 4750 1819 4750 
-Q 2544 4750 2975 4387 
-Q 3406 4025 3406 3419 
-Q 3406 3131 3298 2873 
-Q 3191 2616 2906 2266 
-Q 2828 2175 2409 1742 
-Q 1991 1309 1228 531 
-z
-" transform="scale(0.015625)"/>
-      </defs>
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-15" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_3">
-    <g id="line2d_4">
-     <path d="M 161.051208 416.12181 
-L 157.215471 419.600019 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_3">
-     <!-- 0.4 -->
-     <g transform="translate(144.35941 440.913959) scale(0.1 -0.1)">
-      <defs>
-       <path id="DejaVuSans-17" d="M 2419 4116 
-L 825 1625 
-L 2419 1625 
-L 2419 4116 
-z
-M 2253 4666 
-L 3047 4666 
-L 3047 1625 
-L 3713 1625 
-L 3713 1100 
-L 3047 1100 
-L 3047 0 
-L 2419 0 
-L 2419 1100 
-L 313 1100 
-L 313 1709 
-L 2253 4666 
-z
-" transform="scale(0.015625)"/>
-      </defs>
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-17" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_4">
-    <g id="line2d_5">
-     <path d="M 206.127855 430.829294 
-L 202.356003 434.372141 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_4">
-     <!-- 0.6 -->
-     <g transform="translate(189.487643 455.824023) scale(0.1 -0.1)">
-      <defs>
-       <path id="DejaVuSans-19" d="M 2113 2584 
-Q 1688 2584 1439 2293 
-Q 1191 2003 1191 1497 
-Q 1191 994 1439 701 
-Q 1688 409 2113 409 
-Q 2538 409 2786 701 
-Q 3034 994 3034 1497 
-Q 3034 2003 2786 2293 
-Q 2538 2584 2113 2584 
-z
-M 3366 4563 
-L 3366 3988 
-Q 3128 4100 2886 4159 
-Q 2644 4219 2406 4219 
-Q 1781 4219 1451 3797 
-Q 1122 3375 1075 2522 
-Q 1259 2794 1537 2939 
-Q 1816 3084 2150 3084 
-Q 2853 3084 3261 2657 
-Q 3669 2231 3669 1497 
-Q 3669 778 3244 343 
-Q 2819 -91 2113 -91 
-Q 1303 -91 875 529 
-Q 447 1150 447 2328 
-Q 447 3434 972 4092 
-Q 1497 4750 2381 4750 
-Q 2619 4750 2861 4703 
-Q 3103 4656 3366 4563 
-z
-" transform="scale(0.015625)"/>
-      </defs>
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-19" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_5">
-    <g id="line2d_6">
-     <path d="M 252.045182 445.811074 
-L 248.340281 449.420377 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_5">
-     <!-- 0.8 -->
-     <g transform="translate(235.460016 471.012986) scale(0.1 -0.1)">
-      <defs>
-       <path id="DejaVuSans-1b" d="M 2034 2216 
-Q 1584 2216 1326 1975 
-Q 1069 1734 1069 1313 
-Q 1069 891 1326 650 
-Q 1584 409 2034 409 
-Q 2484 409 2743 651 
-Q 3003 894 3003 1313 
-Q 3003 1734 2745 1975 
-Q 2488 2216 2034 2216 
-z
-M 1403 2484 
-Q 997 2584 770 2862 
-Q 544 3141 544 3541 
-Q 544 4100 942 4425 
-Q 1341 4750 2034 4750 
-Q 2731 4750 3128 4425 
-Q 3525 4100 3525 3541 
-Q 3525 3141 3298 2862 
-Q 3072 2584 2669 2484 
-Q 3125 2378 3379 2068 
-Q 3634 1759 3634 1313 
-Q 3634 634 3220 271 
-Q 2806 -91 2034 -91 
-Q 1263 -91 848 271 
-Q 434 634 434 1313 
-Q 434 1759 690 2068 
-Q 947 2378 1403 2484 
-z
-M 1172 3481 
-Q 1172 3119 1398 2916 
-Q 1625 2713 2034 2713 
-Q 2441 2713 2670 2916 
-Q 2900 3119 2900 3481 
-Q 2900 3844 2670 4047 
-Q 2441 4250 2034 4250 
-Q 1625 4250 1398 4047 
-Q 1172 3844 1172 3481 
-z
-" transform="scale(0.015625)"/>
-      </defs>
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-1b" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_6">
-    <g id="line2d_7">
-     <path d="M 298.826929 461.074894 
-L 295.192183 464.75254 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_6">
-     <!-- 1.0 -->
-     <g transform="translate(282.300438 486.488747) scale(0.1 -0.1)">
-      <defs>
-       <path id="DejaVuSans-14" d="M 794 531 
-L 1825 531 
-L 1825 4091 
-L 703 3866 
-L 703 4441 
-L 1819 4666 
-L 2450 4666 
-L 2450 531 
-L 3481 531 
-L 3481 0 
-L 794 0 
-L 794 531 
-z
-" transform="scale(0.015625)"/>
-      </defs>
-      <use xlink:href="#DejaVuSans-14"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="text_7">
-    <!-- x -->
-    <g transform="translate(163.025738 462.356682) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-5b" d="M 3513 3500 
-L 2247 1797 
-L 3578 0 
-L 2900 0 
-L 1881 1375 
-L 863 0 
-L 184 0 
-L 1544 1831 
-L 300 3500 
-L 978 3500 
-L 1906 2253 
-L 2834 3500 
-L 3513 3500 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#DejaVuSans-5b"/>
-    </g>
-   </g>
-  </g>
-  <g id="axis3d_2">
-   <g id="line2d_8">
-    <path d="M 452.253107 326.987642 
-L 314.901628 467.94405 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-   </g>
-   <g id="xtick_7">
-    <g id="line2d_9">
-     <path d="M 322.234673 457.48757 
-L 328.752127 459.599552 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_8">
-     <!-- 0.0 -->
-     <g transform="translate(329.331106 479.208516) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_8">
-    <g id="line2d_10">
-     <path d="M 347.756165 431.343158 
-L 354.201632 433.388025 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_9">
-     <!-- 0.2 -->
-     <g transform="translate(354.631046 452.81787) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-15" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_9">
-    <g id="line2d_11">
-     <path d="M 372.473469 406.022561 
-L 378.848214 408.003462 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_10">
-     <!-- 0.4 -->
-     <g transform="translate(379.13318 427.259423) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-17" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_10">
-    <g id="line2d_12">
-     <path d="M 396.424008 381.487446 
-L 402.729281 383.407336 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_11">
-     <!-- 0.6 -->
-     <g transform="translate(402.87466 402.494423) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-19" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_11">
-    <g id="line2d_13">
-     <path d="M 419.642914 357.70182 
-L 425.879952 359.563474 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_12">
-     <!-- 0.8 -->
-     <g transform="translate(425.890365 378.486487) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-1b" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_12">
-    <g id="line2d_14">
-     <path d="M 442.163209 334.631857 
-L 448.333232 336.437887 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_13">
-     <!-- 1.0 -->
-     <g transform="translate(448.213075 355.201422) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-14"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="text_14">
-    <!-- y -->
-    <g transform="translate(410.649501 424.903743) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-5c" d="M 2059 -325 
-Q 1816 -950 1584 -1140 
-Q 1353 -1331 966 -1331 
-L 506 -1331 
-L 506 -850 
-L 844 -850 
-Q 1081 -850 1212 -737 
-Q 1344 -625 1503 -206 
-L 1606 56 
-L 191 3500 
-L 800 3500 
-L 1894 763 
-L 2988 3500 
-L 3597 3500 
-L 2059 -325 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#DejaVuSans-5c"/>
-    </g>
-   </g>
-  </g>
-  <g id="axis3d_3">
-   <g id="line2d_15">
-    <path d="M 452.253107 326.987642 
-L 460.957101 136.91466 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-   </g>
-   <g id="xtick_13">
-    <g id="line2d_16">
-     <path d="M 450.627291 317.095684 
-L 456.787165 318.87489 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_15">
-     <!-- 0.5 -->
-     <g transform="translate(463.038375 322.688111) scale(0.1 -0.1)">
-      <defs>
-       <path id="DejaVuSans-18" d="M 691 4666 
-L 3169 4666 
-L 3169 4134 
-L 1269 4134 
-L 1269 2991 
-Q 1406 3038 1543 3061 
-Q 1681 3084 1819 3084 
-Q 2600 3084 3056 2656 
-Q 3513 2228 3513 1497 
-Q 3513 744 3044 326 
-Q 2575 -91 1722 -91 
-Q 1428 -91 1123 -41 
-Q 819 9 494 109 
-L 494 744 
-Q 775 591 1075 516 
-Q 1375 441 1709 441 
-Q 2250 441 2565 725 
-Q 2881 1009 2881 1497 
-Q 2881 1984 2565 2268 
-Q 2250 2553 1709 2553 
-Q 1456 2553 1204 2497 
-Q 953 2441 691 2322 
-L 691 4666 
-z
-" transform="scale(0.015625)"/>
-      </defs>
-      <use xlink:href="#DejaVuSans-13"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-18" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_14">
-    <g id="line2d_17">
-     <path d="M 452.143973 283.617878 
-L 458.354217 285.370894 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_16">
-     <!-- 1.0 -->
-     <g transform="translate(464.713079 289.239862) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-14"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_15">
-    <g id="line2d_18">
-     <path d="M 453.684722 249.608822 
-L 459.946166 251.334589 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_17">
-     <!-- 1.5 -->
-     <g transform="translate(466.414323 255.261556) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-14"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-18" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_16">
-    <g id="line2d_19">
-     <path d="M 455.250117 215.05577 
-L 461.56361 216.753187 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_18">
-     <!-- 2.0 -->
-     <g transform="translate(468.142741 220.740494) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-15"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_17">
-    <g id="line2d_20">
-     <path d="M 456.840754 179.945564 
-L 463.207167 181.613488 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_19">
-     <!-- 2.5 -->
-     <g transform="translate(469.898991 185.663565) scale(0.1 -0.1)">
-      <use xlink:href="#DejaVuSans-15"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-18" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="xtick_18">
-    <g id="line2d_21">
-     <path d="M 458.457247 144.264619 
-L 464.877474 145.901862 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: square"/>
-    </g>
-    <g id="text_20">
-     <!-- 3.0 -->
-     <g transform="translate(471.68375 150.017235) scale(0.1 -0.1)">
-      <defs>
-       <path id="DejaVuSans-16" d="M 2597 2516 
-Q 3050 2419 3304 2112 
-Q 3559 1806 3559 1356 
-Q 3559 666 3084 287 
-Q 2609 -91 1734 -91 
-Q 1441 -91 1130 -33 
-Q 819 25 488 141 
-L 488 750 
-Q 750 597 1062 519 
-Q 1375 441 1716 441 
-Q 2309 441 2620 675 
-Q 2931 909 2931 1356 
-Q 2931 1769 2642 2001 
-Q 2353 2234 1838 2234 
-L 1294 2234 
-L 1294 2753 
-L 1863 2753 
-Q 2328 2753 2575 2939 
-Q 2822 3125 2822 3475 
-Q 2822 3834 2567 4026 
-Q 2313 4219 1838 4219 
-Q 1578 4219 1281 4162 
-Q 984 4106 628 3988 
-L 628 4550 
-Q 988 4650 1302 4700 
-Q 1616 4750 1894 4750 
-Q 2613 4750 3031 4423 
-Q 3450 4097 3450 3541 
-Q 3450 3153 3228 2886 
-Q 3006 2619 2597 2516 
-z
-" transform="scale(0.015625)"/>
-      </defs>
-      <use xlink:href="#DejaVuSans-16"/>
-      <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
-      <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
-     </g>
-    </g>
-   </g>
-   <g id="text_21">
-    <!-- U -->
-    <g transform="translate(493.339537 231.206355) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-38" d="M 556 4666 
-L 1191 4666 
-L 1191 1831 
-Q 1191 1081 1462 751 
-Q 1734 422 2344 422 
-Q 2950 422 3222 751 
-Q 3494 1081 3494 1831 
-L 3494 4666 
-L 4128 4666 
-L 4128 1753 
-Q 4128 841 3676 375 
-Q 3225 -91 2344 -91 
-Q 1459 -91 1007 375 
-Q 556 841 556 1753 
-L 556 4666 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#DejaVuSans-38"/>
-    </g>
-   </g>
-  </g>
-  <g id="axes_1">
-   <g id="Line3DCollection_4">
-    <path d="M 82.276541 376.056893 
-L 99.62929 354.36604 
-L 116.721342 333.461994 
-L 133.535037 312.696583 
-L 150.079269 292.064891 
-L 166.362401 271.554747 
-L 182.392587 251.155563 
-L 198.177794 230.861099 
-L 213.723649 210.464 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 109.26619 384.151695 
-L 126.493902 362.035251 
-L 143.456497 340.565543 
-L 160.143611 319.160689 
-L 176.564844 297.811016 
-L 192.729368 276.501194 
-L 208.646149 255.218415 
-L 224.323908 233.951879 
-L 239.771345 212.749715 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 136.561644 392.063939 
-L 153.661765 369.404023 
-L 170.49342 347.170449 
-L 187.05412 324.875855 
-L 203.354672 302.499094 
-L 219.405616 280.015789 
-L 235.217339 257.405826 
-L 250.800001 234.647719 
-L 266.162635 212.215219 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 164.17877 400.013656 
-L 181.151369 376.767363 
-L 197.854798 353.688858 
-L 214.293681 330.387577 
-L 230.480467 306.821831 
-L 246.427582 282.949031 
-L 262.147438 258.733114 
-L 277.652368 234.13302 
-L 292.946168 210.169132 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 192.124306 407.992944 
-L 208.970175 384.109974 
-L 225.549609 360.089043 
-L 241.873583 335.636482 
-L 257.956905 310.675932 
-L 273.81475 285.131534 
-L 289.462572 258.936391 
-L 304.916109 232.014746 
-L 320.165591 206.101764 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 220.405443 415.996082 
-L 237.126306 391.418613 
-L 253.587965 366.339619 
-L 269.80705 340.558329 
-L 285.801912 313.941813 
-L 301.591945 286.35626 
-L 317.197377 257.678527 
-L 332.639428 227.772687 
-L 347.882147 199.325015 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 249.029758 424.016369 
-L 265.628512 398.677562 
-L 281.981181 372.402297 
-L 298.109586 345.072188 
-L 314.037593 316.46368 
-L 329.791325 286.344522 
-L 345.398818 254.492003 
-L 360.890321 220.667558 
-L 376.18425 188.848448 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 278.005295 432.040566 
-L 294.486355 405.859934 
-L 310.742255 378.216473 
-L 326.800074 349.053399 
-L 342.692533 318.002253 
-L 358.456931 284.664204 
-L 374.134562 248.641616 
-L 389.770905 209.522646 
-L 405.207725 173.088887 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 307.33597 440.453878 
-L 323.700932 413.540835 
-L 339.866871 384.7126 
-L 355.865149 353.936899 
-L 371.73908 320.690832 
-L 387.539529 284.390044 
-L 403.323963 244.436487 
-L 419.155981 200.226681 
-L 434.778024 159.308345 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 82.276541 376.056893 
-L 109.26619 384.151695 
-L 136.561644 392.063939 
-L 164.17877 400.013656 
-L 192.124306 407.992944 
-L 220.405443 415.996082 
-L 249.029758 424.016369 
-L 278.005295 432.040566 
-L 307.33597 440.453878 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 99.62929 354.36604 
-L 126.493902 362.035251 
-L 153.661765 369.404023 
-L 181.151369 376.767363 
-L 208.970175 384.109974 
-L 237.126306 391.418613 
-L 265.628512 398.677562 
-L 294.486355 405.859934 
-L 323.700932 413.540835 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 116.721342 333.461994 
-L 143.456497 340.565543 
-L 170.49342 347.170449 
-L 197.854798 353.688858 
-L 225.549609 360.089043 
-L 253.587965 366.339619 
-L 281.981181 372.402297 
-L 310.742255 378.216473 
-L 339.866871 384.7126 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 133.535037 312.696583 
-L 160.143611 319.160689 
-L 187.05412 324.875855 
-L 214.293681 330.387577 
-L 241.873583 335.636482 
-L 269.80705 340.558329 
-L 298.109586 345.072188 
-L 326.800074 349.053399 
-L 355.865149 353.936899 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 150.079269 292.064891 
-L 176.564844 297.811016 
-L 203.354672 302.499094 
-L 230.480467 306.821831 
-L 257.956905 310.675932 
-L 285.801912 313.941813 
-L 314.037593 316.46368 
-L 342.692533 318.002253 
-L 371.73908 320.690832 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 166.362401 271.554747 
-L 192.729368 276.501194 
-L 219.405616 280.015789 
-L 246.427582 282.949031 
-L 273.81475 285.131534 
-L 301.591945 286.35626 
-L 329.791325 286.344522 
-L 358.456931 284.664204 
-L 387.539529 284.390044 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 182.392587 251.155563 
-L 208.646149 255.218415 
-L 235.217339 257.405826 
-L 262.147438 258.733114 
-L 289.462572 258.936391 
-L 317.197377 257.678527 
-L 345.398818 254.492003 
-L 374.134562 248.641616 
-L 403.323963 244.436487 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 198.177794 230.861099 
-L 224.323908 233.951879 
-L 250.800001 234.647719 
-L 277.652368 234.13302 
-L 304.916109 232.014746 
-L 332.639428 227.772687 
-L 360.890321 220.667558 
-L 389.770905 209.522646 
-L 419.155981 200.226681 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-    <path d="M 213.723649 210.464 
-L 239.771345 212.749715 
-L 266.162635 212.215219 
-L 292.946168 210.169132 
-L 320.165591 206.101764 
-L 347.882147 199.325015 
-L 376.18425 188.848448 
-L 405.207725 173.088887 
-L 434.778024 159.308345 
-" clip-path="url(#p388b922562)" style="fill: none; stroke: #ff0000; stroke-width: 1.5"/>
-   </g>
-   <g id="text_22">
-    <!-- U @ t = 0.1 -->
-    <g transform="translate(216.796361 30.717187) scale(0.12 -0.12)">
-     <defs>
-      <path id="DejaVuSans-3" transform="scale(0.015625)"/>
-      <path id="DejaVuSans-23" d="M 2381 1678 
-Q 2381 1231 2603 976 
-Q 2825 722 3213 722 
-Q 3597 722 3817 978 
-Q 4038 1234 4038 1678 
-Q 4038 2116 3813 2373 
-Q 3588 2631 3206 2631 
-Q 2828 2631 2604 2375 
-Q 2381 2119 2381 1678 
-z
-M 4084 744 
-Q 3897 503 3655 389 
-Q 3413 275 3091 275 
-Q 2553 275 2217 664 
-Q 1881 1053 1881 1678 
-Q 1881 2303 2218 2693 
-Q 2556 3084 3091 3084 
-Q 3413 3084 3656 2967 
-Q 3900 2850 4084 2613 
-L 4084 3022 
-L 4531 3022 
-L 4531 722 
-Q 4988 791 5245 1139 
-Q 5503 1488 5503 2041 
-Q 5503 2375 5404 2669 
-Q 5306 2963 5106 3213 
-Q 4781 3622 4314 3839 
-Q 3847 4056 3297 4056 
-Q 2913 4056 2559 3954 
-Q 2206 3853 1906 3653 
-Q 1416 3334 1139 2817 
-Q 863 2300 863 1697 
-Q 863 1200 1042 765 
-Q 1222 331 1563 0 
-Q 1891 -325 2322 -495 
-Q 2753 -666 3244 -666 
-Q 3647 -666 4036 -530 
-Q 4425 -394 4750 -141 
-L 5031 -488 
-Q 4641 -791 4180 -952 
-Q 3719 -1113 3244 -1113 
-Q 2666 -1113 2153 -908 
-Q 1641 -703 1241 -313 
-Q 841 78 631 592 
-Q 422 1106 422 1697 
-Q 422 2266 634 2781 
-Q 847 3297 1241 3688 
-Q 1644 4084 2172 4295 
-Q 2700 4506 3291 4506 
-Q 3953 4506 4520 4234 
-Q 5088 3963 5472 3463 
-Q 5706 3156 5829 2797 
-Q 5953 2438 5953 2053 
-Q 5953 1231 5456 756 
-Q 4959 281 4084 263 
-L 4084 744 
-z
-" transform="scale(0.015625)"/>
-      <path id="DejaVuSans-57" d="M 1172 4494 
-L 1172 3500 
-L 2356 3500 
-L 2356 3053 
-L 1172 3053 
-L 1172 1153 
-Q 1172 725 1289 603 
-Q 1406 481 1766 481 
-L 2356 481 
-L 2356 0 
-L 1766 0 
-Q 1100 0 847 248 
-Q 594 497 594 1153 
-L 594 3053 
-L 172 3053 
-L 172 3500 
-L 594 3500 
-L 594 4494 
-L 1172 4494 
-z
-" transform="scale(0.015625)"/>
-      <path id="DejaVuSans-20" d="M 678 2906 
-L 4684 2906 
-L 4684 2381 
-L 678 2381 
-L 678 2906 
-z
-M 678 1631 
-L 4684 1631 
-L 4684 1100 
-L 678 1100 
-L 678 1631 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#DejaVuSans-38"/>
-     <use xlink:href="#DejaVuSans-3" transform="translate(73.1875 0)"/>
-     <use xlink:href="#DejaVuSans-23" transform="translate(104.96875 0)"/>
-     <use xlink:href="#DejaVuSans-3" transform="translate(204.96875 0)"/>
-     <use xlink:href="#DejaVuSans-57" transform="translate(236.75 0)"/>
-     <use xlink:href="#DejaVuSans-3" transform="translate(275.953125 0)"/>
-     <use xlink:href="#DejaVuSans-20" transform="translate(307.734375 0)"/>
-     <use xlink:href="#DejaVuSans-3" transform="translate(391.53125 0)"/>
-     <use xlink:href="#DejaVuSans-13" transform="translate(423.3125 0)"/>
-     <use xlink:href="#DejaVuSans-11" transform="translate(486.9375 0)"/>
-     <use xlink:href="#DejaVuSans-14" transform="translate(518.71875 0)"/>
-    </g>
-   </g>
-   <g id="Line3DCollection_5">
-    <path d="M 82.251886 375.468331 
-L 99.63949 354.637623 
-L 116.733888 333.838336 
-L 133.549937 313.206396 
-L 150.09604 292.72995 
-L 166.380356 272.397335 
-L 182.410829 252.198162 
-L 198.1952 232.124569 
-L 213.742778 212.349196 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 109.241093 383.44519 
-L 126.493964 362.037235 
-L 143.456339 340.55971 
-L 160.143434 319.153 
-L 176.564653 297.800982 
-L 192.729175 276.488475 
-L 208.645968 255.202655 
-L 224.323776 233.934799 
-L 239.771929 212.889484 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 136.543818 391.450458 
-L 153.661882 369.408701 
-L 170.49342 347.170447 
-L 187.054123 324.876025 
-L 203.354675 302.499316 
-L 219.405619 280.016069 
-L 235.217341 257.406042 
-L 250.800014 234.655753 
-L 266.163024 212.008651 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 164.167209 399.499568 
-L 181.151425 376.77043 
-L 197.854796 353.688761 
-L 214.293681 330.387577 
-L 230.480467 306.821828 
-L 246.427582 282.949024 
-L 262.147438 258.732817 
-L 277.652301 234.147795 
-L 292.951671 209.483505 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 192.117916 407.588956 
-L 208.970191 384.111355 
-L 225.549609 360.088978 
-L 241.873583 335.63648 
-L 257.956905 310.675927 
-L 273.81475 285.131523 
-L 289.462576 258.935876 
-L 304.915847 232.038943 
-L 320.184364 204.784835 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 220.402895 415.714275 
-L 237.126304 391.418123 
-L 253.587965 366.339589 
-L 269.80705 340.558322 
-L 285.801912 313.941794 
-L 301.591945 286.35622 
-L 317.197388 257.677687 
-L 332.638796 227.809448 
-L 347.926678 197.160728 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 249.029443 423.870394 
-L 265.628517 398.674829 
-L 281.981182 372.402033 
-L 298.109591 345.071735 
-L 314.037602 316.46299 
-L 329.791341 286.343569 
-L 345.398865 254.489692 
-L 360.889073 220.720293 
-L 376.273926 185.525388 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 278.005242 432.051455 
-L 294.48633 405.862766 
-L 310.742094 378.229276 
-L 326.799744 349.073598 
-L 342.69191 318.033535 
-L 358.455812 284.711954 
-L 374.13268 248.711632 
-L 389.765398 209.704839 
-L 405.368309 168.293963 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 307.338024 440.282112 
-L 323.709265 413.014021 
-L 339.883694 383.853049 
-L 355.896806 352.57374 
-L 371.79516 318.596527 
-L 387.634225 281.258268 
-L 403.477318 239.873313 
-L 419.390236 193.876629 
-L 435.389308 144.060521 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 82.251886 375.468331 
-L 109.241093 383.44519 
-L 136.543818 391.450458 
-L 164.167209 399.499568 
-L 192.117916 407.588956 
-L 220.402895 415.714275 
-L 249.029443 423.870394 
-L 278.005242 432.051455 
-L 307.338024 440.282112 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 99.63949 354.637623 
-L 126.493964 362.037235 
-L 153.661882 369.408701 
-L 181.151425 376.77043 
-L 208.970191 384.111355 
-L 237.126304 391.418123 
-L 265.628517 398.674829 
-L 294.48633 405.862766 
-L 323.709265 413.014021 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 116.733888 333.838336 
-L 143.456339 340.55971 
-L 170.49342 347.170447 
-L 197.854796 353.688761 
-L 225.549609 360.088978 
-L 253.587965 366.339589 
-L 281.981182 372.402033 
-L 310.742094 378.229276 
-L 339.883694 383.853049 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 133.549937 313.206396 
-L 160.143434 319.153 
-L 187.054123 324.876025 
-L 214.293681 330.387577 
-L 241.873583 335.63648 
-L 269.80705 340.558322 
-L 298.109591 345.071735 
-L 326.799744 349.073598 
-L 355.896806 352.57374 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 150.09604 292.72995 
-L 176.564653 297.800982 
-L 203.354675 302.499316 
-L 230.480467 306.821828 
-L 257.956905 310.675927 
-L 285.801912 313.941794 
-L 314.037602 316.46299 
-L 342.69191 318.033535 
-L 371.79516 318.596527 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 166.380356 272.397335 
-L 192.729175 276.488475 
-L 219.405619 280.016069 
-L 246.427582 282.949024 
-L 273.81475 285.131523 
-L 301.591945 286.35622 
-L 329.791341 286.343569 
-L 358.455812 284.711954 
-L 387.634225 281.258268 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 182.410829 252.198162 
-L 208.645968 255.202655 
-L 235.217341 257.406042 
-L 262.147438 258.732817 
-L 289.462576 258.935876 
-L 317.197388 257.677687 
-L 345.398865 254.489692 
-L 374.13268 248.711632 
-L 403.477318 239.873313 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 198.1952 232.124569 
-L 224.323776 233.934799 
-L 250.800014 234.655753 
-L 277.652301 234.147795 
-L 304.915847 232.038943 
-L 332.638796 227.809448 
-L 360.889073 220.720293 
-L 389.765398 209.704839 
-L 419.390236 193.876629 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-    <path d="M 213.742778 212.349196 
-L 239.771929 212.889484 
-L 266.163024 212.008651 
-L 292.951671 209.483505 
-L 320.184364 204.784835 
-L 347.926678 197.160728 
-L 376.273926 185.525388 
-L 405.368309 168.293963 
-L 435.389308 144.060521 
-" clip-path="url(#p388b922562)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #000000; stroke-width: 1.5"/>
-   </g>
-  </g>
- </g>
- <defs>
-  <clipPath id="p388b922562">
-   <rect x="21.6" y="36.717187" width="460.273973" height="460.273973"/>
-  </clipPath>
- </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+<text x="300" y="16.925" font-family="Libertinus Serif" font-size="11.5" fill="#000000" text-anchor="middle" dominant-baseline="auto">U @ t = 0.1</text>
+<polygon points="403.425,447.876 413.842,436.745 395.799,409.497 385.382,421.679" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="403.425,447.898 413.842,436.391 395.799,408.409 385.382,421.685" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="385.382,421.679 395.799,409.497 377.756,377.461 367.338,391.626" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="385.382,421.685 395.799,408.409 377.756,375.687 367.338,391.652" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="367.338,391.626 377.756,377.461 359.712,340.589 349.295,357.611" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="367.338,391.652 377.756,375.687 359.712,337.778 349.295,357.652" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="393.008,459.604 403.425,447.876 385.382,421.679 374.964,434.703" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="393.008,459.3 403.425,447.898 385.382,421.685 374.964,434.698" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="374.964,434.698 385.382,421.685 367.338,391.652 356.921,407.041" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="374.964,434.703 385.382,421.679 367.338,391.626 356.921,407.042" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="349.295,357.611 359.712,340.589 341.669,297.832 331.252,318.889" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="349.295,357.652 359.712,337.778 341.669,293.524 331.252,318.954" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="356.921,407.041 367.338,391.652 349.295,357.652 338.878,376.38" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="356.921,407.042 367.338,391.626 349.295,357.611 338.878,376.381" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="382.59,471.137 393.008,459.604 374.964,434.703 364.547,447.382" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="382.59,470.548 393.008,459.3 374.964,434.698 364.547,447.381" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="364.547,447.382 374.964,434.703 356.921,407.042 346.504,421.781" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="364.547,447.381 374.964,434.698 356.921,407.041 346.504,421.781" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="338.878,376.38 349.295,357.652 331.252,318.954 320.835,342.264" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="338.878,376.381 349.295,357.611 331.252,318.889 320.835,342.266" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="346.504,421.781 356.921,407.042 338.878,376.381 328.461,393.92" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="346.504,421.781 356.921,407.041 338.878,376.38 328.461,393.92" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="331.252,318.889 341.669,297.832 323.626,248.045 313.209,274.669" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="331.252,318.954 341.669,293.524 323.626,241.628 313.209,274.768" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="328.461,393.92 338.878,376.381 320.835,342.266 310.417,363.531" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="328.461,393.92 338.878,376.38 320.835,342.264 310.417,363.531" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="320.835,342.264 331.252,318.954 313.209,274.768 302.791,304.229" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="320.835,342.266 331.252,318.889 313.209,274.669 302.791,304.231" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="372.173,482.503 382.59,471.137 364.547,447.382 354.13,459.77" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="372.173,481.656 382.59,470.548 364.547,447.381 354.13,459.773" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="354.13,459.773 364.547,447.381 346.504,421.781 336.086,435.964" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="354.13,459.77 364.547,447.382 346.504,421.781 336.086,435.964" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="336.086,435.964 346.504,421.781 328.461,393.92 318.043,410.475" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="336.086,435.964 346.504,421.781 328.461,393.92 318.043,410.475" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="310.417,363.531 320.835,342.266 302.791,304.231 292.374,330.344" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="310.417,363.531 320.835,342.264 302.791,304.229 292.374,330.344" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="318.043,410.475 328.461,393.92 310.417,363.531 300,383.151" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="318.043,410.475 328.461,393.92 310.417,363.531 300,383.151" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="313.209,274.669 323.626,248.045 305.583,190.096 295.165,224.184" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="313.209,274.768 323.626,241.628 305.583,180.799 295.165,224.328" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="302.791,304.229 313.209,274.768 295.165,224.328 284.748,261.834" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="302.791,304.231 313.209,274.669 295.165,224.184 284.748,261.839" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="300,383.151 310.417,363.531 292.374,330.344 281.957,353.842" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="300,383.151 310.417,363.531 292.374,330.344 281.957,353.842" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="361.756,493.719 372.173,482.503 354.13,459.77 343.712,471.901" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="361.756,492.636 372.173,481.656 354.13,459.773 343.712,471.907" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="343.712,471.907 354.13,459.773 336.086,435.964 325.669,449.666" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="343.712,471.901 354.13,459.77 336.086,435.964 325.669,449.666" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="292.374,330.344 302.791,304.231 284.748,261.839 274.331,294.113" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="292.374,330.344 302.791,304.229 284.748,261.834 274.331,294.112" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="325.669,449.666 336.086,435.964 318.043,410.475 307.626,426.202" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="325.669,449.666 336.086,435.964 318.043,410.475 307.626,426.202" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="307.626,426.202 318.043,410.475 300,383.151 289.583,401.429" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="307.626,426.202 318.043,410.475 300,383.151 289.583,401.429" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="281.957,353.842 292.374,330.344 274.331,294.113 263.914,322.415" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="281.957,353.842 292.374,330.344 274.331,294.112 263.914,322.414" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="289.583,401.429 300,383.151 281.957,353.842 271.539,375.266" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="289.583,401.429 300,383.151 281.957,353.842 271.539,375.266" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="271.539,375.266 281.957,353.842 263.914,322.415 253.496,347.644" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="271.539,375.266 281.957,353.842 263.914,322.414 253.496,347.643" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="274.331,294.112 284.748,261.834 266.705,214.74 256.288,254.651" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="274.331,294.113 284.748,261.839 266.705,214.63 256.288,254.574" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="351.338,504.797 361.756,493.719 343.712,471.901 333.295,483.802" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="351.338,503.501 361.756,492.636 343.712,471.907 333.295,483.812" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="333.295,483.812 343.712,471.907 325.669,449.666 315.252,462.952" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="333.295,483.802 343.712,471.901 325.669,449.666 315.252,462.952" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="263.914,322.414 274.331,294.112 256.288,254.651 245.87,288.773" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="263.914,322.415 274.331,294.113 256.288,254.574 245.87,288.722" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="315.252,462.952 325.669,449.666 307.626,426.202 297.209,441.23" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="315.252,462.952 325.669,449.666 307.626,426.202 297.209,441.229" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="284.748,261.834 295.165,224.328 277.122,167.042 266.705,214.74" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="284.748,261.839 295.165,224.184 277.122,166.669 266.705,214.63" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="297.209,441.23 307.626,426.202 289.583,401.429 279.165,418.599" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="297.209,441.229 307.626,426.202 289.583,401.429 279.165,418.599" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="295.165,224.184 305.583,190.096 287.539,122.902 277.122,166.669" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="279.165,418.599 289.583,401.429 271.539,375.266 261.122,395.019" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="279.165,418.599 289.583,401.429 271.539,375.266 261.122,395.019" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="253.496,347.643 263.914,322.414 245.87,288.773 235.453,318.517" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="253.496,347.644 263.914,322.415 245.87,288.722 235.453,318.486" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="261.122,395.019 271.539,375.266 253.496,347.643 243.079,370.456" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="261.122,395.019 271.539,375.266 253.496,347.644 243.079,370.455" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="295.165,224.328 305.583,180.799 287.539,110.064 277.122,167.042" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="245.87,288.722 256.288,254.574 238.244,217.373 227.827,256.447" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="245.87,288.773 256.288,254.651 238.244,212.841 227.827,253.66" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="243.079,370.456 253.496,347.643 235.453,318.517 225.036,344.889" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="243.079,370.455 253.496,347.644 235.453,318.486 225.036,344.872" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="235.453,318.486 245.87,288.722 227.827,256.447 217.41,289.979" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="235.453,318.517 245.87,288.773 227.827,253.66 217.41,288.515" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="256.288,254.574 266.705,214.63 248.662,170.883 238.244,217.373" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="256.288,254.651 266.705,214.74 248.662,164.01 238.244,212.841" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="304.835,475.886 315.252,462.952 297.209,441.229 286.791,455.676" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="304.835,475.874 315.252,462.952 297.209,441.23 286.791,455.66" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="322.878,495.51 333.295,483.812 315.252,462.952 304.835,475.874" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="322.878,495.506 333.295,483.802 315.252,462.952 304.835,475.886" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="286.791,455.676 297.209,441.229 279.165,418.599 268.748,434.867" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="286.791,455.66 297.209,441.23 279.165,418.599 268.748,434.845" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="225.036,344.872 235.453,318.486 217.41,289.979 206.992,319.298" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="340.921,515.758 351.338,504.797 333.295,483.802 322.878,495.506" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="225.036,344.889 235.453,318.517 217.41,288.515 206.992,318.853" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="340.921,514.259 351.338,503.501 333.295,483.812 322.878,495.51" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="268.748,434.867 279.165,418.599 261.122,395.019 250.705,413.437" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="268.748,434.845 279.165,418.599 261.122,395.019 250.705,413.41" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="250.705,413.437 261.122,395.019 243.079,370.455 232.662,391.371" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="250.705,413.41 261.122,395.019 243.079,370.456 232.662,391.337" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="232.662,391.371 243.079,370.455 225.036,344.872 214.618,368.655" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="232.662,391.337 243.079,370.456 225.036,344.889 214.618,368.618" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="266.705,214.63 277.122,166.669 259.079,114.018 248.662,170.883" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="214.618,368.655 225.036,344.872 206.992,319.298 196.575,345.404" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="214.618,368.618 225.036,344.889 206.992,318.853 196.575,345.707" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="266.705,214.74 277.122,167.042 259.079,104.246 248.662,164.01" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="240.288,430.483 250.705,413.41 232.662,391.337 222.244,410.416" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="258.331,450.161 268.748,434.845 250.705,413.41 240.288,430.483" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="222.244,410.416 232.662,391.337 214.618,368.618 204.201,389.953" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="276.374,469.459 286.791,455.66 268.748,434.845 258.331,450.161" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="277.122,166.669 287.539,122.902 269.496,61.834 259.079,114.018" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="258.331,448.727 268.748,434.867 250.705,413.437 240.288,428.661" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="240.288,428.661 250.705,413.437 232.662,391.371 222.244,408.154" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="276.374,468.363 286.791,455.676 268.748,434.867 258.331,448.727" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="204.201,389.953 214.618,368.618 196.575,345.707 186.158,369.485" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="294.417,488.39 304.835,475.874 286.791,455.66 276.374,469.459" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="222.244,408.154 232.662,391.371 214.618,368.655 204.201,387.204" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="294.417,487.583 304.835,475.886 286.791,455.676 276.374,468.363" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="312.461,506.964 322.878,495.51 304.835,475.874 294.417,488.39" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="204.201,387.204 214.618,368.655 196.575,345.404 186.158,365.371" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="312.461,506.384 322.878,495.506 304.835,475.886 294.417,487.583" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="330.504,526.134 340.921,515.758 322.878,495.506 312.461,506.384" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="330.504,524.88 340.921,514.259 322.878,495.51 312.461,506.964" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="277.122,167.042 287.539,110.064 269.496,31.25 259.079,104.246" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<line x1="330.504" y1="586" x2="346.047" y2="572.539" stroke="#000000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="351.338,567.957 347.52,574.24 344.574,570.838" stroke="#000000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="#000000" />
+<line x1="330.504" y1="586" x2="301.143" y2="577.524" stroke="#000000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="294.417,575.583 301.767,575.362 300.519,579.686" stroke="#000000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="#000000" />
+<line x1="330.504" y1="586" x2="330.504" y2="556.914" stroke="#000000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<polygon points="330.504,549.914 332.754,556.914 328.254,556.914" stroke="#000000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="#000000" />
+<rect x="350.461" y="554.999" width="10.922" height="16.05" rx="2.5" ry="2.5" stroke="none" fill="#ffffff" fill-opacity="0.85" />
+<text x="355.922" y="566.983" font-family="Libertinus Serif" font-size="10.7" fill="#000000" text-anchor="middle" dominant-baseline="auto"><tspan font-style="italic">x</tspan></text>
+<rect x="280.696" y="564.303" width="11.564" height="16.05" rx="2.5" ry="2.5" stroke="none" fill="#ffffff" fill-opacity="0.85" />
+<text x="286.478" y="576.287" font-family="Libertinus Serif" font-size="10.7" fill="#000000" text-anchor="middle" dominant-baseline="auto"><tspan font-style="italic">y</tspan></text>
+<rect x="323.652" y="532.986" width="13.704" height="16.05" rx="2.5" ry="2.5" stroke="none" fill="#ffffff" fill-opacity="0.85" />
+<text x="330.504" y="544.97" font-family="Libertinus Serif" font-size="10.7" fill="#000000" text-anchor="middle" dominant-baseline="auto"><tspan font-style="italic">U</tspan></text>
 </svg>

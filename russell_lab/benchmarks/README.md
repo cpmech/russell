@@ -38,12 +38,12 @@ from 64 to 8192 — with threads pinned to one, because the native kernels are
 single-threaded.
 
 The `native` column of every group calls `algebra_linear` directly, so it is the
-control and cannot move between runs. The column beside it is the same operation
-through the crate's own entry point -- `base::blas_dispatch` for the BLAS groups,
-the public `russell_lab` call for the `lapack_*` groups -- which reaches the linked
-library when `open_blas` or `intel_mkl` is on and the Rust kernel when neither is.
-Read the control as "the machine did not change" and the other column as what the
-dispatch delivers.
+control and cannot move between runs. The column beside it is the external
+library's CBLAS entry point (`lib`) for the BLAS groups, or the public
+`russell_lab` call (`public`) for the `lapack_*` and `public_*` groups -- which
+reaches the linked library when `open_blas` or `intel_mkl` is on and the Rust
+kernel when neither is. Read the control as "the machine did not change" and the
+other column as what the library or dispatch delivers.
 
 ```text
 cargo bench --features bench --bench backends_benchmark

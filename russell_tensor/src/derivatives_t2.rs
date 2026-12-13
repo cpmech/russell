@@ -371,6 +371,10 @@ pub fn deriv1_invariant_q<const N: usize>(d1: &mut Tensor2<N>, a: &Tensor2<N>) -
 /// # Input
 ///
 /// * `a` -- symmetric tensor, i.e., N = 4 or N = 6.
+///
+/// # Panics
+///
+/// A panic will occur if `a` is not symmetric, i.e., `N = 9`.
 pub fn deriv1_invariant_lode<const N: usize>(d1: &mut Tensor2<N>, a: &Tensor2<N>) -> Option<f64> {
     assert!(N != 9, "the tensor must be symmetric with N = 4 or N = 6");
     let jj2 = a.invariant_jj2();
@@ -681,7 +685,7 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "the tensor must be symmetric with N = 4 or N = 6")]
-    fn deriv1_invariant_jj2_panics_on_on_gen() {
+    fn deriv1_invariant_jj2_panics_on_gen() {
         let mut d1_gen = Tensor2::<9>::new();
         let a_gen = Tensor2::<9>::new();
         deriv1_invariant_jj2(&mut d1_gen, &a_gen);
@@ -689,7 +693,7 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "the tensor must be symmetric with N = 4 or N = 6")]
-    fn deriv1_invariant_jj3_panics_on_non_gen() {
+    fn deriv1_invariant_jj3_panics_on_gen() {
         let mut d1_gen = Tensor2::<9>::new();
         let a_gen = Tensor2::<9>::new();
         deriv1_invariant_jj3(&mut d1_gen, &a_gen);
@@ -697,7 +701,7 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "the tensor must be symmetric with N = 4 or N = 6")]
-    fn deriv1_invariant_q_panics_on_non_gen() {
+    fn deriv1_invariant_q_panics_on_gen() {
         let mut d1_gen = Tensor2::<9>::new();
         let a_gen = Tensor2::<9>::new();
         deriv1_invariant_q(&mut d1_gen, &a_gen);
@@ -705,14 +709,15 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "the tensor must be symmetric with N = 4 or N = 6")]
-    fn deriv1_invariant_lode_panics_on_non_gen() {
+    fn deriv1_invariant_lode_panics_on_gen() {
         let mut d1_gen = Tensor2::<9>::new();
         let a_gen = Tensor2::<9>::new();
         deriv1_invariant_lode(&mut d1_gen, &a_gen);
     }
+
     #[test]
     #[should_panic(expected = "the tensor must be symmetric with N = 4 or N = 6")]
-    fn deriv1_invariant_d_panics_on_non_gen() {
+    fn deriv1_invariant_d_panics_on_gen() {
         let mut d1_gen = Tensor2::<9>::new();
         let a_gen = Tensor2::<9>::new();
         deriv1_invariant_d(&mut d1_gen, &a_gen);
@@ -720,7 +725,7 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "the tensor must be symmetric with N = 4 or N = 6")]
-    fn deriv1_invariant_p_panics_on_non_gen() {
+    fn deriv1_invariant_p_panics_on_gen() {
         let mut d1_gen = Tensor2::<9>::new();
         let a_gen = Tensor2::<9>::new();
         deriv1_invariant_p(&mut d1_gen, &a_gen);
@@ -728,7 +733,7 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "the tensor must be symmetric with N = 4 or N = 6")]
-    fn deriv1_invariant_r_panics_on_non_gen() {
+    fn deriv1_invariant_r_panics_on_gen() {
         let mut d1_gen = Tensor2::<9>::new();
         let a_gen = Tensor2::<9>::new();
         let _ = deriv1_invariant_r(&mut d1_gen, &a_gen);

@@ -17,7 +17,7 @@ sudo () {
 USE_INTEL_MKL=${1:-0}
 
 # Installation paths
-PREFIX="${PREFIX:-/usr/local}"
+PREFIX="${RUSSELL_LOCAL_PREFIX:-${PREFIX:-/usr/local}}"
 INCDIR="$PREFIX/include/mumps"
 LIBDIR="$PREFIX/lib/mumps"
 PDIR="$(pwd)/zscripts/makefiles-mumps"
@@ -32,7 +32,7 @@ if [ "${USE_INTEL_MKL}" = "1" ]; then
     set -u
     export | grep -i MKLROOT
 else
-    sudo apt-get install -y --no-install-recommends gfortran liblapacke-dev libopenblas-dev libomp-dev
+    sudo apt-get install -y --no-install-recommends clang gfortran liblapacke-dev libopenblas-dev libomp-dev
 fi
 
 # The MUMPS source is the thread-safe fork: every MUMPS call is dispatched to a

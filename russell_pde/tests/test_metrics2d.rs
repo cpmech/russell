@@ -39,19 +39,19 @@ fn test_metrics_2d() -> Result<(), StrError> {
     let xx = [[2.0, 1.0], [6.0, 3.0], [5.0, 7.0], [1.0, 4.0]];
 
     let boundary_functions: Vec<FnVec1Param1> = vec![
-        // B0(s) with s ϵ [-1,+1]
+        // B0(s) with s ∈ [-1,+1]
         Box::new(move |x, s| {
             map_fun(x, s, &xx[0], &xx[3], a);
         }),
-        // B1(s) with s ϵ [-1,+1]
+        // B1(s) with s ∈ [-1,+1]
         Box::new(move |x, s| {
             map_fun(x, s, &xx[1], &xx[2], a);
         }),
-        // B2(r) with r ϵ [-1,+1]
+        // B2(r) with r ∈ [-1,+1]
         Box::new(move |x, r| {
             map_fun(x, r, &xx[0], &xx[1], b);
         }),
-        // B3(r) with r ϵ [-1,+1]
+        // B3(r) with r ∈ [-1,+1]
         Box::new(move |x, r| {
             map_fun(x, r, &xx[3], &xx[2], b);
         }),

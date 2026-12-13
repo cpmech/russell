@@ -194,8 +194,6 @@ use std::fmt::{self, Write};
 #[derive(Clone, Debug)]
 pub struct Tensor3<const M: usize, const N: usize> {
     /// Holds the components in Kelvin-Mandel basis as matrix (stack).
-    ///
-    /// This array may use more data than necessary in symmetric cases
     pub(crate) mat: [[f64; N]; M],
 }
 
@@ -769,7 +767,7 @@ impl<const M: usize, const N: usize> Tensor3<M, N> {
     /// Calculates the Euclidean norm
     ///
     /// ```text
-    /// norm(H) = √(H:H)
+    /// norm(H) = √(Σᵢ Σⱼ Σₖ Hᵢⱼₖ²) = √(Σₘ Σₙ Hₘₙ²)
     /// ```
     ///
     /// The norm is computed with the Kelvin-Mandel components, which yields the
@@ -1107,8 +1105,9 @@ impl<const M: usize, const N: usize> Tensor3<M, N> {
     ///
     /// # Notes
     ///
-    /// 1. The tensor must be symmetric and (i,j) must correspond to the possible
-    ///    combination due to the space dimension, otherwise a panic may occur.
+    /// 1. The tensor must be minor-symmetric and the pairwise indices (`(i,j)` for Case A
+    ///    or `(j,k)` for Case B) must correspond to the represented components, otherwise a
+    ///    panic may occur.
     ///
     /// # Panics
     ///
@@ -1196,7 +1195,7 @@ impl<const M: usize, const N: usize> Tensor3<M, N> {
     ///
     ///     ee.set_tensor(1.0, &dd);
     ///
-    ///     mat_approx_eq(&dd.as_std_matrix(), data, 1e-14);
+    ///     mat_approx_eq(&ee.as_std_matrix(), data, 1e-14);
     ///     Ok(())
     /// }
     /// ```

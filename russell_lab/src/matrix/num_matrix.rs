@@ -35,9 +35,10 @@ use std::path::Path;
 /// allocation and copies, including transposing matrices. Moreover, the row-major
 /// versions of some BLAS/LAPACK libraries produce incorrect results (notably the DSYEV).
 ///
-/// Unfortunately, because of the col-major representation, it is no longer possible
+/// Unfortunately, because of the col-major representation, it is not possible
 /// to use the Index trait to mimic the access of matrix components in the form of a\[i\]\[j\].
-/// Therefore, only the `get(i, j)` and `set(i, j, value)` functions are implemented.
+/// Instead, `NumMatrix` implements `Index<(usize, usize)>` and `IndexMut<(usize, usize)>`
+/// (allowing `a[(i, j)]`), in addition to `get(i, j)` and `set(i, j, value)`.
 ///
 /// # Examples
 ///
@@ -655,6 +656,7 @@ where
     ///                │ 8.8 8.8 │\n\
     ///                └         ┘";
     /// assert_eq!(format!("{}", a), correct);
+    /// ```
     pub fn fill(&mut self, value: T) {
         self.data.iter_mut().map(|x| *x = value).count();
     }

@@ -1,9 +1,7 @@
 use crate::{ProbabilityDistribution, StrError};
 use rand::Rng;
 use rand_distr::{Distribution, LogNormal};
-use russell_lab::math::{SQRT_2, SQRT_PI, erf};
-
-const LOGNORMAL_MIN_X: f64 = 1e-15;
+use russell_lab::math::{SQRT_2, SQRT_PI, erfc};
 
 /// Implements the Lognormal distribution
 ///
@@ -27,6 +25,9 @@ impl DistributionLognormal {
     /// * `mu_logx` -- mean (μ) of log(x)
     /// * `sig_logx` -- standard deviation (σ) of log(x)
     pub fn new(mu_logx: f64, sig_logx: f64) -> Result<Self, StrError> {
+        if !mu_logx.is_finite() || !sig_logx.is_finite() || sig_logx <= 0.0 {
+            return Err("invalid parameters");
+        }
         Ok(DistributionLognormal {
             mu_logx,
             sig_logx,
@@ -45,17 +46,14 @@ impl DistributionLognormal {
     ///
     /// This function will hence calculate `mu_logx` (mean of log(x)) and `sig_logx` (std-dev of log(x))
     pub fn new_from_mu_sig(mu: f64, sig: f64) -> Result<Self, StrError> {
+        if !mu.is_finite() || mu <= 0.0 || !sig.is_finite() || sig <= 0.0 {
+            return Err("invalid parameters");
+        }
         let d = sig / mu;
-        let v = f64::ln(1.0 + d * d);
+        let v = f64::ln_1p(d * d);
         let sig_logx = f64::sqrt(v);
         let mu_logx = f64::ln(mu) - v / 2.0;
-        Ok(DistributionLognormal {
-            mu_logx,
-            sig_logx,
-            a: 1.0 / (sig_logx * SQRT_2 * SQRT_PI),
-            b: -1.0 / (2.0 * sig_logx * sig_logx),
-            sampler: LogNormal::new(mu_logx, sig_logx).map_err(|_| "invalid parameters")?,
-        })
+        DistributionLognormal::new(mu_logx, sig_logx)
     }
 }
 
@@ -76,7 +74,7 @@ impl ProbabilityDistribution for DistributionLognormal {
     /// }
     /// ```
     fn pdf(&self, x: f64) -> f64 {
-        if x < LOGNORMAL_MIN_X {
+        if x <= 0.0 {
             return 0.0;
         }
         self.a * f64::exp(self.b * f64::powf(f64::ln(x) - self.mu_logx, 2.0)) / x
@@ -92,16 +90,16 @@ impl ProbabilityDistribution for DistributionLognormal {
     ///
     /// fn main() -> Result<(), StrError> {
     ///     let dist = DistributionLognormal::new(1.0, 0.5)?;
-    ///     approx_eq(dist.cdf(2.0),0.26970493073490951, 1e-15);
+    ///     approx_eq(dist.cdf(2.0), 0.26970493073490951, 1e-15);
     ///     // Mathematica: N[CDF[LogNormalDistribution[1, 1/2], 2], 17]
     ///     Ok(())
     /// }
     /// ```
     fn cdf(&self, x: f64) -> f64 {
-        if x < LOGNORMAL_MIN_X {
+        if x <= 0.0 {
             return 0.0;
         }
-        (1.0 + erf((f64::ln(x) - self.mu_logx) / (self.sig_logx * SQRT_2))) / 2.0
+        0.5 * erfc(-(f64::ln(x) - self.mu_logx) / (self.sig_logx * SQRT_2))
     }
 
     /// Returns the Mean
@@ -197,10 +195,54 @@ mod tests {
     #[test]
     fn lognormal_handles_errors() {
         assert_eq!(DistributionLognormal::new(2.0, f64::INFINITY).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new(2.0, f64::NEG_INFINITY).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new(2.0, f64::NAN).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new(2.0, 0.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new(2.0, -1.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new(f64::INFINITY, 1.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new(f64::NEG_INFINITY, 1.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new(f64::NAN, 1.0).err(), Some("invalid parameters"));
+
         assert_eq!(
             DistributionLognormal::new_from_mu_sig(2.0, f64::INFINITY).err(),
             Some("invalid parameters")
         );
+        assert_eq!(DistributionLognormal::new_from_mu_sig(2.0, f64::NAN).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new_from_mu_sig(2.0, 0.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new_from_mu_sig(2.0, -1.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new_from_mu_sig(0.0, 1.0).err(), Some("invalid parameters"));
+        assert_eq!(DistributionLognormal::new_from_mu_sig(-2.0, 1.0).err(), Some("invalid parameters"));
+        assert_eq!(
+            DistributionLognormal::new_from_mu_sig(f64::INFINITY, 1.0).err(),
+            Some("invalid parameters")
+        );
+        assert_eq!(DistributionLognormal::new_from_mu_sig(f64::NAN, 1.0).err(), Some("invalid parameters"));
+    }
+
+    #[test]
+    fn lognormal_small_scale_deep_tail_and_nan() {
+        // Small-scale distribution with median exp(-40) ≈ 4.25e-18 (< 1e-15)
+        let d_small = DistributionLognormal::new(-40.0, 1.0).unwrap();
+        let x_med = f64::exp(-40.0);
+        approx_eq(d_small.cdf(x_med), 0.5, 1e-15);
+        let expected_pdf = 1.0 / (x_med * (2.0 * std::f64::consts::PI).sqrt());
+        assert!((d_small.pdf(x_med) - expected_pdf).abs() / expected_pdf < 1e-14);
+
+        // Deep left tail CDF: z = (ln(exp(-10)) - 0) / 1 = -10 -> Phi(-10) ≈ 7.619853024160527e-24
+        let d = DistributionLognormal::new(0.0, 1.0).unwrap();
+        let expected_cdf = 7.619853024160527e-24;
+        let got_cdf = d.cdf(f64::exp(-10.0));
+        assert!((got_cdf - expected_cdf).abs() / expected_cdf < 1e-13);
+
+        // Non-positive, infinite, and NaN inputs
+        assert_eq!(d.pdf(-1.0), 0.0);
+        assert_eq!(d.pdf(0.0), 0.0);
+        assert_eq!(d.cdf(-1.0), 0.0);
+        assert_eq!(d.cdf(0.0), 0.0);
+        assert_eq!(d.pdf(f64::INFINITY), 0.0);
+        assert_eq!(d.cdf(f64::INFINITY), 1.0);
+        assert!(d.pdf(f64::NAN).is_nan());
+        assert!(d.cdf(f64::NAN).is_nan());
     }
 
     #[test]

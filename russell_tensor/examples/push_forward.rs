@@ -1,3 +1,4 @@
+use russell_lab::mat_approx_eq;
 use russell_tensor::{StrError, Tensor2, t2_matmulx};
 
 fn main() -> Result<(), StrError> {
@@ -25,9 +26,10 @@ fn main() -> Result<(), StrError> {
     let mut ff_inv = Tensor2::<9>::new();
     ff.inverse(&mut ff_inv, 1e-10).unwrap();
 
-    // Check
+    // Check: S = J F⁻¹ σ F⁻ᵀ
     let mut ss_back = Tensor2::<6>::new();
-    t2_matmulx(&mut ss_back, jj, &ff_inv, false, &sigma)?;
+    t2_matmulx(&mut ss_back, jj, &ff_inv, true, &sigma)?;
+    mat_approx_eq(&ss_back.as_std_matrix(), &ss.as_std_matrix(), 1e-13);
 
     Ok(())
 }

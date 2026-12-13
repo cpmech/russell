@@ -1,5 +1,5 @@
 """
-find_material.py
+populate_piezo_data.py
 
 This script queries the Materials Project database to retrieve and compute fully
 resolved tensor properties for a selected list of crystalline materials.
@@ -84,7 +84,7 @@ def export_tensors_to_json(piezo_docs, elastic_map, dielectric_map, filename="pi
     from their respective Voigt matrices to output a pristine JSON dictionary.
     """
     import json
-    from pymatgen.core.elasticity import ElasticTensor, ComplianceTensor
+    from pymatgen.core.elasticity import ElasticTensor
     
     # Establish the root structure with metadata documenting the mapping standard
     data = {
@@ -123,11 +123,11 @@ def export_tensors_to_json(piezo_docs, elastic_map, dielectric_map, filename="pi
             c_full = ElasticTensor.from_voigt(c_voigt).tolist()
             c_voigt_list = c_voigt.tolist()
             
-        # 4. Extract the Dielectric Tensor
+        # 3. Extract the Dielectric Tensor
         d_doc = dielectric_map.get(mat_id)
         eps_full = np.array(d_doc.total).tolist() if d_doc else None
             
-        # 5. Completeness Check
+        # 4. Completeness Check
         if any(v is None for v in [e_full, c_full, eps_full]):
             print(f"Material {mat_id} ({doc.formula_pretty}) skipped: Not all data available.")
             continue

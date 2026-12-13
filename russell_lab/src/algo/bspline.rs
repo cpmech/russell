@@ -24,7 +24,7 @@ use crate::{AsArray2D, StrError, Vector};
 /// * m+1 is the number of knots
 /// * p is the degree of the B-spline (p+1 is the order)
 /// * n+1 is the number of basis functions where n = m - p - 1
-/// * the interval closed-open interval [uᵢ, uᵢ₊₁) is called the i-th knot span
+/// * the closed-open interval [uᵢ, uᵢ₊₁) is called the i-th knot span
 ///
 /// # Reference
 ///

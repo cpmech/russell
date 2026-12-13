@@ -43,7 +43,7 @@ fn test_2d_prob07_spc() -> Result<(), StrError> {
 }
 
 #[test]
-fn test_2d_prob05_spc_map() -> Result<(), StrError> {
+fn test_2d_prob07_spc_map() -> Result<(), StrError> {
     // parameters
     let (nn, tol, l10) = (8, 1e-1, -1.5375);
     // let (nn, tol, l10) = (12, 1e-3, -3.8044);

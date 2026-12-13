@@ -57,7 +57,6 @@ fn check_jacobian() {
     mat_approx_eq(&jj_ana, &jj_num, 1e-8);
 }
 
-#[cfg(any(feature = "umfpack", feature = "mumps"))]
 fn solve_nonlinear_system(genie: Genie) -> Result<(), StrError> {
     let (neq, nnz) = (4, 16);
     let mut solver = LinSolver::new(genie)?;
@@ -96,6 +95,11 @@ fn solve_nonlinear_system(genie: Genie) -> Result<(), StrError> {
         it += 1;
     }
     if it != 5 { Err("number of iterations must be 5") } else { Ok(()) }
+}
+
+#[test]
+fn test_nonlinear_system_iterative() -> Result<(), StrError> {
+    solve_nonlinear_system(Genie::Iterative)
 }
 
 #[test]

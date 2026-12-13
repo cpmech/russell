@@ -1,4 +1,4 @@
-use russell_lab::{Vector, approx_eq, format_fortran};
+use russell_lab::{Vector, approx_eq, array_approx_eq, format_fortran};
 use russell_ode::{Method, OdeSolver, Output, Params, Samples};
 
 #[test]
@@ -44,11 +44,61 @@ fn test_dopri8_van_der_pol() {
         );
     }
 
+    // compare dense output with fortran_dop853_van_der_pol.txt
+    let y0_fortran = &[
+        2.000000000000000E+00,
+        1.931611417501184E+00,
+        1.858493744364602E+00,
+        1.779738552663070E+00,
+        1.693630125574239E+00,
+        1.597323684590663E+00,
+        1.485399833444327E+00,
+        1.344513388516560E+00,
+        1.102733648413240E+00,
+        -1.959570969570627E+00,
+        -1.888370653007531E+00,
+        -1.812037940682048E+00,
+        -1.729133704161278E+00,
+        -1.637364675331517E+00,
+        -1.532633806061223E+00,
+        -1.406045188743373E+00,
+        -1.227570508060995E+00,
+        1.986867061114394E+00,
+        1.917429871210668E+00,
+        1.843292936171062E+00,
+        1.763234540172087E+00,
+    ];
+    let y1_fortran = &[
+        0.000000000000000E+00,
+        -7.070951240604973E-01,
+        -7.571048730691862E-01,
+        -8.207783428730331E-01,
+        -9.059325720860119E-01,
+        -1.028599021502069E+00,
+        -1.229027713191856E+00,
+        -1.655964097245392E+00,
+        -4.482889108091831E+00,
+        6.898639929483857E-01,
+        7.357375003150176E-01,
+        7.932568811217787E-01,
+        8.685148673473582E-01,
+        9.733118754352394E-01,
+        1.134615914816403E+00,
+        1.434684142405845E+00,
+        2.379082947865465E+00,
+        -6.739232474182355E-01,
+        -7.162099941399320E-01,
+        -7.685214701753735E-01,
+        -8.356886819301910E-01,
+    ];
+    array_approx_eq(out.dense_y(0), y0_fortran, 1e-12);
+    array_approx_eq(out.dense_y(1), y1_fortran, 5e-10);
+
     // print and check statistics
     println!("{}", stat.summary());
     println!("y ={}{}", format_fortran(y0[0]), format_fortran(y0[1]));
     println!("h ={}", format_fortran(stat.h_accepted));
-    assert_eq!(stat.n_function, 21553 - 2); // -2 when compared with dop853
+    assert_eq!(stat.n_function, 21553 - 1); // -1 when compared with dop853
     assert_eq!(stat.n_steps, 1469);
     assert_eq!(stat.n_accepted, 1348);
     assert_eq!(stat.n_rejected, 121);

@@ -302,7 +302,7 @@ impl<const N: usize> LinElasticity<N> {
         t4_ddot_t2(stress, SET, 1.0, &self.dd, strain);
     }
 
-    /// Calculates and sets the out-of-plane strain in the Plane-Stress case
+    /// Calculates the out-of-plane strain in the Plane-Stress case
     ///
     /// # Input
     ///
@@ -329,7 +329,7 @@ impl<const N: usize> LinElasticity<N> {
     ///     ])?;
     ///     let eps_zz = ela.out_of_plane_strain(&stress)?;
     ///     let eps_zz_correct = -(poisson / young) * (sig_xx + sig_yy);
-    ///     assert_eq!(eps_zz, eps_zz);
+    ///     assert_eq!(eps_zz, eps_zz_correct);
     ///     Ok(())
     /// }
     /// ```
@@ -351,7 +351,7 @@ impl<const N: usize> LinElasticity<N> {
     /// ε = C : σ
     /// ```
     ///
-    /// The compliance modulus is calculate as `C = D⁻¹`
+    /// The compliance modulus is calculated as `C = D⁻¹`
     ///
     /// # Examples
     ///

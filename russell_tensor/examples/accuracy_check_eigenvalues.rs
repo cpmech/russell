@@ -8,7 +8,7 @@
 //! * `D2 = diag(-1, 1, 1 + δ)` — a double eigenvalue (the discriminant `Δ → 0`
 //!   while `J2` and `J3` stay finite)
 //!
-//! The methods are `HZ` (the closed-form expressions of Habera & Zilian 2026,
+//! The methods are `HZ` (the closed-form expressions of Habera & Zilian 2025,
 //! Equations (2) and (4)), `HA22` (Harari & Albocher 2022), `HA23` (Harari &
 //! Albocher 2023), the `Jacobi` iteration, and a `Naive` cubic formula.
 //!

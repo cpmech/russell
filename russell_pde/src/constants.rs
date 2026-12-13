@@ -5,7 +5,7 @@ use russell_lab::Vector;
 /// The callback function is `f(v, r)`, where `v` is the output vector and `r` is the input parameter.
 pub type FnVec1Param1 = Box<dyn Fn(&mut Vector, f64) + Send + Sync>;
 
-/// Calculates a vector v(r,s) given two scalar parameter r and s
+/// Calculates a vector v(r,s) given two scalar parameters r and s
 ///
 /// The function is `f(v, r, s)`, where `v` is the output vector and `r`, `s` are the input parameters.
 pub type FnVec1Param2 = Box<dyn Fn(&mut Vector, f64, f64) + Send + Sync>;

@@ -81,7 +81,7 @@ use std::collections::HashSet;
 /// * `neq`: total number of equations (= nu + np)
 /// * `nu`: number of unknown equations
 /// * `np`: number of prescribed equations (with essential boundary condition values)
-/// * `e`: global index of an equation (0 ≤ e ≤ neq)
+/// * `e`: global index of an equation (0 ≤ e < neq)
 /// * `u`: global index of an unknown equation
 /// * `p`: global index of a prescribed equation
 /// * `iu`: local index of an unknown equation (0 ≤ iu < nu)

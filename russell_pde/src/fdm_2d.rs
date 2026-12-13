@@ -350,7 +350,7 @@ impl<'a> Fdm2d<'a> {
     ///
     /// * The grid must have uniform spacing in both x and y directions
     /// * Boundary conditions are validated when solving, not during construction
-    /// * Default solver: UMFPACK with symmetric matrices
+    /// * Default solver: `Genie::Iterative` with symmetric matrices
     /// * Call [EssentialBcs2d::validate()] before solving to check boundary condition consistency
     pub fn new(grid: Grid2d, ebcs: EssentialBcs2d<'a>, nbcs: NaturalBcs2d<'a>, kx: f64, ky: f64) -> Result<Self, StrError> {
         // check grid
@@ -441,10 +441,11 @@ impl<'a> Fdm2d<'a> {
         let sym_kk_bar = self.genie.get_sym(self.symmetric);
         let (kk_bar, kk_check) = self.get_matrices_sps(alpha, 0, sym_kk_bar);
         let (mut a_bar, a_check, mut f_bar) = self.get_vectors_sps(source);
-        let kk_check = kk_check.unwrap();
 
         // initialize the right-hand side
-        kk_check.mat_vec_mul_update(&mut f_bar, -1.0, &a_check).unwrap(); // f̄ -= Ǩ ǎ
+        if let Some(kk_check) = kk_check {
+            kk_check.mat_vec_mul_update(&mut f_bar, -1.0, &a_check)?; // f̄ -= Ǩ ǎ
+        }
 
         // solve the linear system
         let mut solver = LinSolver::new(self.genie)?;
@@ -654,11 +655,11 @@ impl<'a> Fdm2d<'a> {
     /// # Arguments
     ///
     /// * `alpha` -- Helmholtz coefficient (α). Set to 0.0 for the Poisson equation
-    /// * `extra_nnz` -- extra non-zeros to allocate in the A matrix
+    /// * `extra_nnz` -- extra non-zeros to allocate in the M matrix
     /// * `get_constraints_mat` -- whether to return the constraints matrix or not
     /// * `sym_mm` -- symmetry of the M matrix
     ///
-    /// Note: this matrix is not symmetric because of the flipping (mirroring) strategy for boundary nodes.
+    /// Note: boundary equations are scaled (by 1/2 on edges and 1/4 on corners) so that M is symmetric.
     pub fn get_matrices_lmm(&self, alpha: f64, extra_nnz: usize, get_constraints_mat: bool, sym_mm: Sym) -> (CooMatrix, Option<CooMatrix>) {
         // build the augmented matrix
         let nx = self.grid.nx();
@@ -744,30 +745,30 @@ impl<'a> Fdm2d<'a> {
             let iu = self.equations.iu(m);
             let (x, y) = self.grid.coord(m);
             let mut den = 1.0;
-            let cf = if self.grid.is_corner(m) { 0.5 } else { 1.0 };
+            let mut rhs = source(x, y);
             if !self.ebcs.periodic_along_x {
                 if self.grid.is_xmin(m) {
                     let wn = self.nbcs.functions[0](x, y);
-                    f_bar[iu] += -cf * wn / self.dx;
+                    rhs += -2.0 * wn / self.dx;
                     den *= 2.0;
                 } else if self.grid.is_xmax(m) {
                     let wn = self.nbcs.functions[1](x, y);
-                    f_bar[iu] += -cf * wn / self.dx;
+                    rhs += -2.0 * wn / self.dx;
                     den *= 2.0;
                 }
             }
             if !self.ebcs.periodic_along_y {
                 if self.grid.is_ymin(m) {
                     let wn = self.nbcs.functions[2](x, y);
-                    f_bar[iu] += -cf * wn / self.dy;
+                    rhs += -2.0 * wn / self.dy;
                     den *= 2.0;
                 } else if self.grid.is_ymax(m) {
                     let wn = self.nbcs.functions[3](x, y);
-                    f_bar[iu] += -cf * wn / self.dy;
+                    rhs += -2.0 * wn / self.dy;
                     den *= 2.0;
                 }
             }
-            f_bar[iu] += source(x, y) / den;
+            f_bar[iu] = rhs / den;
         });
         for index in 0..4 {
             if self.ebcs.sides[index] {
@@ -831,32 +832,30 @@ impl<'a> Fdm2d<'a> {
         let mut ff = Vector::new(ndim);
         self.grid.for_each_coord(|m, x, y| {
             let mut den = 1.0;
-            let cf = if self.grid.is_corner(m) { 0.5 } else { 1.0 };
+            let mut rhs = source(x, y);
             if !self.ebcs.periodic_along_x {
                 if self.grid.is_xmin(m) {
                     let wn = self.nbcs.functions[0](x, y);
-                    ff[m] += -cf * wn / self.dx;
+                    rhs += -2.0 * wn / self.dx;
                     den *= 2.0;
-                }
-                if self.grid.is_xmax(m) {
+                } else if self.grid.is_xmax(m) {
                     let wn = self.nbcs.functions[1](x, y);
-                    ff[m] += -cf * wn / self.dx;
+                    rhs += -2.0 * wn / self.dx;
                     den *= 2.0;
                 }
             }
             if !self.ebcs.periodic_along_y {
                 if self.grid.is_ymin(m) {
                     let wn = self.nbcs.functions[2](x, y);
-                    ff[m] += -cf * wn / self.dy;
+                    rhs += -2.0 * wn / self.dy;
                     den *= 2.0;
-                }
-                if self.grid.is_ymax(m) {
+                } else if self.grid.is_ymax(m) {
                     let wn = self.nbcs.functions[3](x, y);
-                    ff[m] += -cf * wn / self.dy;
+                    rhs += -2.0 * wn / self.dy;
                     den *= 2.0;
                 }
             }
-            ff[m] += source(x, y) / den;
+            ff[m] = rhs / den;
         });
         for index in 0..4 {
             if self.ebcs.sides[index] {
@@ -1297,5 +1296,64 @@ mod tests {
 
         assert_eq!(fdm.get_grid().nx(), 3);
         assert_eq!(fdm.get_equations().neq(), 9);
+    }
+
+    #[test]
+    fn solve_sps_and_lmm_work_pure_neumann_helmholtz() {
+        // -kx ∂²ϕ/∂x² - ky ∂²ϕ/∂y² + α ϕ = α (2x + 3y) on [0, 1] x [0, 1]
+        // Exact solution: ϕ(x, y) = 2x + 3y
+        let (kx, ky, alpha) = (1.5, 2.0, 1.0);
+        let grid = Grid2d::new_uniform(0.0, 1.0, 0.0, 1.0, 5, 5).unwrap();
+        let ebcs = EssentialBcs2d::new();
+        let mut nbcs = NaturalBcs2d::new();
+        nbcs.set(Side::Xmin, move |_, _| 2.0 * kx);
+        nbcs.set(Side::Xmax, move |_, _| -2.0 * kx);
+        nbcs.set(Side::Ymin, move |_, _| 3.0 * ky);
+        nbcs.set(Side::Ymax, move |_, _| -3.0 * ky);
+
+        let fdm = Fdm2d::new(grid, ebcs, nbcs, kx, ky).unwrap();
+        assert_eq!(fdm.get_dims_sps(), (25, 0));
+
+        let a_sps = fdm.solve_sps(alpha, |x, y| alpha * (2.0 * x + 3.0 * y)).unwrap();
+        let a_lmm = fdm.solve_lmm(alpha, |x, y| alpha * (2.0 * x + 3.0 * y)).unwrap();
+        fdm.for_each_coord(|m, x, y| {
+            let exact = 2.0 * x + 3.0 * y;
+            russell_lab::approx_eq(a_sps[m], exact, 1e-12);
+            russell_lab::approx_eq(a_lmm[m], exact, 1e-12);
+        });
+    }
+
+    #[test]
+    fn solve_mixed_periodic_and_neumann_works() {
+        // Case 1: periodic along x, Neumann along y; exact ϕ(x, y) = y
+        let (kx, ky, alpha) = (1.0, 2.0, 1.0);
+        let grid = Grid2d::new_uniform(0.0, 1.0, 0.0, 1.0, 5, 5).unwrap();
+        let mut ebcs = EssentialBcs2d::new();
+        ebcs.set_periodic(true, false);
+        let mut nbcs = NaturalBcs2d::new();
+        nbcs.set(Side::Ymin, move |_, _| ky);
+        nbcs.set(Side::Ymax, move |_, _| -ky);
+        let fdm = Fdm2d::new(grid, ebcs, nbcs, kx, ky).unwrap();
+        let a_sps = fdm.solve_sps(alpha, |_, y| alpha * y).unwrap();
+        let a_lmm = fdm.solve_lmm(alpha, |_, y| alpha * y).unwrap();
+        fdm.for_each_coord(|m, _x, y| {
+            russell_lab::approx_eq(a_sps[m], y, 1e-12);
+            russell_lab::approx_eq(a_lmm[m], y, 1e-12);
+        });
+
+        // Case 2: periodic along y, Neumann along x; exact ϕ(x, y) = x
+        let grid = Grid2d::new_uniform(0.0, 1.0, 0.0, 1.0, 5, 5).unwrap();
+        let mut ebcs = EssentialBcs2d::new();
+        ebcs.set_periodic(false, true);
+        let mut nbcs = NaturalBcs2d::new();
+        nbcs.set(Side::Xmin, move |_, _| kx);
+        nbcs.set(Side::Xmax, move |_, _| -kx);
+        let fdm = Fdm2d::new(grid, ebcs, nbcs, kx, ky).unwrap();
+        let a_sps = fdm.solve_sps(alpha, |x, _| alpha * x).unwrap();
+        let a_lmm = fdm.solve_lmm(alpha, |x, _| alpha * x).unwrap();
+        fdm.for_each_coord(|m, x, _y| {
+            russell_lab::approx_eq(a_sps[m], x, 1e-12);
+            russell_lab::approx_eq(a_lmm[m], x, 1e-12);
+        });
     }
 }

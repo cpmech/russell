@@ -309,7 +309,7 @@ Number of rejected steps         = 0
 Number of iterations (maximum)   = 2
 Number of iterations (last step) = 1
 Last accepted/suggested stepsize = 0.5055117216674699
-Max time spent on a step         = 40.817µs
+Max time spent on a step         = 260.412µs
 Max time spent on the Jacobian   = 558ns
 Max time spent on factorization  = 199.895µs
 Max time spent on lin solution   = 53.101µs
@@ -347,7 +347,7 @@ This is a system of two ODEs, well explained in Reference #1. This problem is so
 
 This example also shows how to enable the *dense output*.
 
-See the code [brusselator_ode_dopri8.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_ode_dopri8.rs); reproduced below (without the plotting commands):
+See the code [brusselator_ode_dopri8.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_ode_dopri8.rs).
 
 The output looks like this:
 
@@ -557,7 +557,7 @@ The components of the resulting system of equations are defined by:
 ```text
 Uₘ' = 1 - 4.4 Uₘ + Uₘ² Vₘ + Σ Aₘₖ Uₖ
                            k
-Vₘ' =     3.4 Uₘ - Uₘ² Vₘ + Σ Aₘₖ Uₖ
+Vₘ' =     3.4 Uₘ - Uₘ² Vₘ + Σ Aₘₖ Vₖ
                            k
 
 where Aₘₖ are the elements of the discrete Laplacian matrix
@@ -749,7 +749,7 @@ y2' =                          3.0e7 y1²
 with  y0(0) = 1, y1(0) = 0, y2(0) = 0
 ```
 
-This example illustrates Robertson's equation. In this problem DoPri5 uses many steps (about 200). On the other hand, Radau5 solves the problem with 17 accepted steps.
+This example illustrates Robertson's equation. In this problem DoPri5 uses many steps (about 200). On the other hand, Radau5 solves the problem with 15 accepted steps (17 performed).
 
 This example also shows how to enable the output of accepted steps.
 
@@ -810,7 +810,7 @@ The step sizes from the DoPri solution with Tol = 1e-2 are illustrated below:
 
 ### Van der Pol's Equation
 
-This example corresponds Eq (1.5') on page 5 of Reference #2.
+This example corresponds to Eq (1.5') on page 5 of Reference #2.
 
 The system is:
 
@@ -943,8 +943,7 @@ and the Jacobian matrix is:
     │ 1/R                                       │
     │       2/S + γ h12      -γ h12             │
 J = │              -h12   1/S + h12             │
-    │             α h12      -α h12             │
-    │                                 1/S       │
+    │             α h12      -α h12   1/S       │
     │                                       1/S │
     └                                           ┘
 

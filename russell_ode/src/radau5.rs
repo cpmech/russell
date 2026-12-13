@@ -39,7 +39,7 @@ pub(crate) struct Radau5<'a, A> {
     /// Coefficient matrix (for real system). K_real = γ M - J
     kk_real: CooMatrix,
 
-    /// Coefficient matrix (for real system). K_comp = (α + βi) M - J
+    /// Coefficient matrix (for complex system). K_comp = (α + βi) M - J
     kk_comp: ComplexCooMatrix,
 
     /// Linear solver (for real system)
@@ -65,6 +65,9 @@ pub(crate) struct Radau5<'a, A> {
 
     /// theta variable for stepsize control
     theta: f64,
+
+    /// Indicates that the solver has been initialized for the current solve call
+    initialized: bool,
 
     /// First function evaluation (for each accepted step)
     k_accepted: Vector,
@@ -119,11 +122,11 @@ pub(crate) struct Radau5<'a, A> {
 
 impl<'a, A> Radau5<'a, A> {
     /// Allocates a new instance
-    pub fn new(params: Params, system: System<'a, A>) -> Self {
+    pub fn new(params: Params, system: System<'a, A>) -> Result<Self, StrError> {
         let ndim = system.ndim;
         let (mass, mass_nnz) = match system.calc_mass.as_ref() {
             Some(calc) => {
-                let mut mm = CooMatrix::new(ndim, ndim, system.mass_nnz, system.symmetric).unwrap();
+                let mut mm = CooMatrix::new(ndim, ndim, system.mass_nnz, system.symmetric)?;
                 (calc)(&mut mm);
                 (Some(mm), system.mass_nnz)
             }
@@ -141,20 +144,21 @@ impl<'a, A> Radau5<'a, A> {
         let nnz = mass_nnz + jac_nnz;
         let sym = system.symmetric;
         let theta = params.radau5.theta_max;
-        Radau5 {
+        Ok(Radau5 {
             params,
             system,
             mass,
-            jj: CooMatrix::new(ndim, ndim, jac_nnz, sym).unwrap(),
-            kk_real: CooMatrix::new(ndim, ndim, nnz, sym).unwrap(),
-            kk_comp: ComplexCooMatrix::new(ndim, ndim, nnz, sym).unwrap(),
-            solver_real: LinSolver::new(params.newton.genie).unwrap(),
-            solver_comp: ComplexLinSolver::new(params.newton.genie).unwrap(),
+            jj: CooMatrix::new(ndim, ndim, jac_nnz, sym)?,
+            kk_real: CooMatrix::new(ndim, ndim, nnz, sym)?,
+            kk_comp: ComplexCooMatrix::new(ndim, ndim, nnz, sym)?,
+            solver_real: LinSolver::new(params.newton.genie)?,
+            solver_comp: ComplexLinSolver::new(params.newton.genie)?,
             reuse_jacobian: false,
             reuse_jacobian_kk_and_fact: false,
             jacobian_computed: false,
             eta: 1.0,
             theta,
+            initialized: false,
             k_accepted: Vector::new(ndim),
             scaling: Vector::new(ndim),
             v0: Vector::new(ndim),
@@ -177,7 +181,7 @@ impl<'a, A> Radau5<'a, A> {
             dw1: Vector::new(ndim),
             dw2: Vector::new(ndim),
             dw12: ComplexVector::new(ndim),
-        }
+        })
     }
 
     /// Initializes the scaling and k_accepted vectors
@@ -263,28 +267,15 @@ impl<'a, A> Radau5<'a, A> {
     /// Factorizes the real and complex systems concurrently
     fn factorize_concurrently(&mut self) -> Result<(), StrError> {
         thread::scope(|scope| {
-            let handle_real = scope.spawn(|| {
-                self.solver_real
-                    .actual
-                    .preprocess(&self.kk_real, self.params.newton.lin_sol_params)
-                    .unwrap();
-            });
-            let handle_comp = scope.spawn(|| {
-                self.solver_comp
-                    .actual
-                    .preprocess(&self.kk_comp, self.params.newton.lin_sol_params)
-                    .unwrap();
-            });
-            let err_real = handle_real.join();
-            let err_comp = handle_comp.join();
-            if err_real.is_err() && err_comp.is_err() {
-                Err("real and complex factorizations failed")
-            } else if err_real.is_err() {
-                Err("real factorizations failed")
-            } else if err_comp.is_err() {
-                Err("complex factorizations failed")
-            } else {
-                Ok(())
+            let handle_real = scope.spawn(|| self.solver_real.actual.preprocess(&self.kk_real, self.params.newton.lin_sol_params));
+            let handle_comp = scope.spawn(|| self.solver_comp.actual.preprocess(&self.kk_comp, self.params.newton.lin_sol_params));
+            let res_real = handle_real.join().map_err(|_| "real factorization thread panicked")?;
+            let res_comp = handle_comp.join().map_err(|_| "complex factorization thread panicked")?;
+            match (res_real, res_comp) {
+                (Err(_), Err(_)) => Err("real and complex factorizations failed"),
+                (Err(_), Ok(())) => Err("real factorization failed"),
+                (Ok(()), Err(_)) => Err("complex factorization failed"),
+                (Ok(()), Ok(())) => Ok(()),
             }
         })
     }
@@ -299,22 +290,15 @@ impl<'a, A> Radau5<'a, A> {
     /// Solves the real and complex linear systems concurrently
     fn solve_lin_sys_concurrently(&mut self) -> Result<(), StrError> {
         thread::scope(|scope| {
-            let handle_real = scope.spawn(|| {
-                self.solver_real.actual.solve(&mut self.dw0, &self.v0, false).unwrap();
-            });
-            let handle_comp = scope.spawn(|| {
-                self.solver_comp.actual.solve(&mut self.dw12, &self.v12, false).unwrap();
-            });
-            let err_real = handle_real.join();
-            let err_comp = handle_comp.join();
-            if err_real.is_err() && err_comp.is_err() {
-                Err("real and complex solutions failed")
-            } else if err_real.is_err() {
-                Err("real solution failed")
-            } else if err_comp.is_err() {
-                Err("complex solution failed")
-            } else {
-                Ok(())
+            let handle_real = scope.spawn(|| self.solver_real.actual.solve(&mut self.dw0, &self.v0, false));
+            let handle_comp = scope.spawn(|| self.solver_comp.actual.solve(&mut self.dw12, &self.v12, false));
+            let res_real = handle_real.join().map_err(|_| "real solution thread panicked")?;
+            let res_comp = handle_comp.join().map_err(|_| "complex solution thread panicked")?;
+            match (res_real, res_comp) {
+                (Err(_), Err(_)) => Err("real and complex solutions failed"),
+                (Err(_), Ok(())) => Err("real solution failed"),
+                (Ok(()), Err(_)) => Err("complex solution failed"),
+                (Ok(()), Ok(())) => Ok(()),
             }
         })
     }
@@ -328,12 +312,14 @@ impl<'a, A> OdeSolverTrait<A> for Radau5<'a, A> {
 
     /// Calculates the quantities required to update x and y
     fn step(&mut self, work: &mut Workspace, x: f64, y: &Vector, h: f64, args: &mut A) -> Result<(), StrError> {
-        // Perform the initialization for the first time
-        if work.stats.n_accepted == 0 {
+        // Perform the initialization once per solve call
+        if !self.initialized {
             self.initialize(work, x, y, args)?;
+            self.initialized = true;
         }
 
-        // constants
+        // MUMPS runs sequentially here because it manages its own internal OpenMP/BLAS threads;
+        // spawning two concurrent MUMPS instances would oversubscribe the thread pool.
         let concurrent = cfg!(not(target_arch = "wasm32")) && self.params.radau5.concurrent && self.params.newton.genie != Genie::Mumps;
         let ndim = self.system.ndim;
 
@@ -660,9 +646,64 @@ impl<'a, A> OdeSolverTrait<A> for Radau5<'a, A> {
         }
     }
 
+    /// Resets the internal state of the solver before a new solve call
+    fn reset(&mut self) {
+        self.reuse_jacobian = false;
+        self.reuse_jacobian_kk_and_fact = false;
+        self.jacobian_computed = false;
+        self.eta = 1.0;
+        self.theta = self.params.radau5.theta_max;
+        self.initialized = false;
+    }
+
     /// Update the parameters (e.g., for sensitive analyses)
-    fn update_params(&mut self, params: Params) {
+    fn update_params(&mut self, params: Params) -> Result<(), StrError> {
+        let jac_changed = params.newton.use_numerical_jacobian != self.params.newton.use_numerical_jacobian;
+        let genie_changed = params.newton.genie != self.params.newton.genie;
+        let new_mats = if jac_changed {
+            let ndim = self.system.ndim;
+            let mass_nnz = if self.mass.is_some() { self.system.mass_nnz } else { ndim };
+            let jac_nnz = if params.newton.use_numerical_jacobian {
+                if self.system.symmetric.triangular() {
+                    (ndim + ndim * ndim) / 2
+                } else {
+                    ndim * ndim
+                }
+            } else {
+                self.system.jac_nnz
+            };
+            let nnz = mass_nnz + jac_nnz;
+            let sym = self.system.symmetric;
+            let jj = CooMatrix::new(ndim, ndim, jac_nnz, sym)?;
+            let kk_real = CooMatrix::new(ndim, ndim, nnz, sym)?;
+            let kk_comp = ComplexCooMatrix::new(ndim, ndim, nnz, sym)?;
+            Some((jj, kk_real, kk_comp))
+        } else {
+            None
+        };
+        let new_solvers = if genie_changed || jac_changed {
+            let solver_real = LinSolver::new(params.newton.genie)?;
+            let solver_comp = ComplexLinSolver::new(params.newton.genie)?;
+            Some((solver_real, solver_comp))
+        } else {
+            None
+        };
+        if let Some((jj, kk_real, kk_comp)) = new_mats {
+            self.jj = jj;
+            self.kk_real = kk_real;
+            self.kk_comp = kk_comp;
+        }
+        if let Some((solver_real, solver_comp)) = new_solvers {
+            self.solver_real = solver_real;
+            self.solver_comp = solver_comp;
+        }
+        if jac_changed || genie_changed {
+            self.reuse_jacobian = false;
+            self.reuse_jacobian_kk_and_fact = false;
+            self.jacobian_computed = false;
+        }
         self.params = params;
+        Ok(())
     }
 }
 
@@ -725,7 +766,7 @@ mod tests {
 
         // allocate structs
         let params = Params::new(Method::Radau5);
-        let mut solver = Radau5::new(params, system);
+        let mut solver = Radau5::new(params, system).unwrap();
         let mut work = Workspace::new(Method::Radau5);
 
         // message
@@ -794,7 +835,7 @@ mod tests {
         // allocate structs
         let mut params = Params::new(Method::Radau5);
         params.newton.use_numerical_jacobian = true;
-        let mut solver = Radau5::new(params, system);
+        let mut solver = Radau5::new(params, system).unwrap();
         let mut work = Workspace::new(Method::Radau5);
 
         // message
@@ -876,7 +917,7 @@ mod tests {
             })
             .unwrap();
         let params = Params::new(Method::Radau5);
-        let mut solver = Radau5::new(params, system);
+        let mut solver = Radau5::new(params, system).unwrap();
         let mut work = Workspace::new(Method::Radau5);
         let x = 0.0;
         let y = Vector::from(&[0.0]);
@@ -890,7 +931,7 @@ mod tests {
             Some("f: stop (count = 4; num-jacobian)")
         );
 
-        solver.update_params(params);
+        solver.update_params(params).unwrap();
     }
 
     #[test]
@@ -906,7 +947,7 @@ mod tests {
                 let mut params = Params::new(Method::Radau5);
                 params.newton.genie = genie;
                 params.newton.use_numerical_jacobian = numerical;
-                let mut solver = Radau5::new(params, system);
+                let mut solver = Radau5::new(params, system).unwrap();
                 let mut work = Workspace::new(Method::Radau5);
 
                 // message
@@ -966,7 +1007,7 @@ mod tests {
                 let mut params = Params::new(Method::Radau5);
                 params.newton.genie = genie;
                 params.newton.use_numerical_jacobian = numerical;
-                let mut solver = Radau5::new(params, system);
+                let mut solver = Radau5::new(params, system).unwrap();
                 let mut work = Workspace::new(Method::Radau5);
 
                 // message

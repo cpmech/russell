@@ -35,13 +35,13 @@ for test in $TESTS; do
 
     # run the test
     if [ "${INTEL_MKL}" = "1" ]; then
-        echo "running with:  --features russell_lab/intel_mkl"
-        cargo test --test $test --features russell_lab/intel_mkl -- --nocapture --quiet > $temporary
+        echo "running with:  --features intel_mkl"
+        cargo test --test $test --features intel_mkl -- --nocapture --quiet > $temporary
     else
         cargo test --test $test -- --nocapture --quiet > $temporary
     fi
 
-    # delete the last two lines (blank line, the cargo output, and a dot)
+    # delete the last three lines (blank line, the cargo output, and a dot)
     sed -i '$d' $temporary
     sed -i '$d' $temporary
     sed -i '$d' $temporary

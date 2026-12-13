@@ -139,13 +139,13 @@ impl<'a, A> OdeSolver<'a, A> {
         }
         let ndim = system.ndim;
         let actual: Box<dyn OdeSolverTrait<A>> = if params.method == Method::Radau5 {
-            Box::new(Radau5::new(params, system))
+            Box::new(Radau5::new(params, system)?)
         } else if params.method == Method::BwEuler {
-            Box::new(EulerBackward::new(params, system))
+            Box::new(EulerBackward::new(params, system)?)
         } else if params.method == Method::FwEuler {
             Box::new(EulerForward::new(system))
         } else {
-            Box::new(ExplicitRungeKutta::new(params, system).unwrap()) // unwrap here because an error cannot occur
+            Box::new(ExplicitRungeKutta::new(params, system)?)
         };
         Ok(OdeSolver {
             params,
@@ -187,7 +187,7 @@ impl<'a, A> OdeSolver<'a, A> {
         if y0.dim() != self.ndim {
             return Err("y0.dim() must be equal to ndim");
         }
-        if x1 <= x0 {
+        if !x0.is_finite() || !x1.is_finite() || x1 <= x0 || !(x1 - x0).is_finite() {
             return Err("x1 must be greater than x0");
         }
 
@@ -195,22 +195,22 @@ impl<'a, A> OdeSolver<'a, A> {
         let info = self.params.method.information();
 
         // initial stepsize
-        let (equal_stepping, mut h) = match h_equal {
+        let (nstep_equal, mut h) = match h_equal {
             Some(h_eq) => {
-                if h_eq < 10.0 * f64::EPSILON {
+                if !h_eq.is_finite() || h_eq < 10.0 * f64::EPSILON {
                     return Err("h_equal must be ≥ 10.0 * f64::EPSILON");
                 }
                 let n = f64::ceil((x1 - x0) / h_eq) as usize;
                 let h = (x1 - x0) / (n as f64);
-                (true, h)
+                (Some(n), h)
             }
             None => {
                 if info.embedded {
                     let h = f64::min(self.params.step.h_ini, x1 - x0);
-                    (false, h)
+                    (None, h)
                 } else {
                     let h = (x1 - x0) / (N_EQUAL_STEPS as f64);
-                    (true, h)
+                    (Some(N_EQUAL_STEPS), h)
                 }
             }
         };
@@ -218,6 +218,7 @@ impl<'a, A> OdeSolver<'a, A> {
 
         // reset variables
         self.work.reset(h, self.params.step.rel_error_prev_min);
+        self.actual.reset();
 
         // current values
         let mut x = x0; // will become x1 at the end
@@ -231,13 +232,13 @@ impl<'a, A> OdeSolver<'a, A> {
             }
             let stop_gracefully = out.execute(&self.work, h, x, y, &*self.actual, args)?;
             if stop_gracefully {
+                self.work.stats.stop_sw_total();
                 return Ok(());
             }
         }
 
         // equal-stepping loop
-        if equal_stepping {
-            let nstep = f64::ceil((x1 - x) / h) as usize;
+        if let Some(nstep) = nstep_equal {
             for _ in 0..nstep {
                 self.work.stats.sw_step.reset();
 
@@ -302,6 +303,7 @@ impl<'a, A> OdeSolver<'a, A> {
                 self.work.follows_reject_step = true;
                 last_step = false;
                 self.work.h_new = h * self.work.h_multiplier_diverging;
+                self.work.stats.stop_sw_step();
                 continue;
             }
 
@@ -363,6 +365,13 @@ impl<'a, A> OdeSolver<'a, A> {
                     self.actual.reject(&mut self.work, h);
                 }
             }
+            self.work.stats.stop_sw_step();
+        }
+
+        // check convergence before finalizing output
+        if !success {
+            self.work.stats.stop_sw_total();
+            return Err("variable stepping did not converge");
         }
 
         // last output
@@ -372,7 +381,7 @@ impl<'a, A> OdeSolver<'a, A> {
 
         // done
         self.work.stats.stop_sw_total();
-        if success { Ok(()) } else { Err("variable stepping did not converge") }
+        Ok(())
     }
 
     /// Update the parameters (e.g., for sensitive analyses)
@@ -381,7 +390,7 @@ impl<'a, A> OdeSolver<'a, A> {
             return Err("update_params must not change the method");
         }
         params.validate()?;
-        self.actual.update_params(params);
+        self.actual.update_params(params)?;
         self.params = params;
         Ok(())
     }
@@ -432,6 +441,18 @@ mod tests {
         let h_equal = Some(f64::EPSILON); // will cause an error
         assert_eq!(
             solver.solve(&mut y0, 0.0, 1.0, h_equal, &mut args, None).err(),
+            Some("h_equal must be ≥ 10.0 * f64::EPSILON")
+        );
+        assert_eq!(
+            solver.solve(&mut y0, f64::NAN, 1.0, None, &mut args, None).err(),
+            Some("x1 must be greater than x0")
+        );
+        assert_eq!(
+            solver.solve(&mut y0, 0.0, f64::NAN, None, &mut args, None).err(),
+            Some("x1 must be greater than x0")
+        );
+        assert_eq!(
+            solver.solve(&mut y0, 0.0, 1.0, Some(f64::NAN), &mut args, None).err(),
             Some("h_equal must be ≥ 10.0 * f64::EPSILON")
         );
     }
@@ -882,12 +903,72 @@ mod tests {
 
         // error @ last output
         args.f_count = 0;
-        args.f_barrier = 15 + 1; // 12 stages, 3 dense output, 1 safety
+        args.f_barrier = 16 + 1; // 12 stages, 4 dense output, 1 safety
         args.out_count = 0;
         args.out_barrier = 2; // first and second outputs
         assert_eq!(
             solver.solve(&mut y, x0, x1, None, &mut args, Some(&mut out)).err(),
             Some("out: artificial error")
         );
+    }
+
+    #[test]
+    fn failed_variable_stepping_with_dense_output_returns_error() {
+        let (system, _, mut y0, mut args, _) = Samples::simple_equation_constant();
+        let mut params = Params::new(Method::DoPri5);
+        params.step.n_step_max = 1;
+        params.step.h_ini = 0.1;
+        let mut solver = OdeSolver::new(params, system).unwrap();
+        let mut out = Output::new();
+        out.set_dense_h_out(0.2).unwrap().set_dense_recording(&[0]);
+        assert_eq!(
+            solver.solve(&mut y0, 0.0, 1.0, None, &mut args, Some(&mut out)).err(),
+            Some("variable stepping did not converge")
+        );
+    }
+
+    #[test]
+    fn radau5_repeated_solve_resets_state() {
+        let (system, x0, y0, x1, mut args) = Samples::van_der_pol(1e-3, false);
+        let mut params = Params::new(Method::Radau5);
+        params.step.h_ini = 1e-4;
+        let mut solver = OdeSolver::new(params, system).unwrap();
+
+        let mut y_first = y0.clone();
+        solver.solve(&mut y_first, x0, x1, None, &mut args, None).unwrap();
+        let stats_first = *solver.stats();
+
+        let mut y_second = y0.clone();
+        solver.solve(&mut y_second, x0, x1, None, &mut args, None).unwrap();
+        let stats_second = *solver.stats();
+
+        vec_approx_eq(&y_first, &y_second, 1e-15);
+        assert_eq!(stats_first.n_function, stats_second.n_function);
+        assert_eq!(stats_first.n_jacobian, stats_second.n_jacobian);
+        assert_eq!(stats_first.n_factor, stats_second.n_factor);
+        assert_eq!(stats_first.n_lin_sol, stats_second.n_lin_sol);
+        assert_eq!(stats_first.n_steps, stats_second.n_steps);
+        assert_eq!(stats_first.n_accepted, stats_second.n_accepted);
+        assert_eq!(stats_first.n_rejected, stats_second.n_rejected);
+    }
+
+    #[test]
+    fn equal_stepping_does_not_overshoot_on_fp_rounding() {
+        let (system, _, y0, mut args, _) = Samples::simple_equation_constant();
+        let params = Params::new(Method::FwEuler);
+        let mut solver = OdeSolver::new(params, system).unwrap();
+
+        // n = 49: ceil(1.0 / (1.0 / 48.5)) = 49 => h = 1.0 / 49.0;
+        // previously recomputing ceil((x1 - x) / h) evaluated ceil(49.00000000000001) = 50 and overshot x1.
+        let mut y = y0.clone();
+        solver.solve(&mut y, 0.0, 1.0, Some(1.0 / 48.5), &mut args, None).unwrap();
+        assert_eq!(solver.stats().n_steps, 49);
+        assert_eq!(solver.stats().n_accepted, 49);
+        approx_eq(y[0], 1.0, 1e-14);
+
+        // Also check h_eq = 1.0 / 49.0 directly
+        let mut y = y0.clone();
+        solver.solve(&mut y, 0.0, 1.0, Some(1.0 / 49.0), &mut args, None).unwrap();
+        approx_eq(y[0], 1.0, 1e-14);
     }
 }

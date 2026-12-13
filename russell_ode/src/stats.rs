@@ -114,6 +114,7 @@ impl Stats {
         self.nanos_factor_max = 0;
         self.nanos_lin_sol_max = 0;
         self.nanos_total = 0;
+        self.sw_total.reset();
     }
 
     /// Stops the stopwatch and updates step nanoseconds
@@ -154,7 +155,7 @@ impl Stats {
         self.nanos_total = nanos;
     }
 
-    /// Stops the stopwatch and updates n_iterations_max nanoseconds
+    /// Updates the maximum number of iterations
     pub(crate) fn update_n_iterations_max(&mut self) {
         if self.n_iterations > self.n_iterations_max {
             self.n_iterations_max = self.n_iterations;
@@ -231,7 +232,6 @@ impl fmt::Display for Stats {
                 format_nanoseconds(self.nanos_lin_sol_max),
                 format_nanoseconds(self.nanos_total),
             )
-            .unwrap();
         } else {
             write!(
                 f,
@@ -244,9 +244,7 @@ impl fmt::Display for Stats {
                 format_nanoseconds(self.nanos_step_max),
                 format_nanoseconds(self.nanos_total),
             )
-            .unwrap();
         }
-        Ok(())
     }
 }
 

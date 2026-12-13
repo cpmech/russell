@@ -3,7 +3,7 @@ use russell_ode::{Method, OdeSolver, Output, Params, Samples};
 
 #[test]
 fn test_radau5_robertson() {
-    // get get ODE system
+    // get ODE system
     let (system, x0, mut y0, mut args) = Samples::robertson();
 
     // final x

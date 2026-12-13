@@ -9,7 +9,7 @@ use std::path::Path;
 // This example corresponds to Fig 8.1 on page 125 of the reference.
 // The problem is defined in Eq (1.5') on page 5 of the reference.
 //
-// This example shows how to enable the stiffness detection.
+// This example solves the stiff Van der Pol equation with Radau5.
 //
 // # Reference
 //

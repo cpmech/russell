@@ -305,7 +305,7 @@ impl Samples {
     ///
     /// While in the first book the boundary conditions are Neumann-type, in the second book the
     /// boundary conditions are periodic. Also the initial values in the second book are different
-    /// that those in the first book.
+    /// than those in the first book.
     ///
     /// The model is given by:
     ///
@@ -417,7 +417,7 @@ impl Samples {
     /// ```text
     /// Uₘ' = 1 - 4.4 Uₘ + Uₘ² Vₘ + Σ Aₘₖ Uₖ
     ///                            k
-    /// Vₘ' =     3.4 Uₘ - Uₘ² Vₘ + Σ Aₘₖ Uₖ
+    /// Vₘ' =     3.4 Uₘ - Uₘ² Vₘ + Σ Aₘₖ Vₖ
     ///                            k
     ///
     /// where Aₘₖ are the elements of the discrete Laplacian matrix
@@ -472,7 +472,7 @@ impl Samples {
     /// * `system` -- the ODE system
     /// * `t0` -- initial t
     /// * `yy0` -- initial `Y0 = [U0, V0]ᵀ`
-    /// * `args: PdeDiscreteLaplacian2d` -- the discrete Laplacian
+    /// * `args: Fdm2d` -- the 2D finite-difference grid and discrete Laplacian
     ///
     /// # References
     ///
@@ -499,7 +499,7 @@ impl Samples {
         // number of non-zeros in the Jacobian
         let band = 5;
         let jac_nnz = if ignore_diffusion {
-            4 * s // 4 diagonal matrices + 2 banded (laplacian) matrices
+            4 * s // 4 diagonal matrices (diffusion ignored)
         } else {
             4 * s + 2 * s * band // 4 diagonal matrices + 2 banded (laplacian) matrices
         };
@@ -885,7 +885,7 @@ impl Samples {
     ///
     /// # Input
     ///
-    /// * `epsilon` -- ε coefficient; use None for the default value (= 1.0e-6)
+    /// * `epsilon` -- ε coefficient (e.g., `1.0e-6`; ignored when `stationary` is `true`)
     /// * `stationary` -- use `ε = 1` and compute the period and amplitude such that
     ///   `y = [A, 0]` is a stationary point.
     ///
@@ -1000,8 +1000,7 @@ impl Samples {
     ///     │ 1/R                                       │
     ///     │       2/S + γ h12      -γ h12             │
     /// J = │              -h12   1/S + h12             │
-    ///     │             α h12      -α h12             │
-    ///     │                                 1/S       │
+    ///     │             α h12      -α h12   1/S       │
     ///     │                                       1/S │
     ///     └                                           ┘
     ///
@@ -1175,7 +1174,7 @@ impl Samples {
     /// Converting into a system:
     ///
     /// ```text
-    /// y = y1 and y' = y2
+    /// y0 = y and y1 = y'
     /// y0' = y1
     /// y1' = -10 y0 - 11 y1 + 10 x + 11
     /// ```

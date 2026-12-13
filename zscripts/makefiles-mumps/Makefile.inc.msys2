@@ -1,8 +1,5 @@
 #
-#  This file is part of MUMPS 5.7.1, released
-#  on Thu May  2 10:15:09 UTC 2024
-#
-#  Modified for MSYS2 UCRT64 (Windows)
+#  MUMPS 5.9.2 (cpmech/MUMPS_592 thread-safe fork) — MSYS2 UCRT64 (Windows)
 #
 
 # must be at the top

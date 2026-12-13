@@ -89,7 +89,7 @@ the browser, where there is no filesystem; document that instead of adding a
 browser filesystem shim. The Ubuntu `wasm` job runs both `cargo check`
 commands; `wasm.yml` also runs a browser smoke test in `russell_sparse`
 (`tests/wasm_browser.rs`, through `wasm-bindgen-test-runner`), which is the only
-place the clock- and filesystem-free path is actually executed.
+place the `std::time::Instant`-free (`web-time`) and filesystem-free path is actually executed.
 
 ## The BLAS/LAPACK kernels live in `algebra_linear`
 
@@ -133,8 +133,9 @@ routing: `benchmarks/matmul_benchmark.rs` and `benchmarks/decomp_benchmark.rs`.
   here, so an accelerated branch never has to be reasoned about without being
   checked. The unported kernel paths (`dlaqr0`, the QR/LQ pre-reduction of
   `dgesvd`) are loose ends of `algebra_linear`, recorded there.
-- The web/WASM consumer of this crate has not been re-checked since the kernels
-  became a dependency.
+- Downstream browser/WASM consumers of this crate should be re-checked against
+  `wasm32-unknown-unknown` releases as needed (CI tests both WASI and
+  `wasm-bindgen-test-runner` in `wasm.yml`).
 
 ## Test / lint commands
 
@@ -167,7 +168,7 @@ cargo clippy --all-targets
 # monomorphization, so const-generic dimension dispatch reads as uncovered; the
 # `DA:` records of the lcov export are merged per line and are what the gate uses)
 cargo llvm-cov --workspace --features umfpack,mumps \
-  --ignore-filename-regex 'build.rs|mem_check.rs|mem_check_lab.rs|solve_matrix_market.rs|amplifier1t.rs|brusselator_pde.rs' \
+  --ignore-filename-regex 'build.rs|mem_check.rs|solve_matrix_market.rs|amplifier1t.rs|brusselator_pde.rs' \
   --lcov --output-path lcov.info
 # then the shared check (CI runs it as the cpmech/rust-cov action):
 curl -sL -o /tmp/check-coverage.bash https://raw.githubusercontent.com/cpmech/rust-cov/v1/check-coverage.bash
@@ -191,7 +192,7 @@ measurements taken while the two were one crate.
 |---|---|---|
 | `russell_pde/src/transfinite_samples.rs`, `russell_lab/src/algo/bspline.rs` | 79, 43 | `if SAVE_FIGURE { ... }` blocks: plotting code that writes SVG to a developer's disk |
 | `russell_tensor/src/polar_higham.rs` | 67 | the `dd2 == 0` branch, which needs an isotropic spectrum, and the ill-conditioned fallbacks |
-| `russell_nonlin/src/solver.rs`, `solver_arclength.rs` | 31, 27 | scenario code: the `dlambda/ds` guard needs a turning point reached while the listed step is still legal, the precise-stop redo needs `Stop::UComp`, and the failure limits need a deliberately failing system |
+| `russell_nonlin/src/solver.rs`, `solver_arclength.rs` | 31, 27 | scenario code: the `dlambda/ds` guard needs a turning point reached while the listed step is still legal, the precise-stop redo needs `Stop::MinCompU`/`Stop::MaxCompU`, and the failure limits need a deliberately failing system |
 | `russell_lab/src/os_info/mod.rs`, `russell_sparse/src/library_info.rs` | 31 | the `nvidia-smi` probe without a GPU, the `/proc/cpuinfo` fallback that `lscpu` pre-empts, the non-Linux and sysfs-less fallbacks, and the false arms of `cfg!(feature = ...)` in a build that has the feature |
 
 The remaining ~420 lines are spread over many files, none above 25; the largest are
@@ -204,16 +205,11 @@ Three rules that follow:
   `russell_tensor` read as 50% covered because `--fail-under-lines` counts a line once
   per monomorphization; the `DA:` gate exists so that this is not a reason to rewrite
   working code.
-- **When a gap is called unreachable, say what was tried.** The LAPACK entry above is
-  trustworthy because five generators were ported and verified against LAPACK's own
-  build (`families.rs`) before the sweeps were run.
+- **When a gap is called unreachable, say what was tried.** Document the concrete inputs or scenarios attempted (for example, the reference-LAPACK generator sweeps recorded in `algebra_linear`'s `AGENTS.md`).
 - **The percentage moves when function layout changes, and that is the tool, not the
   tests.** llvm-cov's `DA:` records include lines that carry no code — comments, a
   `const` declared inside a function, a literal argument on its own line — whenever
-  inlining puts a region boundary there. Consolidating two copies of `dlaln2` into
-  `auxiliary.rs` moved the gate from 96.60% to 95.37% while every executed line kept
-  its hit count (the `dgebal` entry went from 139 to 139): of `eig.rs`'s 586 missed
-  lines, 416 have no code in them. Judge a refactor by the hit counts of the lines
+  inlining puts a region boundary there. Judge a refactor by the hit counts of the lines
   that do work, and say so in the PR instead of hunting the total.
 
 `cargo test` also runs the doc examples. Always keep the tree rustfmt-clean and
@@ -222,7 +218,7 @@ warning-free.
 ## Coding conventions
 
 - **American English everywhere** — comments, doc comments, user-visible strings, Markdown, commit
-  messages. A British form is a defect; the gate is `zscripts/check-american-english.bash .` (a
+  messages. A British form is a defect; the gate is `zscripts/check-american-english.bash --exclude data .` (a
   checked-in copy of `~/01-Code/memory/tools/check-american-english.bash` with the word list embedded;
   do not edit the copy, re-copy it), and CI runs it as its own job.
 - **Double lower-case names denote a single capital letter**, matching the symbols
@@ -292,7 +288,9 @@ call site:
 
 - `base::blas_dispatch` -- dgemm (+tn/nt/tt), dgemv (+trans), ddot, dnrm2, dasum,
   idamax, dlange, zgemm (+tn/nt/tt), dger, zger, dsyrk, zherk, daxpy, zaxpy,
-  zscal, dznrm2, zgemv (+trans), zsyrk.
+  dcopy, zcopy, dscal, zscal, dznrm2, zlange, zgemv (+trans), zsyrk (with
+  `dcopy`/`zcopy`, `dscal`, and `zlange` always calling `algebra_linear::blas`
+  directly because they are measured faster in Rust at the sizes that matter).
 - `base::lapack_dispatch` -- dgesv, dgetrf, dgetri, dgeev (+ left vectors, and
   eigenvalues only), dpotrf, dsyev, dgesvd, dggev, zggev.
 
@@ -304,9 +302,9 @@ is a valid build and exercises the MKL path.
 
 **A routine stays on the old per-file path when it has no twin to mirror or no
 measured gain.** That is a decision per routine, documented where it is made, not
-a TODO: the complex routines and `small_mat_svd` (a stack array, which a LAPACK
-workspace defeats); and on the BLAS side `dcopy`/`zcopy` (one `memmove`), `dscal` and `zlange` (measured slower
-through the library at the sizes that matter). Those keep this shape:
+a TODO: the remaining complex LAPACK routines (`zgesv`, `zgetrf`, `zgetri`,
+`zpotrf`, `zheev`, `zgeev`, `zgesvd`) and `small_mat_svd` (a stack array, which
+a LAPACK workspace defeats). Those keep this shape:
 
 ```rust
 #[cfg(any(feature = "open_blas", feature = "intel_mkl"))]

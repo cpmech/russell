@@ -7,7 +7,7 @@ name: Wasm
 # lets the file-based tests (Matrix Market, JSON statistics) run instead of
 # being skipped: the point is to test the wasm build, not a path that only works
 # because CI preopened something. The browser run covers the one thing WASI
-# cannot: a target with no clock and no filesystem.
+# cannot: a target with no std::time::Instant (uses web-time) and no filesystem.
 on:
   push:
     branches: [main]

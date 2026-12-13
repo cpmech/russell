@@ -35,7 +35,7 @@ jobs:
             mingw-w64-ucrt-x86_64-suitesparse
 
       - name: Setup Rust (GNU host)
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable-x86_64-pc-windows-gnu
 
@@ -79,7 +79,7 @@ jobs:
           arch: x64
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
 

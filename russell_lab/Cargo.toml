@@ -1,6 +1,6 @@
 [package]
 name = "russell_lab"
-version = "5.8.1"
+version = "6.0.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -10,7 +10,7 @@ documentation = "https://docs.rs/russell_lab"
 readme = "README.md"
 categories = ["mathematics", "science"]
 keywords = ["matrix", "vector", "linspace"]
-exclude = ["AGENTS.md", ".github/", ".gitignore", "rustfmt.toml"]
+exclude = ["rustfmt.toml"]
 
 [features]
 # Benchmark harness only. `criterion` lives in non-wasm dev-dependencies so

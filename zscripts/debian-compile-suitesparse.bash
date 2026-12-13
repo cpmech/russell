@@ -17,7 +17,7 @@ sudo () {
 USE_INTEL_MKL=${1:-0}
 
 # Installation paths
-PREFIX="/usr/local"
+PREFIX="${RUSSELL_LOCAL_PREFIX:-${PREFIX:-/usr/local}}"
 # The layout the `umfpack` feature expects: $PREFIX/{include,lib}/umfpack
 INCDIR=$PREFIX/include/umfpack
 LIBDIR=$PREFIX/lib/umfpack

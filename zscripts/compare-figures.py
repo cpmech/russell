@@ -3,16 +3,14 @@
 """
 compare-figures.py — compare test-generated SVG figures against the references.
 
-The tests in `src/mesh/draw.rs` (and a few others) save SVG figures to
-`/tmp/gemlab`. The committed reference figures live in `data/figures`.
+The tests and examples save SVG figures to `/tmp/russell_<crate>`. The committed
+reference figures live in `<crate>/data/figures`.
 
 Two comparison modes are available:
 
 1) Text mode (default)
-   Matplotlib embeds a timestamp and its own version in every SVG (`<metadata>`),
-   and different matplotlib releases render slightly different coordinates. This
-   mode *normalizes* the SVGs before comparing — it drops the DOCTYPE, comments
-   and the `<metadata>` block, and (by default) rounds floating-point numbers —
+   Normalizes the SVGs before comparing — dropping DOCTYPE, comments, and
+   `<metadata>` blocks, and (by default) rounding floating-point numbers —
    so it reports real **content** differences instead of noise.
 
 2) Raster mode (`--raster`)
@@ -23,16 +21,19 @@ Two comparison modes are available:
 
 Typical use (from the repository root):
 
-    # text compare of the figures produced by mesh/draw.rs tests
-    ./zscripts/compare-figures.py --pattern 'test_draw_*.svg' --diff
+    # text compare of generated figures against a crate's reference directory
+    ./zscripts/compare-figures.py --generated /tmp/russell_pde \
+        --reference russell_pde/data/figures --pattern '*.svg' --diff
 
-    # pixel compare (visual, tolerant to matplotlib version differences)
-    ./zscripts/compare-figures.py --pattern 'test_draw_*.svg' --raster \
-        --pixel-tol 24 --max-diff-pct 1.0 --diff-image /tmp/gemlab/diffs
+    # pixel compare (visual, tolerant to font/renderer differences)
+    ./zscripts/compare-figures.py --generated /tmp/russell_pde \
+        --reference russell_pde/data/figures --pattern '*.svg' --raster \
+        --pixel-tol 24 --max-diff-pct 1.0 --diff-image /tmp/russell_diffs
 
     # refresh the committed references from the current output
     # (review the diff WITHOUT --update first!)
-    ./zscripts/compare-figures.py --pattern 'test_draw_*.svg' --update
+    ./zscripts/compare-figures.py --generated /tmp/russell_pde \
+        --reference russell_pde/data/figures --pattern '*.svg' --update
 
 Exit status: 0 when every compared figure is identical (or within tolerance in
 raster mode) and none is missing; 1 otherwise. With --update the status reflects
@@ -56,8 +57,8 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_GENERATED = Path("/tmp/gemlab")
-DEFAULT_REFERENCE = REPO_ROOT / "data" / "figures"
+DEFAULT_GENERATED = Path("/tmp/russell_lab")
+DEFAULT_REFERENCE = REPO_ROOT / "russell_lab" / "data" / "figures"
 
 # statuses
 OK = "IDENTICAL"
@@ -320,7 +321,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                    help="glob for generated files (default: *.svg)")
     p.add_argument("--recursive", action="store_true",
                    help="search the generated directory recursively (for projects that write "
-                        "figures into sub-directories, e.g. /tmp/plotpy/{doc_tests,integ_tests}); "
+                        "figures into sub-directories, e.g. /tmp/russell/{doc_tests,integ_tests}); "
                         "files are still matched to references by basename")
     p.add_argument("--diff", action="store_true",
                    help="text mode: print a unified diff for the files that differ")

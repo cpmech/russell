@@ -1,6 +1,5 @@
 #
-#  This file is part of MUMPS 5.7.1, released
-#  on Thu May  2 10:15:09 UTC 2024
+#  MUMPS 5.9.2 (cpmech/MUMPS_592 thread-safe fork) — Intel MKL configuration
 #
 
 # must be at the top

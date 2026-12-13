@@ -7,4 +7,5 @@
 # reference:
 #   https://github.com/taiki-e/cargo-llvm-cov
 
-cargo llvm-cov --open --ignore-filename-regex build.rs
+cargo llvm-cov --workspace --features umfpack,mumps --open \
+    --ignore-filename-regex 'build.rs|mem_check.rs|solve_matrix_market.rs|amplifier1t.rs|brusselator_pde.rs'

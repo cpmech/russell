@@ -1,6 +1,6 @@
 [package]
 name = "russell_sparse"
-version = "5.8.1"
+version = "6.0.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -10,6 +10,7 @@ documentation = "https://docs.rs/russell_sparse"
 readme = "README.md"
 categories = ["mathematics", "science"]
 keywords = ["matrix", "sparse", "solver"]
+exclude = ["rustfmt.toml"]
 
 [features]
 # Links an external BLAS/LAPACK through `russell_lab`; off for targets
@@ -27,7 +28,7 @@ mumps = []
 [dependencies]
 algebra_linear = "5.0"
 num-traits = "0.2"
-russell_lab = { path = "../russell_lab", version = "5.8.1" }
+russell_lab = { path = "../russell_lab", version = "6.0.0" }
 structopt = "0.3"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -68,3 +69,15 @@ required-features = ["umfpack"]
 [[example]]
 name = "doc_complex_umfpack_quickstart_coo"
 required-features = ["umfpack"]
+
+[[example]]
+name = "doc_lin_solver_umfpack_tiny"
+required-features = ["umfpack"]
+
+[[example]]
+name = "doc_complex_lin_solver_umfpack_tiny"
+required-features = ["umfpack"]
+
+[[example]]
+name = "complex_system"
+required-features = ["umfpack", "mumps"]

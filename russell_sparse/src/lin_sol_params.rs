@@ -1,45 +1,27 @@
 use super::{Ordering, Scaling};
 
-/// Chooses the LU factorization used by the Faer solver
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum FaerMethod {
-    /// Picks from the fill's flop proxy: supernodal above `flop_ratio_threshold`
-    ///
-    /// The proxy is `Σ col_counts² / nnz(A)` over the supernode column counts of the
-    /// analysis, so it costs nothing beyond the symbolic analysis the solver runs anyway.
-    Auto {
-        /// Threshold on the proxy: supernodal is chosen above it, simplicial at or below
-        flop_ratio_threshold: f64,
-    },
+/// Chooses the Krylov method and preconditioner used by [`crate::SolverIterative`]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum IterativeMethod {
+    /// Automatic selection: `PCG + SA-AMG` when `positive_definite` is set on a symmetric matrix,
+    /// otherwise right-preconditioned `GMRES(50) + ILUTP`
+    #[default]
+    Auto,
 
-    /// The simplicial factorization
-    Simplicial,
+    /// Preconditioned Conjugate Gradient with Smoothed-Aggregation AMG (SPD matrices)
+    PcgAmg,
 
-    /// The supernodal factorization
-    Supernodal,
-}
+    /// Preconditioned Conjugate Gradient with Block-Jacobi (SPD matrices)
+    PcgBlockJacobi,
 
-impl FaerMethod {
-    /// Default threshold used when `--faer-method auto` is requested without `--faer-flop-ratio`
-    ///
-    /// Note that `FaerMethod::default()` is [`FaerMethod::Simplicial`], not `Auto`; its
-    /// documentation carries the measured comparison that led to that default.
-    pub const DEFAULT_FLOP_RATIO_THRESHOLD: f64 = 1.0;
-}
+    /// Preconditioned Conjugate Gradient with SSOR (SPD matrices)
+    PcgSsor,
 
-impl Default for FaerMethod {
-    /// Defaults to [`FaerMethod::Simplicial`] based on the release sweep (12 matrices).
-    ///
-    /// On the SuiteSparse matrices of `benchmark-russell` with at most 1.2M pattern entries, the
-    /// supernodal path (which omits contribution blocks) was slower on every matrix that completed —
-    /// **1.06x** on `bwm2000` to **54x** on `Goodwin_040` — level only on the 157x157
-    /// `pmsim-hex8-27`, and it passed the 180s probe on `xenon1`, where simplicial takes 55s. The
-    /// synthetic 3D lattices of the sweep showed no win either, and no `flop_ratio` threshold
-    /// separated wins from regressions. `Auto { flop_ratio_threshold }` remains available for
-    /// callers whose fronts are small and dense.
-    fn default() -> Self {
-        Self::Simplicial
-    }
+    /// Right-preconditioned restarted `GMRES(50)` with pivoted `ILUTP` (general & indefinite matrices)
+    GmresIlut,
+
+    /// Right-preconditioned `BiCGSTAB` with `ILU(0)` (general non-symmetric matrices)
+    BiCgStabIlu0,
 }
 
 /// Defines the configuration parameters for the linear system solver
@@ -92,11 +74,20 @@ pub struct LinSolParams {
     /// Enforces the unsymmetric strategy, even for symmetric matrices (not recommended; UMFPACK only)
     pub umfpack_enforce_unsymmetric_strategy: bool,
 
-    /// Chooses the LU factorization in the Faer solver (Faer only)
-    ///
-    /// `Auto` picks from the fill's flop proxy (`Σ col_counts² / nnz(A)`),
-    /// while `Simplicial` and `Supernodal` force a single path.
-    pub faer_method: FaerMethod,
+    /// Chooses the Krylov driver and preconditioner for the Iterative solver (`Genie::Iterative` only)
+    pub iterative_method: IterativeMethod,
+
+    /// Relative residual tolerance `||b - A x||_2 / ||b||_2` (`Genie::Iterative` only; default `1e-12`)
+    pub iterative_rel_tol: f64,
+
+    /// Maximum Krylov iterations (`Genie::Iterative` only; `0` chooses an automatic cap)
+    pub iterative_max_iterations: usize,
+
+    /// Nodal DOF block size for `BlockJacobi` and `SA-AMG` (`Genie::Iterative` only; default `1`)
+    pub iterative_block_size: usize,
+
+    /// Enables diagonal/Ruiz matrix equilibration (`Genie::Iterative` only; default `false`)
+    pub iterative_equilibrate: bool,
 
     /// Show additional messages
     pub verbose: bool,
@@ -116,7 +107,11 @@ impl LinSolParams {
             mumps_max_work_memory: 0,
             mumps_num_threads: 0,
             umfpack_enforce_unsymmetric_strategy: false,
-            faer_method: FaerMethod::default(),
+            iterative_method: IterativeMethod::default(),
+            iterative_rel_tol: 1.0e-12,
+            iterative_max_iterations: 0,
+            iterative_block_size: 1,
+            iterative_equilibrate: false,
             verbose: false,
         }
     }
@@ -126,7 +121,7 @@ impl LinSolParams {
 
 #[cfg(test)]
 mod tests {
-    use super::{FaerMethod, LinSolParams};
+    use super::{IterativeMethod, LinSolParams};
     use crate::{Ordering, Scaling};
 
     #[test]
@@ -149,7 +144,10 @@ mod tests {
         assert_eq!(params.mumps_max_work_memory, 0);
         assert_eq!(params.mumps_num_threads, 0);
         assert!(!params.umfpack_enforce_unsymmetric_strategy);
-        assert_eq!(params.faer_method, FaerMethod::Simplicial);
-        assert_eq!(params.faer_method, FaerMethod::default());
+        assert_eq!(params.iterative_method, IterativeMethod::Auto);
+        assert_eq!(params.iterative_rel_tol, 1.0e-12);
+        assert_eq!(params.iterative_max_iterations, 0);
+        assert_eq!(params.iterative_block_size, 1);
+        assert!(!params.iterative_equilibrate);
     }
 }

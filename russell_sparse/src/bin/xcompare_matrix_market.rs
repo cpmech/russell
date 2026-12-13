@@ -585,15 +585,15 @@ mod tests {
     #[test]
     fn parse_run_reads_total_time() {
         let value = json!({
-            "main": {"solver": "Faer", "solved": true},
+            "main": {"solver": "Iterative", "solved": true},
             "matrix": {"name": "mat1", "nnz": 10, "nnz_actual": 12, "complex": false},
             "time_nanoseconds": {"total_ifs": 1234},
         });
         let root = Path::new("/tmp/results/arch-i9");
-        let file = root.join("faer").join("mat1.json");
+        let file = root.join("iterative").join("mat1.json");
         let ((matrix, solver), run) = parse_run(&value, root, &file).unwrap();
         assert_eq!(matrix, "mat1");
-        assert_eq!(solver, "faer");
+        assert_eq!(solver, "iterative");
         assert_eq!(run.time_ns, 1234);
         assert_eq!(run.nnz, 12);
         assert!(!run.complex);
@@ -602,12 +602,12 @@ mod tests {
     #[test]
     fn parse_run_skips_failed_runs() {
         let value = json!({
-            "main": {"solver": "Faer", "solved": false},
+            "main": {"solver": "Iterative", "solved": false},
             "matrix": {"name": "mat1", "nnz": 10},
             "time_nanoseconds": {"total_ifs": 1234},
         });
         let root = Path::new("/tmp/results/arch-i9");
-        let file = root.join("faer").join("mat1.json");
+        let file = root.join("iterative").join("mat1.json");
         assert!(parse_run(&value, root, &file).is_none());
     }
 }

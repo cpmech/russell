@@ -8,8 +8,8 @@ const SAVE_FIGURE: bool = false;
 
 #[test]
 fn test_arc_linear_problem() {
-    run_test(Genie::Faer, false, false);
-    run_test(Genie::Faer, true, true);
+    run_test(Genie::Iterative, false, false);
+    run_test(Genie::Iterative, true, true);
 }
 
 #[cfg(feature = "mumps")]

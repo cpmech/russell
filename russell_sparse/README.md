@@ -27,10 +27,9 @@ Matrix Market I/O, and the benchmark tools used to compare them. It is part of t
 - [Installation](#installation)
   - [Setting Cargo.toml](#setting-cargotoml)
   - [Optional features](#optional-features)
-- [Performance](#performance)
 - [🌟 Examples](#-examples)
-  - [Solve a tiny sparse linear system using the Faer solver](#solve-a-tiny-sparse-linear-system-using-the-faer-solver)
-  - [Solve a complex sparse linear system using the Faer solver](#solve-a-complex-sparse-linear-system-using-the-faer-solver)
+  - [Solve a tiny sparse linear system using the Iterative solver](#solve-a-tiny-sparse-linear-system-using-the-iterative-solver)
+  - [Solve a complex sparse linear system using the Iterative solver](#solve-a-complex-sparse-linear-system-using-the-iterative-solver)
 - [Tools](#tools)
   - [Matrix Market assets](#matrix-market-assets)
   - [solve_matrix_market](#solve_matrix_market)
@@ -53,7 +52,7 @@ This library implements tools for handling sparse matrices and functions to solv
 
 | Backend | Kind | Availability | Notes |
 |---|---|---|---|
-| **Faer** | Sparse LU | Pure Rust, always available | The default backend; `FaerMethod` selects simplicial or supernodal |
+| **Iterative** | Krylov + AMG / ILUTP | Pure Rust, always available | The default backend (via `algebra_linear::iterative`); `IterativeMethod` selects `PCG + SA-AMG`, `GMRES(50) + ILUTP`, or `BiCGSTAB + ILU(0)` |
 | [**UMFPACK**](https://github.com/DrTimothyAldenDavis/SuiteSparse) | Unsymmetric multifrontal LU | `umfpack` feature | Recommended for general sequential use |
 | [**MUMPS**](https://mumps-solver.org) | Multifrontal LU | `mumps` feature | Very large systems; supports multithreaded execution |
 
@@ -88,7 +87,7 @@ This library also provides functions to read and write Matrix Market files conta
 
 ## Installation
 
-The default build needs no external library: the sparse solver is pure Rust (the Faer backend). The optional `umfpack` and `mumps` features link external solvers, and `open_blas`/`intel_mkl` accelerate the dense kernels; [the main README file](https://github.com/cpmech/russell) has the installation steps for each platform.
+The default build needs no external library: the sparse solver is pure Rust (the Iterative backend from `algebra_linear::iterative`). The optional `umfpack` and `mumps` features link external direct solvers, and `open_blas`/`intel_mkl` accelerate the dense kernels; [the main README file](https://github.com/cpmech/russell) has the installation steps for each platform.
 
 ### Setting Cargo.toml
 
@@ -110,7 +109,7 @@ The following optional (Rust) features are available:
 * `umfpack`: Add UMFPACK (SuiteSparse) as a sparse direct solver; a local install under `RUSSELL_LOCAL_PREFIX` takes precedence over the package-manager library
 * `mumps`: Add MUMPS as a sparse direct solver; requires a locally compiled MUMPS under `RUSSELL_LOCAL_PREFIX` (Linux, macOS, and Windows with the GNU toolchain)
 
-UMFPACK is optional and off by default. With `umfpack`, the build first checks for a local install at `$RUSSELL_LOCAL_PREFIX/include/umfpack` and `$RUSSELL_LOCAL_PREFIX/lib/umfpack`. If that installation is not there — or `RUSSELL_LOCAL_PREFIX` is unset — it falls back to the system library found with `pkg-config` (or the usual include/library directories), and fails as usual if neither is available. The local installation therefore takes precedence, and a build links only one of the two sources. The default build uses the Faer solver; enable `umfpack` to add UMFPACK. On Windows the sources differ by toolchain: the GNU toolchain uses the MSYS2 package (through `MSYS2_PREFIX`), and the MSVC toolchain uses a vcpkg install (`VCPKG_ROOT` or `VCPKG_INSTALLATION_ROOT`). MUMPS needs the GNU toolchain there: its Windows build is MinGW objects plus gfortran, which MSVC cannot link.
+UMFPACK is optional and off by default. With `umfpack`, the build first checks for a local install at `$RUSSELL_LOCAL_PREFIX/include/umfpack` and `$RUSSELL_LOCAL_PREFIX/lib/umfpack`. If that installation is not there — or `RUSSELL_LOCAL_PREFIX` is unset — it falls back to the system library found with `pkg-config` (or the usual include/library directories), and fails as usual if neither is available. The local installation therefore takes precedence, and a build links only one of the two sources. The default build uses the Iterative solver; enable `umfpack` to add UMFPACK. On Windows the sources differ by toolchain: the GNU toolchain uses the MSYS2 package (through `MSYS2_PREFIX`), and the MSVC toolchain uses a vcpkg install (`VCPKG_ROOT` or `VCPKG_INSTALLATION_ROOT`). MUMPS needs the GNU toolchain there: its Windows build is MinGW objects plus gfortran, which MSVC cannot link.
 
 MUMPS is independent of UMFPACK and always comes from `RUSSELL_LOCAL_PREFIX`, which must then be set and exported. The layout is fixed:
 
@@ -127,31 +126,7 @@ The [main README file](https://github.com/cpmech/russell) has the installation s
 
 ### WebAssembly
 
-With the default features (Faer solver, no external libraries) the crate builds for `wasm32-unknown-unknown` and `wasm32-wasip1`. On the browser target the Matrix Market and JSON file helpers compile but return errors, since there is no filesystem; WASI provides one when the runtime preopens a directory. A smoke test preprocesses and solves a small system on the browser target, where there is neither a clock nor a filesystem, so the Faer path is exercised there rather than only compiled.
-
-## Performance
-
-The `Faer` solver (`Genie::Faer`) is the pure-Rust sparse solver, using `FaerMethod::Simplicial` by default. Note that `algebra_linear`'s supernodal path (`FaerMethod::Supernodal`) omits contribution blocks between supernodes and instead updates each front directly from the stored `L` and `U` columns, so large fronts are slower than simplicial. The table below compares the default simplicial path with UMFPACK on the SuiteSparse benchmark matrices that completed; the data is from [benchmark-russell](https://github.com/cpmech/benchmark-russell).
-
-| Matrix | NROW | NNZ | Faer | UMFPACK | UMFPACK / Faer |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| bwm2000 | 2,000 | 7,996 | 1.08 ms | 0.750 ms | 1.44× faster |
-| mhd1280b (c) | 1,280 | 22,778 | 0.740 ms | 0.383 ms | 1.93× faster |
-| rdb5000 | 5,000 | 29,600 | 35.2 ms | 13.6 ms | 2.59× faster |
-| mplate (c) | 5,962 | 142,190 | 3.12 s | 627 ms | 4.97× faster |
-| Goodwin_040 | 17,922 | 561,677 | 508 ms | 107 ms | 4.75× faster |
-| fp | 7,548 | 848,553 | 942 ms | 154 ms | 6.10× faster |
-| xenon1 | 48,600 | 1,181,120 | 55.0 s | 598 ms | 92× faster |
-
-`(c)` marks a complex-valued matrix; rows are sorted by NNZ. **NNZ is the matrix-file non-zero count.** Times are outlier-free averages on the benchmark machine (Arch Linux, Intel Core i9-13900KF): 5 runs for UMFPACK, and for Faer 3 runs on the fast/medium matrices (`<= 30 s`) and 1 run on `xenon1`.
-
-The Faer solver is fast on small systems: up to about 30,000 non-zeros it takes at most a few tens of milliseconds. It becomes very slow for matrices with more than **1 million** non-zeros: the `xenon1` case (NROW=48,600, 1,181,120 non-zeros) takes **55.0 s**, and matrices above 1.2 million pattern entries (starting with `twotone`, NROW=120,750, 1,224,224 non-zeros) are skipped by default in the benchmark harness. For matrices with more than **1 million** non-zeros, expect **nearly a minute** or more.
-
-The threshold is not a function of NNZ alone. The complex `mplate` (NROW=5,962, 142,190 non-zeros) takes **3.12 s**, and `RFdevice` (NROW=74,104, 365,580 non-zeros) did not finish within the **3-minute** probe; sparsity structure and numerical type matter as much as the non-zero count.
-
-UMFPACK is faster than the Faer solver on every matrix in the table; the gap grows with the fill-in, reaching **92×** on `xenon1`. The figure below shows the same ratios on a log scale (the dashed line is 1×):
-
-![UMFPACK speed-up over the Faer solver](https://raw.githubusercontent.com/cpmech/russell/main/russell_sparse/data/figures/plot_speedup_umfpack.png)
+With the default features (Iterative solver, no external libraries) the crate builds for `wasm32-unknown-unknown` and `wasm32-wasip1`. On the browser target the Matrix Market and JSON file helpers compile but return errors, since there is no filesystem; WASI provides one when the runtime preopens a directory. A smoke test preprocesses and solves a small system on the browser target, where there is neither a clock nor a filesystem, so the Iterative path is exercised there rather than only compiled.
 
 ## 🌟 Examples
 
@@ -162,7 +137,7 @@ This section illustrates how to use `russell_sparse`. See also:
 
 
 
-### Solve a tiny sparse linear system using the Faer solver
+### Solve a tiny sparse linear system using the Iterative solver
 
 ```rust
 use russell_lab::{vec_approx_eq, Vector};
@@ -175,7 +150,7 @@ fn main() -> Result<(), StrError> {
     let nnz = 5; // number of non-zero values
 
     // allocate solver
-    let mut solver = SolverFaer::new()?;
+    let mut solver = SolverIterative::new()?;
 
     // allocate the coefficient matrix
     let mut coo = CooMatrix::new(ndim, ndim, nnz, Sym::No)?;
@@ -209,7 +184,7 @@ fn main() -> Result<(), StrError> {
 }
 ```
 
-### Solve a complex sparse linear system using the Faer solver
+### Solve a complex sparse linear system using the Iterative solver
 
 ```rust
 use russell_lab::{complex_vec_approx_eq, cpx, ComplexVector};
@@ -221,7 +196,7 @@ fn main() -> Result<(), StrError> {
     let nnz = 7;
 
     // allocate solver
-    let mut solver = ComplexSolverFaer::new()?;
+    let mut solver = ComplexSolverIterative::new()?;
 
     // allocate the coefficient matrix
     //   ┌                      ┐
@@ -305,8 +280,8 @@ cargo run --release --bin solve_matrix_market -- ~/Downloads/matrix-market/bfwb6
 cargo run --release --bin solve_matrix_market -- --help
 ```
 
-The default backend is Faer. Use `--genie` (`-g`) to select another one:
-`faer`, `mumps`, or `umfpack`.
+The default backend is Iterative. Use `--genie` (`-g`) to select another one:
+`iterative`, `mumps`, or `umfpack`.
 
 ```bash
 cargo run --release --bin solve_matrix_market -- -g mumps ~/Downloads/matrix-market/bfwb62.mtx
@@ -314,7 +289,7 @@ cargo run --release --bin solve_matrix_market -- -g mumps ~/Downloads/matrix-mar
 
 By default, the binary detects the hybrid CPU topology through
 `russell_lab::os_info` and applies the benchmark policy: MUMPS uses one thread per
-physical core (P + E) and is left unpinned; Faer and UMFPACK use one BLAS thread per
+physical core (P + E) and is left unpinned; Iterative and UMFPACK use one BLAS thread per
 physical P-core and pin to the P-core logical CPUs. Explicit flags override the
 environment (`P_CORES`, `E_CORES`, `MUMPS_THREADS`, `BLAS_THREADS`), which overrides
 the detected plan. Use `--no-auto-config` to leave the library defaults and skip
@@ -329,8 +304,8 @@ Useful options:
 | `-m, --mumps-nt <n>` | MUMPS threads; `0` = auto |
 | `--cpu-affinity <list or none>` | Pin to Linux CPUs (e.g. `0-7`) or disable pinning; overrides the auto plan |
 | `--no-auto-config` | Disable automatic CPU detection and pinning |
-| `--faer-method` | Faer LU strategy: `auto`, `simplicial`, or `supernodal` |
-| `--faer-flop-ratio <f>` | Threshold for `--faer-method auto` |
+| `--iterative-method` | Iterative strategy: `auto`, `pcg-amg`, `pcg-block-jacobi`, `pcg-ssor`, `gmres-ilut`, or `bicgstab-ilu0` |
+| `--iterative-rel-tol <f>` | Relative residual tolerance for the Iterative solver (default `1e-12`) |
 | `-r, --nrun <n>` | Number of runs; timing statistics are averaged |
 | `--time-guard <seconds>` | Abort each run after this many seconds; every repetition gets its own budget. Default `200`; `0` disables it |
 | `--information` | Read the matrix, print its metadata, and exit |
@@ -471,13 +446,13 @@ The runner requires `jq` and reads
 per-run time guard (default `200` seconds).
 
 The default `OUTPUT_DIR` is `/tmp/russell_sparse/results/$SYSTEM`. Results are split
-by solver, so a MUMPS run, an UMFPACK run, and a Faer run can coexist and then be
+by solver, so a MUMPS run, an UMFPACK run, and an Iterative run can coexist and then be
 combined by `xtract_matrix_market`.
 
 The runner auto-detects the Linux CPU topology:
 
 - **MUMPS** uses one thread per physical core, including P-cores and E-cores.
-- **Faer and UMFPACK** are pinned to the P-core logical CPUs.
+- **Iterative and UMFPACK** are pinned to the P-core logical CPUs.
 - Their BLAS work uses one thread per physical P-core.
 
 Overrides are available through `P_CORES`, `E_CORES`, `MUMPS_THREADS`, and

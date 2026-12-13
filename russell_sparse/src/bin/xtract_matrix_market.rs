@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 mod matrix_metadata;
 
 /// Preferred solver column order; columns are discovered from the result files.
-const SOLVER_ORDER: [&str; 3] = ["mumps", "umfpack", "faer"];
+const SOLVER_ORDER: [&str; 3] = ["mumps", "umfpack", "iterative"];
 
 /// Descriptions of the failure keys used in the solver columns.
 const KEY_DESCRIPTIONS: &[(&str, &str)] = &[
@@ -627,12 +627,12 @@ mod tests {
 
     #[test]
     fn parse_record_works() {
-        let data = parse_record(&sample("Faer", "mat1", 10, "YesLower", true, 1234)).unwrap();
+        let data = parse_record(&sample("Iterative", "mat1", 10, "YesLower", true, 1234)).unwrap();
         assert_eq!(data.name, "mat1");
         assert_eq!(data.nnz, 10);
         assert!(data.symmetric);
         assert!(data.positive_definite);
-        assert_eq!(data.times["faer"], 1234);
+        assert_eq!(data.times["iterative"], 1234);
         assert!(data.failures.is_empty());
     }
 
@@ -668,14 +668,14 @@ mod tests {
 
     #[test]
     fn parse_record_adds_accuracy() {
-        let mut value = sample("Faer", "mat1", 10, "No", false, 1234);
+        let mut value = sample("Iterative", "mat1", 10, "No", false, 1234);
         value["verify"] = json!({
             "relative_error": 1e-6,
             "max_abs_ax": 4.0,
             "max_abs_diff": 2.0,
         });
         let data = parse_record(&value).unwrap();
-        let accuracy = data.accuracy["faer"];
+        let accuracy = data.accuracy["iterative"];
         assert_eq!(accuracy.relative_error, 1e-6);
         assert_eq!(accuracy.rel_res_b, 2.0);
         assert_eq!(accuracy.rel_res_ax, 0.5);
@@ -684,7 +684,7 @@ mod tests {
 
     #[test]
     fn failed_runs_do_not_add_accuracy() {
-        let mut value = sample("Faer", "mat1", 10, "No", false, 0);
+        let mut value = sample("Iterative", "mat1", 10, "No", false, 0);
         value["main"]["solved"] = json!(false);
         value["main"]["error_from_solver"] = json!("time guard exceeded (100 s)");
         value["verify"] = json!({
@@ -694,12 +694,12 @@ mod tests {
         });
         let data = parse_record(&value).unwrap();
         assert!(data.accuracy.is_empty());
-        assert_eq!(data.failures["faer"], "stop-time");
+        assert_eq!(data.failures["iterative"], "stop-time");
     }
 
     #[test]
     fn parse_accuracy_uses_complex_rhs_norm() {
-        let mut value = sample("Faer", "mat1", 10, "No", false, 1234);
+        let mut value = sample("Iterative", "mat1", 10, "No", false, 1234);
         value["matrix"]["complex"] = json!(true);
         value["verify"] = json!({
             "relative_error": 1e-12,
@@ -735,9 +735,9 @@ mod tests {
             ..Default::default()
         };
         row.times.insert("mumps".to_string(), 1000);
-        row.times.insert("faer".to_string(), 500);
+        row.times.insert("iterative".to_string(), 500);
         row.failures.insert("umfpack".to_string(), "no-mem");
-        let solvers: Vec<String> = ["mumps", "umfpack", "faer"].iter().map(|s| s.to_string()).collect();
+        let solvers: Vec<String> = ["mumps", "umfpack", "iterative"].iter().map(|s| s.to_string()).collect();
         let cells = relative_row(&row, &solvers);
         assert_eq!(cells[3], "1.00x");
         assert_eq!(cells[4], "no-mem");
@@ -751,9 +751,9 @@ mod tests {
             nnz: 10,
             ..Default::default()
         };
-        row.times.insert("faer".to_string(), 500);
+        row.times.insert("iterative".to_string(), 500);
         row.failures.insert("umfpack".to_string(), "no-mem");
-        let solvers: Vec<String> = ["mumps", "umfpack", "faer"].iter().map(|s| s.to_string()).collect();
+        let solvers: Vec<String> = ["mumps", "umfpack", "iterative"].iter().map(|s| s.to_string()).collect();
         let cells = relative_row(&row, &solvers);
         assert_eq!(cells.len(), 6);
         assert!(cells[3..].iter().all(|cell| cell.is_empty()));
@@ -769,7 +769,7 @@ mod tests {
 
     #[test]
     fn metadata_overrides_requested_flags() {
-        let data = parse_record(&sample("Faer", "pmsim-hex8-27", 10, "No", false, 1234)).unwrap();
+        let data = parse_record(&sample("Iterative", "pmsim-hex8-27", 10, "No", false, 1234)).unwrap();
         let mut matrices = HashMap::new();
         matrices.insert(data.name.clone(), data);
         apply_matrix_metadata(&mut matrices);
@@ -791,7 +791,7 @@ mod tests {
 
     #[test]
     fn parse_record_reads_the_complex_flag() {
-        let mut value = sample("Faer", "mat1", 10, "No", false, 1234);
+        let mut value = sample("Iterative", "mat1", 10, "No", false, 1234);
         value["matrix"]["complex"] = json!(true);
         assert!(parse_record(&value).unwrap().complex);
     }
@@ -806,12 +806,12 @@ mod tests {
 
     #[test]
     fn parse_record_skips_success_without_time() {
-        assert!(parse_record(&sample("Faer", "mat1", 10, "No", false, 0)).is_none());
+        assert!(parse_record(&sample("Iterative", "mat1", 10, "No", false, 0)).is_none());
     }
 
     #[test]
     fn parse_record_skips_information_only_records() {
-        let mut value = sample("FAER", "mat1", 10, "No", false, 0);
+        let mut value = sample("ITERATIVE", "mat1", 10, "No", false, 0);
         value["main"]["solved"] = json!(false);
         assert!(parse_record(&value).is_none());
     }
@@ -836,7 +836,7 @@ mod tests {
         for (message, key) in [
             ("the matrix is not positive definite as assumed", "not-pd"),
             ("the matrix is singular", "singular"),
-            ("the matrix is too large for the Faer solver", "too-big"),
+            ("the matrix is too large for the solver", "too-big"),
             ("the matrix must be square", "bad-input"),
             ("MUMPS is not available; enable the `mumps` feature", "not-avail"),
             ("something unexpected", "error"),
@@ -848,16 +848,16 @@ mod tests {
     #[test]
     fn merge_record_prefers_a_successful_time() {
         let mut matrices = HashMap::new();
-        let mut failed = parse_record(&sample("Faer", "mat1", 10, "No", false, 1)).unwrap();
+        let mut failed = parse_record(&sample("Iterative", "mat1", 10, "No", false, 1)).unwrap();
         failed.times.clear();
-        failed.failures.insert("faer".to_string(), "error");
+        failed.failures.insert("iterative".to_string(), "error");
         merge_record(&mut matrices, failed);
-        let data = parse_record(&sample("Faer", "mat1", 10, "No", false, 100)).unwrap();
+        let data = parse_record(&sample("Iterative", "mat1", 10, "No", false, 100)).unwrap();
         merge_record(&mut matrices, data);
 
         let row = &matrices["mat1"];
-        assert_eq!(row.times["faer"], 100);
-        assert!(!row.failures.contains_key("faer"));
+        assert_eq!(row.times["iterative"], 100);
+        assert!(!row.failures.contains_key("iterative"));
     }
 
     #[test]
@@ -894,24 +894,24 @@ mod tests {
     #[test]
     fn solver_columns_include_failures_and_are_ordered() {
         let mut row = MatrixData::default();
-        for solver in ["faer", "mumps"] {
+        for solver in ["iterative", "mumps"] {
             row.times.insert(solver.to_string(), 1);
         }
         row.failures.insert("umfpack".to_string(), "singular");
-        assert_eq!(solver_columns(&[row]), ["mumps", "umfpack", "faer"]);
+        assert_eq!(solver_columns(&[row]), ["mumps", "umfpack", "iterative"]);
     }
 
     #[test]
     fn solver_columns_work_without_mumps() {
         let mut row = MatrixData::default();
-        row.times.insert("faer".to_string(), 1);
-        assert_eq!(solver_columns(&[row]), ["faer"]);
+        row.times.insert("iterative".to_string(), 1);
+        assert_eq!(solver_columns(&[row]), ["iterative"]);
     }
 
     #[test]
     fn used_failure_keys_are_collected() {
         let mut row = MatrixData::default();
-        row.failures.insert("faer".to_string(), "singular");
+        row.failures.insert("iterative".to_string(), "singular");
         row.failures.insert("umfpack".to_string(), "no-mem");
         let keys = used_failure_keys(&[row]);
         assert!(keys.contains("singular"));

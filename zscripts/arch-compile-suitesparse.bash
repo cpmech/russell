@@ -30,7 +30,7 @@ if [ "${USE_INTEL_MKL}" = "1" ]; then
     set -u
     export | grep -i MKLROOT
 else
-    sudo pacman -S --noconfirm clang openblas
+    sudo pacman -S --noconfirm clang openblas openmp
 fi
 
 # set the compiler/linker and cmake options for SuiteSparse

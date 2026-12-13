@@ -32,7 +32,7 @@ if [ "${USE_INTEL_MKL}" = "1" ]; then
     set -u
     export | grep -i MKLROOT
 else
-    sudo apt-get install -y --no-install-recommends gfortran liblapacke-dev libopenblas-dev libomp-dev
+    sudo apt-get install -y --no-install-recommends clang gfortran liblapacke-dev libopenblas-dev libomp-dev
 fi
 
 # The MUMPS source is the thread-safe fork: every MUMPS call is dispatched to a

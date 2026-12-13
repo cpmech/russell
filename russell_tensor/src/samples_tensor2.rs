@@ -118,9 +118,9 @@ impl SamplesTensor2 {
         ]),
     };
 
-    /// Collects data for a symmetric tensor in 2D (as in plane-stress analyses) (Tensor Y)
+    /// Collects data for a symmetric generalized-plane tensor in 2D (non-zero T22) (Tensor Y)
     pub const TENSOR_Y: SampleTensor2 = SampleTensor2 {
-        desc: "Tensor Y: symmetric 2D tensor with zero out-of-plane component (T22)",
+        desc: "Tensor Y: symmetric 2D tensor with non-zero out-of-plane component (T22 = 9.0)",
         matrix: [[11.0, 3.0, 0.0], [3.0, 4.0, 0.0], [0.0, 0.0, 9.0]],
         deviator: [[3.0, 3.0, 0.0], [3.0, -4.0, 0.0], [0.0, 0.0, 1.0]],
         norm_a: 15.3622914957372, // 2.0 * f64::sqrt(59.0)
@@ -336,13 +336,13 @@ impl SamplesTensor2 {
         desc:
         matrix:
         deviator:
-        norm:
-        trace:
-        second_invariant:
-        determinant:
-        deviator_norm:
-        deviator_second_invariant:
-        deviator_determinant:
+        norm_a:
+        ii1:
+        ii2:
+        ii3:
+        norm_s:
+        jj2:
+        jj3:
         eigenvalues:
         eigenprojectors:
     };

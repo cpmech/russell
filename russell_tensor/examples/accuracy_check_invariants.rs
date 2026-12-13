@@ -7,7 +7,7 @@
 //!
 //! Three variants are compared:
 //!
-//! * `HZ` — the numerically stable formulas of Habera & Zilian (2026) (Algorithms 2 and 5)
+//! * `HZ` — the numerically stable formulas of Habera & Zilian (2025) (Algorithms 2 and 5)
 //!   applied directly to the 3×3 matrix
 //! * `HA23` — [Tensor2::invariant_jj2] / [Tensor2::invariant_jj3] (Harari & Albocher 2023)
 //! * `naive` — the naive deviatoric formulas
@@ -163,7 +163,7 @@ fn build_a(q: &[[f64; 3]; 3], d: &[f64; 3]) -> [[f64; 3]; 3] {
     a
 }
 
-/// Habera & Zilian (2026) symmetric invariants (Algorithms 2 and 5) applied directly to the 3×3 matrix
+/// Habera & Zilian (2025) symmetric invariants (Algorithms 2 and 5) applied directly to the 3×3 matrix
 fn hz(a: &[[f64; 3]; 3]) -> (f64, f64) {
     let (a00, a01, a02) = (a[0][0], a[0][1], a[0][2]);
     let (a11, a12, a22) = (a[1][1], a[1][2], a[2][2]);

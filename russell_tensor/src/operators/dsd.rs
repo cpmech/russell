@@ -1,7 +1,7 @@
-use crate::ADD;
+use crate::TensorOp;
 use crate::{Tensor2, Tensor4};
 
-/// Performs the duo-sum-dyadic (dsd) operation with two Tensor2 yielding a minor-symmetric Tensor4
+/// Performs the duo-sum-dyadic (dsd) operation with two Tensor2 yielding a major-symmetric Tensor4
 ///
 /// Computes:
 ///
@@ -15,26 +15,30 @@ use crate::{Tensor2, Tensor4};
 /// Dᵢⱼₖₗ = s (Aᵢⱼ Bₖₗ + Bᵢⱼ Aₖₗ)
 /// ```
 ///
-/// **Note:** For `N = 4` (symmetric generalized plane), the `{00,11,22,01}` block
-/// is analytically zero.
+/// **Note:** For `N = 4` (symmetric generalized plane), only the `{00,11,22,01}` block of the
+/// result is computed; the unrepresented out-of-plane shear components are omitted.
+/// See the reduced dimension and truncation (chop) strategy in the crate documentation.
 ///
 /// # Output
 ///
-/// * `dd` -- The resulting tensor (minor-symmetric)
+/// * `dd` -- The resulting tensor (major-symmetric; also minor-symmetric when `N = 4` or `N = 6`)
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
-/// * `aa` -- Second-order tensor, symmetric or not.
-pub fn dsd_fn<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, aa: &Tensor2<N>, bb: &Tensor2<N>) {
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
+/// * `s` -- the scalar multiplier
+/// * `aa` -- first second-order tensor, symmetric or not
+/// * `bb` -- second second-order tensor, symmetric or not
+pub fn dsd_fn<const N: usize>(dd: &mut Tensor4<N>, op: TensorOp, s: f64, aa: &Tensor2<N>, bb: &Tensor2<N>) {
     dsd_fn_vec::<N>(dd, op, s, aa.as_vec(), bb.as_vec());
 }
 
 /// Internal (unrolled) duo-sum-dyadic operation on raw Kelvin-Mandel vectors.
 #[rustfmt::skip]
 #[inline]
-pub(crate) fn dsd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, a: &[f64; N], b: &[f64; N]) {
-    if op == ADD {
+pub(crate) fn dsd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: TensorOp, s: f64, a: &[f64; N], b: &[f64; N]) {
+    match op {
+        TensorOp::Add => {
         if N == 4 {
             dd.add(0, 0, s*(2.0*a[0]*b[0]));
             dd.add(0, 1, s*(a[0]*b[1] + a[1]*b[0]));
@@ -190,7 +194,8 @@ pub(crate) fn dsd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, a:
             dd.add(8, 7, s*(a[8]*b[7] + a[7]*b[8]));
             dd.add(8, 8, s*(2.0*a[8]*b[8]));
         }
-    } else {
+        }
+        TensorOp::Set => {
         if N == 4 {
             dd.set(0, 0, s*(2.0*a[0]*b[0]));
             dd.set(0, 1, s*(a[0]*b[1] + a[1]*b[0]));
@@ -345,6 +350,7 @@ pub(crate) fn dsd_fn_vec<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, a:
             dd.set(8, 6, s*(a[8]*b[6] + a[6]*b[8]));
             dd.set(8, 7, s*(a[8]*b[7] + a[7]*b[8]));
             dd.set(8, 8, s*(2.0*a[8]*b[8]));
+        }
         }
     }
 }

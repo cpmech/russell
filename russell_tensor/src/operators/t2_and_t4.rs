@@ -1,7 +1,7 @@
-use crate::ADD;
+use crate::TensorOp;
 use crate::{Tensor2, Tensor4};
 
-/// Performs the dyadic product between two Tensor2 resulting a Tensor4
+/// Performs the dyadic product between two Tensor2 resulting in a Tensor4
 ///
 /// ```text
 /// ADD: D += α a ⊗ b  or  SET: D = α a ⊗ b
@@ -25,7 +25,7 @@ use crate::{Tensor2, Tensor4};
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `alpha` -- the multiplier α
 /// * `a` -- first tensor
 /// * `b` -- second tensor
@@ -114,17 +114,20 @@ use crate::{Tensor2, Tensor4};
 ///     Ok(())
 /// }
 /// ```
-pub fn t2_dyad_t2<const N: usize>(dd: &mut Tensor4<N>, op: u8, alpha: f64, a: &Tensor2<N>, b: &Tensor2<N>) {
-    if op == ADD {
-        for m in 0..N {
-            for n in 0..N {
-                dd.add(m, n, alpha * a.vec[m] * b.vec[n]);
+pub fn t2_dyad_t2<const N: usize>(dd: &mut Tensor4<N>, op: TensorOp, alpha: f64, a: &Tensor2<N>, b: &Tensor2<N>) {
+    match op {
+        TensorOp::Add => {
+            for m in 0..N {
+                for n in 0..N {
+                    dd.add(m, n, alpha * a.vec[m] * b.vec[n]);
+                }
             }
         }
-    } else {
-        for m in 0..N {
-            for n in 0..N {
-                dd.set(m, n, alpha * a.vec[m] * b.vec[n]);
+        TensorOp::Set => {
+            for m in 0..N {
+                for n in 0..N {
+                    dd.set(m, n, alpha * a.vec[m] * b.vec[n]);
+                }
             }
         }
     }
@@ -156,7 +159,7 @@ pub fn t2_dyad_t2<const N: usize>(dd: &mut Tensor4<N>, op: u8, alpha: f64, a: &T
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `alpha` -- the scalar multiplier
 /// * `dd` -- the fourth-order tensor
 /// * `a` -- the input second-order tensor
@@ -202,8 +205,6 @@ pub fn t2_dyad_t2<const N: usize>(dd: &mut Tensor4<N>, op: u8, alpha: f64, a: &T
 /// }
 /// ```
 ///
-/// # Examples
-///
 /// ## Example with ADD
 ///
 /// ```
@@ -246,22 +247,25 @@ pub fn t2_dyad_t2<const N: usize>(dd: &mut Tensor4<N>, op: u8, alpha: f64, a: &T
 ///     Ok(())
 /// }
 /// ```
-pub fn t4_ddot_t2<const N: usize>(b: &mut Tensor2<N>, op: u8, alpha: f64, dd: &Tensor4<N>, a: &Tensor2<N>) {
-    if op == ADD {
-        for m in 0..N {
-            let mut s = 0.0;
-            for n in 0..N {
-                s += dd.get(m, n) * a.vec[n];
+pub fn t4_ddot_t2<const N: usize>(b: &mut Tensor2<N>, op: TensorOp, alpha: f64, dd: &Tensor4<N>, a: &Tensor2<N>) {
+    match op {
+        TensorOp::Add => {
+            for m in 0..N {
+                let mut s = 0.0;
+                for n in 0..N {
+                    s += dd.get(m, n) * a.vec[n];
+                }
+                b.vec[m] += alpha * s;
             }
-            b.vec[m] += alpha * s;
         }
-    } else {
-        for m in 0..N {
-            let mut s = 0.0;
-            for n in 0..N {
-                s += dd.get(m, n) * a.vec[n];
+        TensorOp::Set => {
+            for m in 0..N {
+                let mut s = 0.0;
+                for n in 0..N {
+                    s += dd.get(m, n) * a.vec[n];
+                }
+                b.vec[m] = alpha * s;
             }
-            b.vec[m] = alpha * s;
         }
     }
 }
@@ -287,7 +291,7 @@ pub fn t4_ddot_t2<const N: usize>(b: &mut Tensor2<N>, op: u8, alpha: f64, dd: &T
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
 /// * `alpha` -- the scalar multiplier
 /// * `a` -- the input second-order tensor
 /// * `dd` -- the fourth-order tensor
@@ -330,22 +334,25 @@ pub fn t4_ddot_t2<const N: usize>(b: &mut Tensor2<N>, op: u8, alpha: f64, dd: &T
 ///     Ok(())
 /// }
 /// ```
-pub fn t2_ddot_t4<const N: usize>(b: &mut Tensor2<N>, op: u8, alpha: f64, a: &Tensor2<N>, dd: &Tensor4<N>) {
-    if op == ADD {
-        for n in 0..N {
-            let mut s = 0.0;
-            for m in 0..N {
-                s += a.vec[m] * dd.get(m, n);
+pub fn t2_ddot_t4<const N: usize>(b: &mut Tensor2<N>, op: TensorOp, alpha: f64, a: &Tensor2<N>, dd: &Tensor4<N>) {
+    match op {
+        TensorOp::Add => {
+            for n in 0..N {
+                let mut s = 0.0;
+                for m in 0..N {
+                    s += a.vec[m] * dd.get(m, n);
+                }
+                b.vec[n] += alpha * s;
             }
-            b.vec[n] += alpha * s;
         }
-    } else {
-        for n in 0..N {
-            let mut s = 0.0;
-            for m in 0..N {
-                s += a.vec[m] * dd.get(m, n);
+        TensorOp::Set => {
+            for n in 0..N {
+                let mut s = 0.0;
+                for m in 0..N {
+                    s += a.vec[m] * dd.get(m, n);
+                }
+                b.vec[n] = alpha * s;
             }
-            b.vec[n] = alpha * s;
         }
     }
 }
@@ -404,15 +411,15 @@ pub fn t2_ddot_t4_ddot_t2<const N: usize>(a: &Tensor2<N>, dd: &Tensor4<N>, b: &T
 /// With Cartesian components:
 ///
 /// ```text
-/// Eᵢⱼₖₗ = α Dᵢⱼₖₗ + β Σ Σ Σ Σ (Dᵢⱼₛₜ aₛₜ) (bₒₚ Dₒₚₖₗ)
-///                     s t o p
+/// Eᵢⱼₖₗ = α Dᵢⱼₖₗ + β Σ Σ Σ Σ (Dᵢⱼᵣₛ aᵣₛ) (bₜᵤ Dₜᵤₖₗ)
+///                     r s t u
 /// ```
 ///
 /// Or, in Kelvin-Mandel basis:
 ///
 /// ```text
-/// Eₘₙ = α Dₘₙ + β Σ Σ (Dₘₐ aₐ) (bₑ Dₑₙ)
-///                 a e
+/// Eₘₙ = α Dₘₙ + β Σ Σ (Dₘₚ aₚ) (b_q D_qₙ)
+///                 p q
 /// ```
 ///
 /// Note: the elastoplastic modulus in Plasticity needs this operation.
@@ -446,7 +453,7 @@ pub fn t4_ddot_t2_dyad_t2_ddot_t4<const N: usize>(ee: &mut Tensor4<N>, alpha: f6
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{MN_TO_IJKL, SET, SamplesTensor4};
+    use crate::{ADD, MN_TO_IJKL, SET, SamplesTensor4};
     use russell_lab::{Matrix, approx_eq, mat_approx_eq};
 
     #[test]

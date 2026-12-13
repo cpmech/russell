@@ -2,7 +2,7 @@ use crate::Tensor2;
 use crate::{IDENTITY2, SQRT_2, SQRT_3, SQRT_6};
 use russell_lab::small_mat_mat_mul;
 
-/// Rotates the eigenvalues to the principal values space
+/// Maps principal values (eigenvalues) to octahedral coordinates
 ///
 /// Returns `(λ_star_1, λ_star_2, λ_star_3)`
 pub fn eigen_octahedral(ll: &[f64; 3]) -> (f64, f64, f64) {
@@ -237,19 +237,20 @@ mod tests {
         let tol_orth = 1e-15;
         let tol_comp = 1e-15;
 
-        // correct projectors
+        // correct projectors (n0 ⊗ n0, n1 ⊗ n1, n2 ⊗ n2)
+        // n0 = [2/3, -2/3, 1/3]
         let dyad0 = [
             [4.0 / 9.0, -4.0 / 9.0, 2.0 / 9.0],
             [-4.0 / 9.0, 4.0 / 9.0, -2.0 / 9.0],
             [2.0 / 9.0, -2.0 / 9.0, 1.0 / 9.0],
         ];
-        // n1 ⊗ n1 associated with λ1 = 4
+        // n1 = [-2/3, -1/3, 2/3]
         let dyad1 = [
             [4.0 / 9.0, 2.0 / 9.0, -4.0 / 9.0],
             [2.0 / 9.0, 1.0 / 9.0, -2.0 / 9.0],
             [-4.0 / 9.0, -2.0 / 9.0, 4.0 / 9.0],
         ];
-        // n2 ⊗ n2 associated with λ2 = 2
+        // n2 = [1/3, 2/3, 2/3]
         let dyad2 = [
             [1.0 / 9.0, 2.0 / 9.0, 2.0 / 9.0],
             [2.0 / 9.0, 4.0 / 9.0, 4.0 / 9.0],
@@ -318,19 +319,20 @@ mod tests {
         let tol_idem = 1e-15;
         let tol_orth = 1e-15;
 
-        // correct projectors
+        // correct projectors (n0 ⊗ n0, n1 ⊗ n1, n2 ⊗ n2)
+        // n0 = [2/3, -2/3, 1/3]
         let dyad0 = [
             [4.0 / 9.0, -4.0 / 9.0, 2.0 / 9.0],
             [-4.0 / 9.0, 4.0 / 9.0, -2.0 / 9.0],
             [2.0 / 9.0, -2.0 / 9.0, 1.0 / 9.0],
         ];
-        // n1 ⊗ n1 associated with λ1 = 4
+        // n1 = [-2/3, -1/3, 2/3]
         let dyad1 = [
             [4.0 / 9.0, 2.0 / 9.0, -4.0 / 9.0],
             [2.0 / 9.0, 1.0 / 9.0, -2.0 / 9.0],
             [-4.0 / 9.0, -2.0 / 9.0, 4.0 / 9.0],
         ];
-        // n2 ⊗ n2 associated with λ2 = 2
+        // n2 = [1/3, 2/3, 2/3]
         let dyad2 = [
             [1.0 / 9.0, 2.0 / 9.0, 2.0 / 9.0],
             [2.0 / 9.0, 4.0 / 9.0, 4.0 / 9.0],

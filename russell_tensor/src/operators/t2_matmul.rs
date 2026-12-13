@@ -26,7 +26,7 @@ use crate::{SQRT_2, StrError};
 /// | C = α Aᵀ · A | `9` | (same as a) | `6` | `true` | `false` |
 /// | C = α chop(Aᵀ · B) | `9` | `9` | `6 or 9` | `true` | `false` |
 /// | C = α Aᵀ · B | `9` | `9` | `9` | `true` | `false` |
-/// | C = α A · A | `9` | (same as a) | `6` | `false` | `true` |
+/// | C = α A · Aᵀ | `9` | (same as a) | `6` | `false` | `true` |
 /// | C = α chop(A · Bᵀ) | `9` | `9` | `6 or 9` | `false` | `true` |
 /// | C = α A · Bᵀ | `9` | `9` | `9` | `false` | `true` |
 /// | C = α Aᵀ · Bᵀ | `9` | `9` | `9` | `true` | `true` |
@@ -67,37 +67,37 @@ pub fn t2_matmul<const L: usize, const M: usize, const N: usize>(
         (9, 9, false, false) => {
             if a as *const _ as *const () == b as *const _ as *const () {
                 if L != 9 {
-                    return Err("c must be General for this combination");
+                    return Err("c must be general for this combination");
                 }
                 t2_gen_dot_self(c.as_mut_vec(), alpha, a.as_vec());
             } else {
                 if L != 9 {
-                    return Err("c must be General for this combination");
+                    return Err("c must be general for this combination");
                 }
                 t2_gen_dot_gen(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
             }
         }
         (9, 6, false, true) | (9, 6, false, false) => {
             if L != 9 {
-                return Err("c must be General for this combination");
+                return Err("c must be general for this combination");
             }
             t2_gen_dot_sym(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
         }
         (6, 9, true, false) | (6, 9, false, false) => {
             if L != 9 {
-                return Err("c must be General for this combination");
+                return Err("c must be general for this combination");
             }
             t2_sym_dot_gen(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
         }
         (6, 6, true, true) | (6, 6, true, false) | (6, 6, false, true) | (6, 6, false, false) => {
             if a as *const _ as *const () == b as *const _ as *const () {
                 if L != 6 {
-                    return Err("c must be Symmetric for this combination");
+                    return Err("c must be symmetric for this combination");
                 }
                 t2_sym_dot_self(c.as_mut_vec(), alpha, a.as_vec());
             } else {
                 if L != 9 {
-                    return Err("c must be General for this combination");
+                    return Err("c must be general for this combination");
                 }
                 t2_sym_dot_sym(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
             }
@@ -105,7 +105,7 @@ pub fn t2_matmul<const L: usize, const M: usize, const N: usize>(
         (9, 9, true, false) => {
             if a as *const _ as *const () == b as *const _ as *const () {
                 if L != 6 {
-                    return Err("c must be Symmetric for this combination");
+                    return Err("c must be symmetric for this combination");
                 }
                 t2_gen_tra_dot_self(c.as_mut_vec(), alpha, a.as_vec());
             } else {
@@ -114,14 +114,14 @@ pub fn t2_matmul<const L: usize, const M: usize, const N: usize>(
                 } else if L == 9 {
                     t2_gen_tra_dot_gen(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
                 } else {
-                    return Err("c must be Symmetric or General for this combination");
+                    return Err("c must be symmetric or general for this combination");
                 }
             }
         }
         (9, 9, false, true) => {
             if a as *const _ as *const () == b as *const _ as *const () {
                 if L != 6 {
-                    return Err("c must be Symmetric for this combination");
+                    return Err("c must be symmetric for this combination");
                 }
                 t2_gen_dot_self_tra(c.as_mut_vec(), alpha, a.as_vec());
             } else {
@@ -130,30 +130,30 @@ pub fn t2_matmul<const L: usize, const M: usize, const N: usize>(
                 } else if L == 9 {
                     t2_gen_dot_gen_tra(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
                 } else {
-                    return Err("c must be Symmetric or General for this combination");
+                    return Err("c must be symmetric or general for this combination");
                 }
             }
         }
         (9, 9, true, true) => {
             if L != 9 {
-                return Err("c must be General for this combination");
+                return Err("c must be general for this combination");
             }
             t2_gen_tra_dot_gen_tra(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
         }
         (6, 9, true, true) | (6, 9, false, true) => {
             if L != 9 {
-                return Err("c must be General for this combination");
+                return Err("c must be general for this combination");
             }
             t2_sym_dot_gen_tra(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
         }
         (9, 6, true, true) | (9, 6, true, false) => {
             if L != 9 {
-                return Err("c must be General for this combination");
+                return Err("c must be general for this combination");
             }
             t2_gen_tra_dot_sym(c.as_mut_vec(), alpha, a.as_vec(), b.as_vec());
         }
         (4, _, _, _) | (_, 4, _, _) => {
-            return Err("t2_matmul: generalized plane (N = 4) is not supported; use Symmetric instead");
+            return Err("t2_matmul: generalized plane (N = 4) is not supported; use symmetric instead");
         }
         _ => return Err("t2_matmul: unsupported combination"),
     }

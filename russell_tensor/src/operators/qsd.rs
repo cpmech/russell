@@ -1,4 +1,4 @@
-use crate::{ADD, SQRT_2};
+use crate::{SQRT_2, TensorOp};
 use crate::{Tensor2, Tensor4};
 
 /// Performs the quad-sum-dyadic (qsd) operation with two Tensor2 yielding a minor-symmetric Tensor4
@@ -27,18 +27,20 @@ use crate::{Tensor2, Tensor4};
 ///
 /// # Input
 ///
-/// * `op` -- operation: ADD or SET
+/// * `op` -- operation: [TensorOp::Add] (`ADD`) or [TensorOp::Set] (`SET`)
+/// * `s` -- the scalar multiplier
 /// * `aa` -- Second-order tensor, symmetric or not
 /// * `bb` -- Second-order tensor, symmetric or not
-pub fn qsd_fn<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, aa: &Tensor2<N>, bb: &Tensor2<N>) {
+pub fn qsd_fn<const N: usize>(dd: &mut Tensor4<N>, op: TensorOp, s: f64, aa: &Tensor2<N>, bb: &Tensor2<N>) {
     qsd_fn_slice::<N>(dd, op, s, aa.as_vec(), bb.as_vec());
 }
 
 /// Internal (unrolled) quad-sum-dyadic operation on raw Kelvin-Mandel vectors.
 #[rustfmt::skip]
 #[inline]
-pub(crate) fn qsd_fn_slice<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, a: &[f64], b: &[f64]) {
-    if op == ADD {
+pub(crate) fn qsd_fn_slice<const N: usize>(dd: &mut Tensor4<N>, op: TensorOp, s: f64, a: &[f64], b: &[f64]) {
+    match op {
+        TensorOp::Add => {
         if N == 4 {
             dd.add(0, 0, s*(4.0*a[0]*b[0]));
             dd.add(0, 1, s*(2.0*a[3]*b[3]));
@@ -146,7 +148,8 @@ pub(crate) fn qsd_fn_slice<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, 
             dd.add(5, 4, s*(SQRT_2*(a[3] + a[6])*b[2] + SQRT_2*a[2]*(b[3] + b[6]) + (a[5] + a[8])*(b[4] - b[7]) + (a[4] - a[7])*(b[5] + b[8])));
             dd.add(5, 5, s*(2.0*(a[2]*b[0] + a[0]*b[2] + a[5]*b[5] - a[8]*b[8])));
         }
-    } else {
+        }
+        TensorOp::Set => {
         if N == 4 {
             dd.set(0, 0, s*(4.0*a[0]*b[0]));
             dd.set(0, 1, s*(2.0*a[3]*b[3]));
@@ -211,6 +214,7 @@ pub(crate) fn qsd_fn_slice<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, 
             dd.set(5, 5, s*(2.0*(a[2]*b[0] + a[0]*b[2] + a[5]*b[5])));
         } else {
             debug_assert!(N == 9);
+            dd.clear();
 
             dd.set(0, 0, s*(4.0*a[0]*b[0]));
             dd.set(0, 1, s*(2.0*(a[3] + a[6])*(b[3] + b[6])));
@@ -253,6 +257,7 @@ pub(crate) fn qsd_fn_slice<const N: usize>(dd: &mut Tensor4<N>, op: u8, s: f64, 
             dd.set(5, 3, s*(SQRT_2*(a[4] - a[7])*b[0] + (a[5] - a[8])*(b[3] + b[6]) + SQRT_2*a[0]*(b[4] - b[7]) + (a[3] + a[6])*(b[5] - b[8])));
             dd.set(5, 4, s*(SQRT_2*(a[3] + a[6])*b[2] + SQRT_2*a[2]*(b[3] + b[6]) + (a[5] + a[8])*(b[4] - b[7]) + (a[4] - a[7])*(b[5] + b[8])));
             dd.set(5, 5, s*(2.0*(a[2]*b[0] + a[0]*b[2] + a[5]*b[5] - a[8]*b[8])));
+        }
         }
     }
 }
@@ -448,5 +453,29 @@ mod tests {
         qsd_fn(&mut dd, SET, 2.0, &a, &b);
         qsd_fn(&mut dd, ADD, 3.0, &a, &b);
         check_qsd(5.0, &a, &b, &dd, 1e-12);
+    }
+
+    #[test]
+    fn qsd_fn_set_clears_dirty_skew_n9() {
+        #[rustfmt::skip]
+        let a = Tensor2::<9>::from_std_matrix(&[
+            [1.0, 2.0, 3.0],
+            [4.0, 5.0, 6.0],
+            [7.0, 8.0, 9.0],
+        ]).unwrap();
+        #[rustfmt::skip]
+        let b = Tensor2::<9>::from_std_matrix(&[
+            [9.0, 8.0, 7.0],
+            [6.0, 5.0, 4.0],
+            [3.0, 2.0, 1.0],
+        ]).unwrap();
+        let mut dd = Tensor4::<9>::new();
+        for m in 0..9 {
+            for n in 0..9 {
+                dd.set(m, n, 999.0);
+            }
+        }
+        qsd_fn(&mut dd, SET, 2.0, &a, &b);
+        check_qsd(2.0, &a, &b, &dd, 1e-12);
     }
 }

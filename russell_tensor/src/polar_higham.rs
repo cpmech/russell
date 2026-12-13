@@ -51,6 +51,9 @@ fn polar_quaternion_raw(aa_in: &[[f64; 3]; 3]) -> ([[f64; 3]; 3], [[f64; 3]; 3])
         }
     }
     n = n.sqrt();
+    if n == 0.0 {
+        return ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], [[0.0; 3]; 3]);
+    }
     let mut a = [[0.0f64; 3]; 3];
     for i in 0..3 {
         for j in 0..3 {
@@ -447,11 +450,11 @@ fn polar_quaternion_raw(aa_in: &[[f64; 3]; 3]) -> ([[f64; 3]; 3], [[f64; 3]; 3])
         bb[3][3] -= l[3][0] * bb[0][3];
 
         // Second step
-        r = 2;
-        if bb[2][2] < bb[1][1] {
-            r = 1;
+        r = 3;
+        if bb[3][3] < bb[2][2] {
+            r = 2;
         }
-        if bb[r][r] > bb[0][0] {
+        if bb[r][r] > bb[1][1] {
             p.swap(1, r);
             bb.swap(1, r);
             for k in 0..4 {
@@ -594,7 +597,7 @@ fn polar_quaternion_raw(aa_in: &[[f64; 3]; 3]) -> ([[f64; 3]; 3], [[f64; 3]; 3])
                 }
                 let mut col: [f64; 4];
                 if hh3[0][1].abs() < 1e-15 {
-                    if hh3[0][0] > hh3[0][1] {
+                    if hh3[0][0] > hh3[1][1] {
                         col = [vv[0][0], vv[1][0], vv[2][0], vv[3][0]];
                     } else {
                         col = [vv[0][1], vv[1][1], vv[2][1], vv[3][1]];
@@ -877,5 +880,43 @@ mod tests {
         check_agree(&a);
         mat_approx_eq(&q.as_std_matrix(), &ReferencePolarDecomp::example03_rotation(), 1e-3);
         mat_approx_eq(&h.as_std_matrix(), &ReferencePolarDecomp::example03_stretch(), 1e-3);
+    }
+
+    #[test]
+    fn polar_quaternion_higham_handles_rank1_and_zero() {
+        // Rank-1 diagonal matrices (exercises full LDL Step 2 pivot selection & subspace branch)
+        for diag in [[1.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 3.0], [-5.0, 0.0, 0.0]] {
+            #[rustfmt::skip]
+            let a = Tensor2::<9>::from_std_matrix(&[
+                [diag[0], 0.0,     0.0    ],
+                [0.0,     diag[1], 0.0    ],
+                [0.0,     0.0,     diag[2]],
+            ]).unwrap();
+            let mut q = Tensor2::<9>::new();
+            let mut h = Tensor2::<6>::new();
+            polar_quaternion_higham(&mut q, &mut h, &a).unwrap();
+            check_polar(&a, &q, &h, 1e-13);
+        }
+
+        // Rotated rank-1 matrix u ⊗ v
+        #[rustfmt::skip]
+        let a = Tensor2::<9>::from_std_matrix(&[
+            [1.0, 2.0, 3.0],
+            [2.0, 4.0, 6.0],
+            [3.0, 6.0, 9.0],
+        ]).unwrap();
+        let mut q = Tensor2::<9>::new();
+        let mut h = Tensor2::<6>::new();
+        polar_quaternion_higham(&mut q, &mut h, &a).unwrap();
+        check_polar(&a, &q, &h, 1e-13);
+
+        // Zero matrix: returns Q = I, H = 0 (consistent with PolarAlgo::SVD)
+        let zero = Tensor2::<9>::new();
+        let mut q = Tensor2::<9>::new();
+        let mut h = Tensor2::<6>::new();
+        polar_quaternion_higham(&mut q, &mut h, &zero).unwrap();
+        check_polar(&zero, &q, &h, 1e-14);
+        mat_approx_eq(&q.as_std_matrix(), &[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], 1e-14);
+        mat_approx_eq(&h.as_std_matrix(), &[[0.0; 3]; 3], 1e-14);
     }
 }

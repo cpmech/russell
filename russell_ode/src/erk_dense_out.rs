@@ -14,7 +14,10 @@ pub(crate) struct ErkDenseOut {
     /// Dense output values (nstage_dense * ndim)
     d: Vec<Vector>,
 
-    /// k values for dense output
+    /// Stage 13 function evaluation f(x + h, w) for DoPri8 dense output
+    k13: Vector,
+
+    /// k values for dense output (stages 14, 15, 16 for DoPri8)
     kd: Vec<Vector>,
 
     /// y values for dense output
@@ -41,6 +44,7 @@ impl ErkDenseOut {
                 method,
                 ndim,
                 d: vec![Vector::new(ndim); 5],
+                k13: Vector::new(0),
                 kd: Vec::new(),
                 yd: Vector::new(0),
             }),
@@ -50,6 +54,7 @@ impl ErkDenseOut {
                 method,
                 ndim,
                 d: vec![Vector::new(ndim); 8],
+                k13: Vector::new(ndim),
                 kd: vec![Vector::new(ndim); 3],
                 yd: Vector::new(ndim),
             }),
@@ -89,7 +94,10 @@ impl ErkDenseOut {
             let ccd = &DORMAND_PRINCE_8_CD;
             let dd = &DORMAND_PRINCE_8_D;
 
-            // first function evaluation
+            // stage 13 function evaluation at (x + h, w)
+            (system.function)(&mut self.k13, x + h, w, args)?;
+
+            // stage 14 function evaluation
             for m in 0..self.ndim {
                 self.yd[m] = y[m]
                     + h * (aad[0][0] * k[0][m]
@@ -99,12 +107,12 @@ impl ErkDenseOut {
                         + aad[0][9] * k[9][m]
                         + aad[0][10] * k[10][m]
                         + aad[0][11] * k[11][m]
-                        + aad[0][12] * k[11][m]);
+                        + aad[0][12] * self.k13[m]);
             }
             let u = x + ccd[0] * h;
             (system.function)(&mut self.kd[0], u, &self.yd, args)?;
 
-            // second function evaluation
+            // stage 15 function evaluation
             for m in 0..self.ndim {
                 self.yd[m] = y[m]
                     + h * (aad[1][0] * k[0][m]
@@ -113,13 +121,13 @@ impl ErkDenseOut {
                         + aad[1][7] * k[7][m]
                         + aad[1][10] * k[10][m]
                         + aad[1][11] * k[11][m]
-                        + aad[1][12] * k[11][m]
+                        + aad[1][12] * self.k13[m]
                         + aad[1][13] * self.kd[0][m]);
             }
             let u = x + ccd[1] * h;
             (system.function)(&mut self.kd[1], u, &self.yd, args)?;
 
-            // next third function evaluation
+            // stage 16 function evaluation
             for m in 0..self.ndim {
                 self.yd[m] = y[m]
                     + h * (aad[2][0] * k[0][m]
@@ -127,7 +135,7 @@ impl ErkDenseOut {
                         + aad[2][6] * k[6][m]
                         + aad[2][7] * k[7][m]
                         + aad[2][8] * k[8][m]
-                        + aad[2][12] * k[11][m]
+                        + aad[2][12] * self.k13[m]
                         + aad[2][13] * self.kd[0][m]
                         + aad[2][14] * self.kd[1][m]);
             }
@@ -141,7 +149,7 @@ impl ErkDenseOut {
                 self.d[0][m] = y[m];
                 self.d[1][m] = y_diff;
                 self.d[2][m] = b_spl;
-                self.d[3][m] = y_diff - h * k[11][m] - b_spl;
+                self.d[3][m] = y_diff - h * self.k13[m] - b_spl;
                 self.d[4][m] = h
                     * (dd[0][0] * k[0][m]
                         + dd[0][5] * k[5][m]
@@ -151,7 +159,7 @@ impl ErkDenseOut {
                         + dd[0][9] * k[9][m]
                         + dd[0][10] * k[10][m]
                         + dd[0][11] * k[11][m]
-                        + dd[0][12] * k[11][m]
+                        + dd[0][12] * self.k13[m]
                         + dd[0][13] * self.kd[0][m]
                         + dd[0][14] * self.kd[1][m]
                         + dd[0][15] * self.kd[2][m]);
@@ -164,7 +172,7 @@ impl ErkDenseOut {
                         + dd[1][9] * k[9][m]
                         + dd[1][10] * k[10][m]
                         + dd[1][11] * k[11][m]
-                        + dd[1][12] * k[11][m]
+                        + dd[1][12] * self.k13[m]
                         + dd[1][13] * self.kd[0][m]
                         + dd[1][14] * self.kd[1][m]
                         + dd[1][15] * self.kd[2][m]);
@@ -177,7 +185,7 @@ impl ErkDenseOut {
                         + dd[2][9] * k[9][m]
                         + dd[2][10] * k[10][m]
                         + dd[2][11] * k[11][m]
-                        + dd[2][12] * k[11][m]
+                        + dd[2][12] * self.k13[m]
                         + dd[2][13] * self.kd[0][m]
                         + dd[2][14] * self.kd[1][m]
                         + dd[2][15] * self.kd[2][m]);
@@ -190,15 +198,20 @@ impl ErkDenseOut {
                         + dd[3][9] * k[9][m]
                         + dd[3][10] * k[10][m]
                         + dd[3][11] * k[11][m]
-                        + dd[3][12] * k[11][m]
+                        + dd[3][12] * self.k13[m]
                         + dd[3][13] * self.kd[0][m]
                         + dd[3][14] * self.kd[1][m]
                         + dd[3][15] * self.kd[2][m]);
             }
-            n_function_eval = 3;
+            n_function_eval = 4;
         }
 
         Ok(n_function_eval)
+    }
+
+    /// Returns the stage 13 function evaluation f(x + h, w) computed by DoPri8 dense output
+    pub(crate) fn k13(&self) -> &Vector {
+        &self.k13
     }
 
     /// Calculates the dense output
@@ -315,5 +328,60 @@ mod tests {
         args.count = 0;
         args.fail = 3;
         assert_eq!(out.update(&system, 0.0, &y, h, &w, &k, &mut args).err(), Some("STOP"));
+        args.count = 0;
+        args.fail = 4;
+        assert_eq!(out.update(&system, 0.0, &y, h, &w, &k, &mut args).err(), Some("STOP"));
+    }
+
+    #[test]
+    fn dopri8_dense_output_is_c1_and_high_order() {
+        use crate::{ExplicitRungeKutta, NoArgs, OdeSolverTrait, Params, Workspace};
+        use russell_lab::approx_eq;
+
+        // Nonlinear ODE with known analytical solution: y' = -2 x y^2, y(0) = 1 => y(x) = 1 / (1 + x^2)
+        let system = System::new(1, |f: &mut Vector, x: f64, y: &Vector, _: &mut NoArgs| {
+            f[0] = -2.0 * x * y[0] * y[0];
+            Ok(())
+        });
+        let y_exact = |x: f64| 1.0 / (1.0 + x * x);
+        let dydx_exact = |x: f64| -2.0 * x / ((1.0 + x * x) * (1.0 + x * x));
+
+        let params = Params::new(Method::DoPri8);
+        let mut solver = ExplicitRungeKutta::new(params, system).unwrap();
+        solver.enable_dense_output().unwrap();
+        let mut work = Workspace::new(Method::DoPri8);
+        let mut args = 0;
+
+        let mut x = 0.2;
+        let mut y = Vector::from(&[y_exact(x)]);
+        let h = 0.2;
+        solver.step(&mut work, x, &y, h, &mut args).unwrap();
+        work.stats.n_accepted += 1;
+        solver.accept(&mut work, &mut x, &mut y, h, &mut args).unwrap();
+
+        // Check endpoints and interior accuracy (DoPri8 dense output is order 7)
+        let mut y_out = Vector::new(1);
+        for &theta in &[0.0, 0.25, 0.5, 0.75, 1.0] {
+            let x_out = (x - h) + theta * h;
+            solver.dense_output(&mut y_out, x_out, x, &y, h);
+            approx_eq(y_out[0], y_exact(x_out), 1e-9);
+        }
+
+        // Check C1 slope continuity at both endpoints via one-sided finite differences:
+        // Previously using k[11] instead of k13 broke y'(x) = f(x, y(x)) at the right endpoint.
+        let eps = 1e-7;
+        let mut y_a = Vector::new(1);
+        let mut y_b = Vector::new(1);
+        solver.dense_output(&mut y_a, x - h, x, &y, h);
+        solver.dense_output(&mut y_b, x - h + eps, x, &y, h);
+        let slope_left = (y_b[0] - y_a[0]) / eps;
+        approx_eq(slope_left, dydx_exact(x - h), 1e-6);
+
+        solver.dense_output(&mut y_a, x - eps, x, &y, h);
+        solver.dense_output(&mut y_b, x, x, &y, h);
+        let slope_right = (y_b[0] - y_a[0]) / eps;
+        let f_right = -2.0 * x * y[0] * y[0];
+        approx_eq(slope_right, f_right, 1e-6);
+        approx_eq(slope_right, dydx_exact(x), 1e-6);
     }
 }

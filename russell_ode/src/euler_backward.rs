@@ -34,25 +34,29 @@ pub(crate) struct EulerBackward<'a, A> {
 
 impl<'a, A> EulerBackward<'a, A> {
     /// Allocates a new instance
-    pub fn new(params: Params, system: System<'a, A>) -> Self {
+    pub fn new(params: Params, system: System<'a, A>) -> Result<Self, StrError> {
         let ndim = system.ndim;
         let jac_nnz = if params.newton.use_numerical_jacobian {
-            ndim * ndim
+            if system.symmetric.triangular() {
+                (ndim + ndim * ndim) / 2
+            } else {
+                ndim * ndim
+            }
         } else {
             system.jac_nnz
         };
         let nnz = jac_nnz + ndim; // +ndim corresponds to the diagonal I matrix
         let sym = system.symmetric;
-        EulerBackward {
+        Ok(EulerBackward {
             params,
             system,
             k: Vector::new(ndim),
             w: Vector::new(ndim),
             r: Vector::new(ndim),
             dy: Vector::new(ndim),
-            kk: CooMatrix::new(ndim, ndim, nnz, sym).unwrap(),
-            solver: LinSolver::new(params.newton.genie).unwrap(),
-        }
+            kk: CooMatrix::new(ndim, ndim, nnz, sym)?,
+            solver: LinSolver::new(params.newton.genie)?,
+        })
     }
 }
 
@@ -97,7 +101,7 @@ impl<'a, A> OdeSolverTrait<A> for EulerBackward<'a, A> {
             }
 
             // compute K matrix (augmented Jacobian)
-            if traditional_newton || work.stats.n_accepted == 0 {
+            if traditional_newton || work.stats.n_jacobian == 0 {
                 // stats
                 work.stats.sw_jacobian.reset();
                 work.stats.n_jacobian += 1;
@@ -160,8 +164,38 @@ impl<'a, A> OdeSolverTrait<A> for EulerBackward<'a, A> {
     fn dense_output(&self, _y_out: &mut Vector, _x_out: f64, _x: f64, _y: &Vector, _h: f64) {}
 
     /// Update the parameters (e.g., for sensitive analyses)
-    fn update_params(&mut self, params: Params) {
+    fn update_params(&mut self, params: Params) -> Result<(), StrError> {
+        let jac_changed = params.newton.use_numerical_jacobian != self.params.newton.use_numerical_jacobian;
+        let genie_changed = params.newton.genie != self.params.newton.genie;
+        let new_kk = if jac_changed {
+            let ndim = self.system.ndim;
+            let jac_nnz = if params.newton.use_numerical_jacobian {
+                if self.system.symmetric.triangular() {
+                    (ndim + ndim * ndim) / 2
+                } else {
+                    ndim * ndim
+                }
+            } else {
+                self.system.jac_nnz
+            };
+            let nnz = jac_nnz + ndim;
+            Some(CooMatrix::new(ndim, ndim, nnz, self.system.symmetric)?)
+        } else {
+            None
+        };
+        let new_solver = if genie_changed || jac_changed {
+            Some(LinSolver::new(params.newton.genie)?)
+        } else {
+            None
+        };
+        if let Some(kk) = new_kk {
+            self.kk = kk;
+        }
+        if let Some(solver) = new_solver {
+            self.solver = solver;
+        }
         self.params = params;
+        Ok(())
     }
 }
 
@@ -252,7 +286,7 @@ mod tests {
 
         // allocate structs
         let params = Params::new(Method::BwEuler);
-        let mut solver = EulerBackward::new(params, system);
+        let mut solver = EulerBackward::new(params, system).unwrap();
         let mut work = Workspace::new(Method::BwEuler);
 
         // check dense output availability
@@ -307,7 +341,7 @@ mod tests {
         // allocate structs
         let mut params = Params::new(Method::BwEuler);
         params.newton.use_numerical_jacobian = true;
-        let mut solver = EulerBackward::new(params, system);
+        let mut solver = EulerBackward::new(params, system).unwrap();
         let mut work = Workspace::new(Method::BwEuler);
 
         // numerical approximation
@@ -351,7 +385,7 @@ mod tests {
         let mut params = Params::new(Method::BwEuler);
         let (system, x0, y0, mut args, _) = Samples::kreyszig_ex4_page920();
         params.newton.n_iteration_max = 0;
-        let mut solver = EulerBackward::new(params, system);
+        let mut solver = EulerBackward::new(params, system).unwrap();
         let mut work = Workspace::new(Method::BwEuler);
         assert_eq!(
             solver.step(&mut work, x0, &y0, 0.1, &mut args).err(),
@@ -383,7 +417,7 @@ mod tests {
             })
             .unwrap();
         let params = Params::new(Method::BwEuler);
-        let mut solver = EulerBackward::new(params, system);
+        let mut solver = EulerBackward::new(params, system).unwrap();
         let mut work = Workspace::new(Method::BwEuler);
         let x = 0.0;
         let y = Vector::from(&[0.0]);
@@ -402,6 +436,49 @@ mod tests {
         solver.reject(&mut work, h);
         solver.dense_output(&mut y_out, x_out, x, &y, h);
 
-        solver.update_params(params);
+        solver.update_params(params).unwrap();
+    }
+
+    #[test]
+    fn euler_backward_modified_newton_step0_computes_jacobian_once() {
+        use crate::NoArgs;
+        use russell_lab::approx_eq;
+
+        // Nonlinear ODE: y' = -y^2, y(0) = 1 => y(x) = 1 / (1 + x)
+        let mut system = System::new(1, |f: &mut Vector, _x: f64, y: &Vector, _: &mut NoArgs| {
+            f[0] = -y[0] * y[0];
+            Ok(())
+        });
+        system
+            .set_jacobian(Some(1), Sym::No, |jj, alpha, _x, y, _: &mut NoArgs| {
+                jj.reset();
+                jj.put(0, 0, alpha * (-2.0 * y[0]))?;
+                Ok(())
+            })
+            .unwrap();
+
+        let mut params = Params::new(Method::BwEuler);
+        params.bweuler.use_modified_newton = true;
+        params.newton.n_iteration_max = 50;
+        params.set_tolerances(1e-8, 1e-8, Some(1e-4)).unwrap();
+
+        let mut solver = EulerBackward::new(params, system).unwrap();
+        let mut work = Workspace::new(Method::BwEuler);
+        let mut args = 0;
+        let mut x = 0.0;
+        let mut y = Vector::from(&[1.0]);
+        let h = 0.2;
+
+        // Step 0 requires multiple Newton iterations, yet modified Newton must compute J only once
+        solver.step(&mut work, x, &y, h, &mut args).unwrap();
+        assert!(work.stats.n_iterations > 2);
+        assert_eq!(work.stats.n_jacobian, 1);
+        assert_eq!(work.stats.n_factor, 1);
+        work.stats.n_accepted += 1;
+        solver.accept(&mut work, &mut x, &mut y, h, &mut args).unwrap();
+
+        // Exact backward Euler root for y_1 - 1 + 0.2 y_1^2 = 0 is (-1 + sqrt(1 + 0.8)) / 0.4
+        let y1_exact = (-1.0 + f64::sqrt(1.8)) / 0.4;
+        approx_eq(y[0], y1_exact, 1e-9);
     }
 }

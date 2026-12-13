@@ -3,7 +3,7 @@ use russell_ode::{Method, OdeSolver, Output, Params, Samples};
 
 #[test]
 fn test_radau5_amplifier1t() {
-    // get get ODE system
+    // get ODE system
     let (system, x0, mut y0, mut args) = Samples::amplifier1t();
 
     // final x

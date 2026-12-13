@@ -19,6 +19,9 @@ pub(crate) trait OdeSolverTrait<A>: Send {
     /// Computes the dense output with x-h ≤ x_out ≤ x
     fn dense_output(&self, y_out: &mut Vector, x_out: f64, x: f64, y: &Vector, h: f64);
 
+    /// Resets the internal state of the solver before a new solve call
+    fn reset(&mut self) {}
+
     /// Update the parameters (e.g., for sensitive analyses)
-    fn update_params(&mut self, params: Params);
+    fn update_params(&mut self, params: Params) -> Result<(), StrError>;
 }

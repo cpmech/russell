@@ -13,7 +13,7 @@ use std::{
 // The Mathematica code is given at the end of this file.
 
 fn main() {
-    // get get ODE system
+    // get ODE system
     let alpha = 0.1;
     let npoint = 101;
     let second_book = true;

@@ -271,7 +271,7 @@ impl<'a, A> Output<'a, A> {
     ///
     /// * `h_out` -- stepsize; it must be > 10.0 * f64::EPSILON
     pub fn set_dense_h_out(&mut self, h_out: f64) -> Result<&mut Self, StrError> {
-        if h_out <= 10.0 * f64::EPSILON {
+        if !(h_out > 10.0 * f64::EPSILON && h_out.is_finite()) {
             return Err("h_out must be > 10.0 * EPSILON");
         }
         self.dense_h_out = Some(h_out);
@@ -355,7 +355,6 @@ impl<'a, A> Output<'a, A> {
     /// # Results
     ///
     /// * The results will be recorded in the `dense_x` and `dense_y` arrays
-    /// * The indices of the associated accepted step will be recorded in the `dense_step_index` array
     pub fn set_dense_recording(&mut self, selected_y_components: &[usize]) -> &mut Self {
         self.dense_recording = true;
         for m in selected_y_components {
@@ -366,7 +365,7 @@ impl<'a, A> Output<'a, A> {
 
     /// Sets the function to compute the correct/reference results y(x)
     ///
-    /// Use `|y, x, args|` or `|y: &mut Vector, x: f64, args, &mut A|`
+    /// Use `|y, x, args|` or `|y: &mut Vector, x: f64, args: &mut A|`
     pub fn set_yx_correct(&mut self, y_fn_x: impl Fn(&mut Vector, f64, &mut A) + Send + Sync + 'a) -> &mut Self {
         self.yx_function = Some(Arc::new(y_fn_x));
         self
@@ -427,6 +426,8 @@ impl<'a, A> Output<'a, A> {
     pub(crate) fn initialize(&mut self, x0: f64, x1: f64, stiff_recording: bool) -> Result<(), StrError> {
         assert!(x1 > x0);
         self.stiff_recording = stiff_recording;
+        self.step_file_count = 0;
+        self.dense_file_count = 0;
         // clear previous results
         if self.initialized {
             if self.step_recording {
@@ -752,6 +753,7 @@ mod tests {
     fn set_dense_h_out_captures_errors() {
         let mut out = Output::<'_, NoArgs>::new();
         assert_eq!(out.set_dense_h_out(f64::EPSILON).err(), Some("h_out must be > 10.0 * EPSILON"));
+        assert_eq!(out.set_dense_h_out(f64::NAN).err(), Some("h_out must be > 10.0 * EPSILON"));
     }
 
     #[test]
@@ -870,6 +872,8 @@ mod tests {
         out.initialize(1.0, 2.0, false).unwrap();
 
         // write some values
+        out.step_file_count = 7;
+        out.dense_file_count = 11;
         out.step_h.push(11.11);
         out.step_x.push(22.22);
         out.step_y.get_mut(&0).unwrap().push(33.33);
@@ -878,6 +882,8 @@ mod tests {
         // initialize again
         out.initialize(1.0, 2.0, false).unwrap();
         assert_eq!(out.step_y.len(), 1);
+        assert_eq!(out.step_file_count, 0);
+        assert_eq!(out.dense_file_count, 0);
 
         // check empty arrays
         assert_eq!(out.step_h.len(), 0);

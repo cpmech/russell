@@ -7,7 +7,7 @@ use structopt::StructOpt;
 #[derive(StructOpt)]
 #[structopt(name = "BrusselatorPDE", about = "Solve the Brusselator PDE System")]
 struct Options {
-    /// Second book equations
+    /// First book equations
     #[structopt(long)]
     first_book: bool,
 
@@ -56,13 +56,13 @@ fn main() -> Result<(), StrError> {
     // parse options
     let opt = Options::from_args();
     if opt.npoint < 2 {
-        return Err("npoint must be ≥ 2 ");
+        return Err("npoint must be ≥ 2");
     }
     if opt.neg_exp_tol < 1 || opt.neg_exp_tol > 30 {
-        return Err("neg_exp_tol must satisfy: 1 ≤ net ≤ 30");
+        return Err("neg_exp_tol must satisfy: 1 ≤ neg_exp_tol ≤ 30");
     }
     if opt.blas_nt < 1 || opt.blas_nt > 32 {
-        return Err("blas_nt must satisfy: 1 ≤ net ≤ 32");
+        return Err("blas_nt must satisfy: 1 ≤ blas_nt ≤ 32");
     }
 
     // set the number of BLAS threads

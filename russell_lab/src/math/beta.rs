@@ -236,8 +236,8 @@ pub fn ln_beta(a: f64, b: f64) -> f64 {
 
     // avoid loss of precision in ln_gamma(a + b) - ln_gamma(a)
     if f64::abs(aa) > ASYMPTOTIC_FACTOR * f64::abs(bb) && aa > ASYMPTOTIC_FACTOR {
-        let (ll, sign) = ln_beta_asymptotic(aa, bb);
-        return (sign as f64) * ll;
+        let (ll, _) = ln_beta_asymptotic(aa, bb);
+        return ll;
     }
 
     // use the ln_gamma identity
@@ -274,10 +274,19 @@ pub fn ln_beta(a: f64, b: f64) -> f64 {
         ans *= gb;
     };
 
-    // handle near zero results
-    if f64::abs(ans) < 10.0 * f64::EPSILON {
-        // noting that f64::exp(f64::NEG_INFINITY))
+    // handle near-zero results caused by a pole of Gamma(cc) at a non-positive integer
+    // (e.g., -1.4 + 0.4 = -0.9999999999999999 in IEEE-754 arithmetic)
+    if cc <= 0.0 && f64::abs(ans) < 10.0 * f64::EPSILON {
+        // noting that f64::exp(f64::NEG_INFINITY) == 0.0
         return f64::NEG_INFINITY;
+    }
+
+    // fall back to ln_gamma if linear-space multiplication underflows to zero
+    if ans == 0.0 {
+        let (la, _) = ln_gamma(aa);
+        let (lb, _) = ln_gamma(bb);
+        let (lc, _) = ln_gamma(cc);
+        return la + lb - lc;
     }
 
     // results
@@ -863,5 +872,39 @@ mod tests {
         assert_eq!(ln_beta(-100.3, 1e-200), ln_gamma(1e-200).0);
         approx_eq(ln_beta(0.0342, 170.0), 3.1811881124242447, 1e-13);
         assert_eq!(ln_beta(2.0, 4.0), f64::ln(f64::abs(beta(2.0, 4.0))));
+    }
+
+    #[test]
+    fn ln_beta_handles_high_concentration_positive_pairs_and_negative_asymptotic_b() {
+        // Positive pairs with a + b <= GAMMA_MAX whose B(a, b) < 10 * EPSILON
+        // previously returned -inf instead of the exact finite logarithm.
+        let pairs = [
+            (26.0, 26.0),
+            (29.322, 35.606),
+            (50.0, 50.0),
+            (85.0, 85.0),
+            (85.5, 85.5),
+            (86.0, 86.0),
+            (10.0, 100.0),
+        ];
+        for (a, b) in pairs {
+            let expected = ln_gamma(a).0 + ln_gamma(b).0 - ln_gamma(a + b).0;
+            let got = ln_beta(a, b);
+            assert!(got.is_finite(), "ln_beta({a}, {b}) returned non-finite {got}");
+            approx_eq(got, expected, 1e-12);
+        }
+
+        // Asymptotic branch (aa > ASYMPTOTIC_FACTOR * |bb| && aa > ASYMPTOTIC_FACTOR)
+        // with negative b where Gamma(b) < 0 must still return Re[ln(B(a, b))] = ln(|B(a, b)|).
+        // High-precision reference values computed with 50-digit Stirling expansion.
+        let asymptotic_refs = [
+            (1_000_001.0, -0.5, 8.17326752746678244854),
+            (2_000_000.0, -0.5, 8.51984080524672385325),
+            (3_000_000.0, -1.5, 23.23123066032491781883),
+        ];
+        for (a, b, expected) in asymptotic_refs {
+            let got = ln_beta(a, b);
+            approx_eq(got, expected, 1e-13);
+        }
     }
 }

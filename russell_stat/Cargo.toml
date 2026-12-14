@@ -1,6 +1,6 @@
 [package]
 name = "russell_stat"
-version = "6.0.0"
+version = "6.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -19,13 +19,13 @@ open_blas = ["russell_lab/open_blas"]
 intel_mkl = ["russell_lab/intel_mkl"]
 
 [dependencies]
-russell_lab = { path = "../russell_lab", version = "6.0.0" }
+russell_lab = { path = "../russell_lab", version = "6.1.0" }
 num-traits = "0.2"
 rand = "0.10"
 rand_distr = "0.6"
 
 [dev-dependencies]
-figsvg = "2.2.0"
+figsvg = "2.3.0"
 
 [lints]
 workspace = true

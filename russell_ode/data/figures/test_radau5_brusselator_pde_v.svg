@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+<rect x="0" y="0" width="600" height="600" stroke="none" fill="#ffffff" />
 <text x="300" y="16.925" font-family="Libertinus Serif" font-size="11.5" fill="#000000" text-anchor="middle" dominant-baseline="auto">V @ t = 0.1</text>
 <polygon points="243.454,460.034 249.603,407.389 238.953,405.101 232.804,456.864" stroke="#c9553d" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <polygon points="243.454,456.97 249.603,407.402 238.953,405.438 232.804,453.487" stroke="#2f6f9f" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />

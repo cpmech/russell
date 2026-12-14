@@ -2,6 +2,7 @@
 <defs>
   <clipPath id="clip0"><rect x="43.235" y="29.175" width="548.265" height="281.03" /></clipPath>
 </defs>
+<rect x="0" y="0" width="600" height="350" stroke="none" fill="#ffffff" />
 <line x1="117.998" y1="29.175" x2="117.998" y2="310.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <line x1="217.683" y1="29.175" x2="217.683" y2="310.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <line x1="317.368" y1="29.175" x2="317.368" y2="310.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />

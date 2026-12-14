@@ -3,6 +3,7 @@
   <clipPath id="clip0"><rect x="51.957" y="35.175" width="344.543" height="299.03" /></clipPath>
   <clipPath id="clip1"><rect x="479.977" y="35.175" width="322.77" height="299.03" /></clipPath>
 </defs>
+<rect x="0" y="0" width="820" height="380" stroke="none" fill="#ffffff" />
 <g clip-path="url(#clip0)">
   <line x1="69.184" y1="35.175" x2="69.184" y2="334.205" stroke="#d8dce2" stroke-width="0.7" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
   <line x1="51.957" y1="319.253" x2="396.5" y2="319.253" stroke="#d8dce2" stroke-width="0.7" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round" fill="none" />

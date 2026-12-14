@@ -81,7 +81,6 @@
   - [(stat) Inverse CDF and Latin Hypercube Sampling](#stat-inverse-cdf-and-latin-hypercube-sampling)
   - [(tensor) Allocate second-order tensors](#tensor-allocate-second-order-tensors)
   - [(tensor) Finite-strain isotropic tensor functions](#tensor-finite-strain-isotropic-tensor-functions)
-- [Roadmap](#roadmap)
 - [For developers](#for-developers)
   - [Naming conventions](#naming-conventions)
   - [russell\_lab — BLAS/LAPACK](#russell_lab--blaslapack)
@@ -110,7 +109,7 @@ This project is split into the following crates:
 3. [![Crates.io](https://img.shields.io/crates/v/russell_sparse.svg)](https://crates.io/crates/russell_sparse) [russell_sparse](https://github.com/cpmech/russell/tree/main/russell_sparse) — Sparse matrix structures and solvers:
     - Formats: CooMatrix, CscMatrix, CsrMatrix (both real f64 and Complex64).
     - Sparse Solvers: pure-Rust Iterative (`Genie::Iterative`, always available, from `algebra_linear::iterative`, with warm-start `solve_warm`), UMFPACK (SuiteSparse), and MUMPS (`mumps`), all supporting multi-RHS `solve_many`.
-    - Utilities: Matrix Market I/O, vismatrix exporter, numerical Jacobian assembly, linear system verification.
+    - Utilities: Matrix Market I/O, pure-Rust PNG sparsity-pattern rendering (`render_png`), numerical Jacobian assembly, linear system verification.
 4. [![Crates.io](https://img.shields.io/crates/v/russell_ode.svg)](https://crates.io/crates/russell_ode) [russell_ode](https://github.com/cpmech/russell/tree/main/russell_ode) — ODE and Index-1 DAE solvers:
     - Explicit Runge-Kutta (DoPri5, DoPri8, Forward Euler) with stiffness detection and dense output.
     - Implicit solvers: Backward Euler and Radau5 (supports mass matrices, DAEs, and concurrent real/complex linear solves).
@@ -514,21 +513,17 @@ Results:
 
 ### (lab) Matrix visualization
 
-We can use the fantastic tool named [vismatrix](https://github.com/cpmech/vismatrix/) to visualize the pattern of non-zero values of a matrix. With `vismatrix`, we can click on each circle and investigate the numeric values as well.
-
-The function `mat_write_vismatrix` writes the input data file for `vismatrix`.
+`mat_render_png` renders the non-zero pattern of any dense `Matrix` directly to an RGB PNG in pure Rust (zero extra dependencies), coloring each circle by entry value on a white background:
 
 [See the code: matrix_visualization.rs](https://github.com/cpmech/russell/tree/main/russell_lab/examples/matrix_visualization.rs)
 
-After generating the "dot-smat" file, run the following command:
-
 ```bash
-vismatrix /tmp/russell_lab/matrix_visualization.smat
+cargo run --release -p russell_lab --example matrix_visualization
 ```
 
 Output:
 
-![Matrix visualization](russell_lab/data/figures/matrix_vizualization.png)
+![Matrix visualization](russell_lab/data/figures/matrix_visualization.png)
 
 
 
@@ -671,11 +666,11 @@ This example solves the Brusselator PDE described in (Hairer E, Wanner G (2002) 
 
 The results are shown below for the `U` field:
 
-![brusselator_pde_radau5_2nd_u.jpg](russell_ode/data/figures/brusselator_pde_radau5_2nd_u.jpg)
+![brusselator_pde_radau5_2nd_u.svg](russell_ode/data/figures/brusselator_pde_radau5_2nd_u.svg)
 
 And below for the `V` field:
 
-![brusselator_pde_radau5_2nd_v.jpg](russell_ode/data/figures/brusselator_pde_radau5_2nd_v.jpg)
+![brusselator_pde_radau5_2nd_v.svg](russell_ode/data/figures/brusselator_pde_radau5_2nd_v.svg)
 
 [See the code: brusselator_pde_2nd_comparison.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_pde_2nd_comparison.rs) compares `russell` results with Mathematica results.
 
@@ -780,76 +775,6 @@ Compares Green-Lagrange, Biot, Hencky logarithmic, and Almansi strains in uniaxi
 [See the code: finite_strain_measures.rs](https://github.com/cpmech/russell/tree/main/russell_tensor/examples/finite_strain_measures.rs)
 
 ![Finite-strain measures](russell_tensor/data/figures/finite_strain_measures.svg)
-
-
-
-## Roadmap
-
-- [ ] Improve `russell_lab`
-    - [x] Implement more integration tests for linear algebra
-    - [x] Implement more examples
-    - [ ] Implement more performance benchmarks
-    - [x] Wrap more BLAS/LAPACK functions
-        - [x] Implement dggev, zggev, zheev, and zgeev
-    - [x] Wrap Intel MKL (alternative to OpenBLAS)
-    - [x] Add more complex number functions
-    - [x] Add fundamental functions to `russell_lab`
-        - [x] Implement the Bessel functions
-        - [x] Implement the modified Bessel functions
-        - [x] Implement the elliptical integral functions
-        - [x] Implement Beta, Gamma and Erf functions (and associated)
-        - [x] Implement orthogonal polynomial functions
-    - [ ] Implement some numerical methods in `russell_lab`
-        - [x] Implement Brent's solver
-        - [x] Implement a solver for the cubic equation
-        - [x] Implement numerical derivation
-        - [x] Implement numerical Jacobian function
-        - [x] Implement line search
-        - [x] Implement Newton's method for nonlinear systems
-        - [x] Implement numerical quadrature
-        - [ ] Implement multidimensional data interpolation
-    - [ ] Add interpolation and polynomials to `russell_lab`
-        - [x] Implement Chebyshev polynomials
-        - [x] Implement Chebyshev interpolation
-        - [x] Implement Orthogonal polynomials
-        - [x] Implement Lagrange interpolation
-        - [x] Implement Legendre polynomials
-        - [ ] Implement Fourier interpolation
-- [x] Improve `russell_sparse`
-    - [x] Implement support for complex numbers
-    - [x] Implement the Compressed Sparse Column format (CSC)
-    - [x] Implement the Compressed Sparse Row format (CSR)
-    - [x] Improve the C-interface to UMFPACK and MUMPS
-    - [x] Write the conversion from COO to CSC in Rust
-- [x] Improve `russell_ode`
-    - [x] Implement explicit Runge-Kutta solvers
-    - [x] Implement Radau5 for DAEs
-    - [ ] Implement extrapolation methods
-    - [ ] Implement multi-step methods
-    - [ ] Implement general linear methods
-- [x] Implement `russell_pde`
-    - [x] Implement 1D and 2D spectral collocation methods
-    - [x] Implement 1D and 2D finite difference methods
-- [x] Implement `russell_nonlin`
-    - [x] Implement natural continuation for nonlinear systems
-    - [x] Implement pseudo-arclength continuation for nonlinear systems
-    - [x] Study better methods for step size control in continuation methods
-- [ ] Improve `russell_stat`
-    - [x] Add probability distribution functions
-    - [x] Implement drawing of ASCII histograms
-    - [ ] Implement FORM (first-order reliability method)
-    - [ ] Add more examples
-- [ ] Improve `russell_tensor`
-    - [x] Implement functions to calculate invariants
-    - [x] Implement first and second-order derivatives of invariants
-    - [x] Implement some high-order derivatives
-    - [ ] Implement standard continuum mechanics tensors
-- [ ] General improvements
-    - [x] Compile on Linux (Arch, Debian/Ubuntu, Rocky)
-    - [x] Compile on macOS
-    - [x] Compile on Windows
-    - [x] Study the compilation of MUMPS on Windows
-    - [x] Write scripts to compile on Windows
 
 
 

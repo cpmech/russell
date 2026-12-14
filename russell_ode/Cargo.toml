@@ -1,6 +1,6 @@
 [package]
 name = "russell_ode"
-version = "6.0.0"
+version = "6.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -21,15 +21,15 @@ umfpack = ["russell_sparse/umfpack"]
 mumps = ["russell_sparse/mumps"]
 
 [dependencies]
-russell_lab = { path = "../russell_lab", version = "6.0.0" }
-russell_pde = { path = "../russell_pde", version = "6.0.0" }
-russell_sparse = { path = "../russell_sparse", version = "6.0.0" }
+russell_lab = { path = "../russell_lab", version = "6.1.0" }
+russell_pde = { path = "../russell_pde", version = "6.1.0" }
+russell_sparse = { path = "../russell_sparse", version = "6.1.0" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 structopt = "0.3"
 
 [dev-dependencies]
-figsvg = "2.2.0"
+figsvg = "2.3.0"
 rayon = "1.12"
 
 [lints]

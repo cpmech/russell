@@ -61,9 +61,9 @@
 //!
 //! The linear solvers have numerous configuration parameters; however, we can use the default parameters initially. The configuration parameters are collected in the [LinSolParams] structure, which is an input to the [LinSolTrait::preprocess()]. The parameters include options such as [Ordering] and [Scaling].
 //!
-//! This library also provides functions to read and write Matrix Market files containing (huge) sparse matrices that can be used in performance benchmarking or other studies. The [read_matrix_market()] function reads a Matrix Market file and returns a [CooMatrix] or [ComplexCooMatrix]. To write a Matrix Market file, convert a COO matrix to [CscMatrix] (summing any duplicates) and call [CscMatrix::write_matrix_market()] (or [ComplexCscMatrix::write_matrix_market()]). The `write_matrix_market` method can also write an SMAT file (almost like the Matrix Market format) without the header and with zero-based indices. The SMAT file can be given to the fantastic [Vismatrix](https://github.com/cpmech/vismatrix) tool to visualize the sparse matrix structure and values interactively; see the example below.
+//! This library also provides functions to read and write Matrix Market files containing sparse matrices that can be used in performance benchmarking or other studies, as well as pure-Rust PNG sparsity-pattern rendering (`render_png` on `CooMatrix`, `CscMatrix`, `CsrMatrix`, and their complex counterparts). The [read_matrix_market()] function reads a Matrix Market file and returns a [CooMatrix] or [ComplexCooMatrix]. To write a Matrix Market file, convert a COO matrix to [CscMatrix] (summing any duplicates) and call [CscMatrix::write_matrix_market()] (or [ComplexCscMatrix::write_matrix_market()]).
 //!
-//! ![doc-example-vismatrix](https://raw.githubusercontent.com/cpmech/russell/main/russell_sparse/data/figures/doc-example-vismatrix.png)
+//! ![5x5 sparse matrix pattern](https://raw.githubusercontent.com/cpmech/russell/main/russell_sparse/data/figures/doc_example_sparsity_5x5.png)
 //!
 //! # Examples
 //!
@@ -362,6 +362,7 @@ mod lin_solver;
 mod numerical_jacobian;
 pub mod prelude;
 mod read_matrix_market;
+mod render_png;
 mod samples;
 mod solver_iterative;
 #[cfg(feature = "umfpack")]

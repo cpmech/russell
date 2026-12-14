@@ -1,6 +1,6 @@
 [package]
 name = "russell_tensor"
-version = "6.0.0"
+version = "6.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -27,12 +27,12 @@ bench = []
 # Opt out of `russell_lab`'s defaults. Today its default is empty, so this
 # changes nothing in the build; it is here so this crate cannot silently inherit
 # a default feature if `russell_lab` ever gains one.
-russell_lab = { path = "../russell_lab", version = "6.0.0", default-features = false }
+russell_lab = { path = "../russell_lab", version = "6.1.0", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
 [dev-dependencies]
-figsvg = "2.2.0"
+figsvg = "2.3.0"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 criterion = "0.8"

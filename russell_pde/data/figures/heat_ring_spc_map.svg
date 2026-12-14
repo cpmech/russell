@@ -3,6 +3,7 @@
   <clipPath id="clip0"><rect x="73.213" y="35.175" width="319.03" height="319.03" /></clipPath>
   <clipPath id="clip1"><rect x="486.713" y="35.175" width="319.03" height="319.03" /></clipPath>
 </defs>
+<rect x="0" y="0" width="860" height="400" stroke="none" fill="#ffffff" />
 <line x1="87.392" y1="35.175" x2="87.392" y2="354.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <line x1="158.288" y1="35.175" x2="158.288" y2="354.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <line x1="229.184" y1="35.175" x2="229.184" y2="354.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
@@ -221,7 +222,7 @@
 <g transform="rotate(-90 458.887 194.69)">
   <text x="458.887" y="194.69" font-family="Libertinus Serif" font-size="10.7" fill="#000000" text-anchor="middle" dominant-baseline="auto"><tspan font-style="italic">y</tspan></text>
 </g>
-<text x="646.228" y="28.175" font-family="Libertinus Serif" font-size="11.5" fill="#000000" text-anchor="middle" dominant-baseline="auto">Temperature <tspan font-style="italic">T</tspan>(<tspan font-style="italic">x</tspan>, <tspan font-style="italic">y</tspan>) (max err = 1.6e-11)</text>
+<text x="646.228" y="28.175" font-family="Libertinus Serif" font-size="11.5" fill="#000000" text-anchor="middle" dominant-baseline="auto">Temperature <tspan font-style="italic">T</tspan>(<tspan font-style="italic">x</tspan>, <tspan font-style="italic">y</tspan>) (max err = 1.7e-11)</text>
 <rect x="812.743" y="338.253" width="9.5" height="16.252" stroke="none" fill="#050210" />
 <rect x="812.743" y="322.302" width="9.5" height="16.252" stroke="none" fill="#100729" />
 <rect x="812.743" y="306.351" width="9.5" height="16.252" stroke="none" fill="#1b0c41" />

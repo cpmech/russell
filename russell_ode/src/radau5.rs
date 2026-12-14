@@ -246,12 +246,9 @@ impl<'a, A> Radau5<'a, A> {
                 let csc_jacobian = CscMatrix::from_coo(jj).unwrap();
                 let csc_kk_real = CscMatrix::from_coo(kk_real).unwrap();
                 let csc_kk_comp = ComplexCscMatrix::from_coo(kk_comp).unwrap();
-                csc_jacobian.write_matrix_market("/tmp/russell_ode/jacobian.smat", true, 1e-14)?;
-                csc_jacobian.write_matrix_market("/tmp/russell_ode/jacobian.mtx", false, 1e-14)?;
-                csc_kk_real.write_matrix_market("/tmp/russell_ode/kk_real.smat", true, 1e-14)?;
-                csc_kk_real.write_matrix_market("/tmp/russell_ode/kk_real.mtx", false, 1e-14)?;
-                csc_kk_comp.write_matrix_market("/tmp/russell_ode/kk_comp.smat", true, 1e-14)?;
-                csc_kk_comp.write_matrix_market("/tmp/russell_ode/kk_comp.mtx", false, 1e-14)?;
+                csc_jacobian.write_matrix_market("/tmp/russell_ode/jacobian.mtx", 1e-14)?;
+                csc_kk_real.write_matrix_market("/tmp/russell_ode/kk_real.mtx", 1e-14)?;
+                csc_kk_comp.write_matrix_market("/tmp/russell_ode/kk_comp.mtx", 1e-14)?;
                 return Err("MATRIX FILES GENERATED in /tmp/russell_ode/");
             }
         }

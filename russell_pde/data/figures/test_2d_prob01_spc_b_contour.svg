@@ -2,6 +2,7 @@
 <defs>
   <clipPath id="clip0"><rect x="26.442" y="11.046" width="565.058" height="565.058" /></clipPath>
 </defs>
+<rect x="0" y="0" width="600" height="600" stroke="none" fill="#ffffff" />
 <g clip-path="url(#clip0)">
   <polyline points="68.75,53.354 85.948,53.354 124.202,53.354" stroke="#000000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
   <polyline points="110.13,505.232 134.926,505.232 208.226,505.232 294.689,505.232 381.152,505.232 454.452,505.232 503.429,505.232 520.628,505.232 520.628,488.033 520.628,439.056 520.628,368.374" stroke="#000000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />

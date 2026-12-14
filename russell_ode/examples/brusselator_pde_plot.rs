@@ -1,4 +1,4 @@
-use figsvg::{Color, Figure, STEEL_BLUE};
+use figsvg::{Color, Colormap, Figure, STEEL_BLUE};
 use russell_lab::{StrError, Vector};
 use russell_ode::prelude::*;
 use russell_pde::Grid2d;
@@ -103,10 +103,10 @@ impl Graph {
             grid_y[i][j] = y;
         });
         let (nrow, ncol) = if second_book { (4, 3) } else { (6, 4) };
-        let (width, height) = if second_book { (800.0, 1000.0) } else { (1000.0, 1500.0) };
+        let (width, height) = if second_book { (900.0, 1120.0) } else { (1040.0, 1520.0) };
         assert_eq!(nrow * ncol, n_files);
         let mut fig = Figure::new(width, height);
-        fig.grid(nrow, ncol).gaps(8.0, 12.0);
+        fig.grid(nrow, ncol).gaps(10.0, 14.0);
         Ok(Graph {
             second_book,
             path_key: path_key.clone(),
@@ -134,16 +134,29 @@ impl Graph {
         let title = format!("{} @ t = {:?}", field, t);
         let ax = self.fig.axes_3d(row, col);
         if self.second_book {
-            let idxs = subsample_indices(self.npoint, 10);
+            let idxs = subsample_indices(self.npoint, 6);
             let sx = subsample_grid(&self.grid_x, &idxs);
             let sy = subsample_grid(&self.grid_y, &idxs);
             let sz = subsample_grid(&self.grid_z, &idxs);
-            ax.surface(&sx, &sy, &sz).color(STEEL_BLUE).edge_color(Color::BLACK).edge_width(0.3);
+            ax.surface(&sx, &sy, &sz)
+                .colormap(Colormap::Terrain)
+                .edge_color(Color::new(0x22, 0x22, 0x22))
+                .edge_width(0.28);
+            ax.box_aspect([1.0, 1.0, 0.78])
+                .show_box(true)
+                .labels("$x$", "$y$", &format!("${}$", field))
+                .tick_font_size(8.5)
+                .camera(28.0, -52.0)
+                .title(&title);
         } else {
             ax.surface(&self.grid_x, &self.grid_y, &self.grid_z).color(STEEL_BLUE).wireframe(true);
+            ax.box_aspect([1.0, 1.0, 0.78])
+                .show_box(true)
+                .labels("$x$", "$y$", &format!("${}$", field))
+                .tick_font_size(7.5)
+                .camera(28.0, 225.0)
+                .title(&title);
         }
-        ax.triad([0.0, 0.0, 0.0], 0.25).labels("$x$", "$y$", &format!("${}$", field));
-        ax.camera(30.0, 210.0).title(&title);
         self.index += 1;
         Ok(())
     }

@@ -39,17 +39,15 @@ pub struct ParamsNewton {
     ///
     /// Will write the following files:
     ///
-    /// * `/tmp/russell_ode/jacobian.{mtx,smat}` -- Jacobian matrix
-    /// * `/tmp/russell_ode/kk_real.{mtx,smat}` -- Radau5 coefficient matrix of the real system
-    /// * `/tmp/russell_ode/kk_comp.{mtx,smat}` -- Radau5 coefficient matrix of the complex system
+    /// * `/tmp/russell_ode/jacobian.mtx` -- Jacobian matrix
+    /// * `/tmp/russell_ode/kk_real.mtx` -- Radau5 coefficient matrix of the real system
+    /// * `/tmp/russell_ode/kk_comp.mtx` -- Radau5 coefficient matrix of the complex system
     ///
-    /// where `mtx` is the extension for the MatrixMarket files and `smat` is the extension
-    /// for the vismatrix files (for visualization).
+    /// where `mtx` is the extension for MatrixMarket files.
     ///
     /// # References
     ///
     /// * MatrixMarket: <https://math.nist.gov/MatrixMarket/formats.html>
-    /// * Vismatrix: <https://github.com/cpmech/vismatrix>
     pub write_matrix_after_nstep_and_stop: Option<usize>,
 }
 

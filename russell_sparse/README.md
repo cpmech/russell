@@ -72,9 +72,11 @@ This library implements three storage formats for sparse matrices:
 
 The COO matrix is the best when we need to update the values of the matrix because it has easy access to the triples (i, j, aij). For instance, the repetitive access is the primary use case for codes based on the finite element method (FEM) for approximating partial differential equations. Moreover, the COO matrix allows storing duplicate entries; for example, the triple `(0, 0, 123.0)` can be stored as two triples `(0, 0, 100.0)` and `(0, 0, 23.0)`. Again, this is the primary need for FEM codes because of the so-called assembly process where elements add to the same positions in the "global stiffness" matrix. Nonetheless, the duplicate entries must be summed up at some stage for the linear solver (e.g., MUMPS, UMFPACK). These linear solvers also use the more memory-efficient storage formats CSC and CSR. See the [russell_sparse documentation](https://docs.rs/russell_sparse) for further information.
 
-This library also provides functions to read and write Matrix Market files containing (huge) sparse matrices that can be used in performance benchmarking or other studies. The `read_matrix_market()` function reads a Matrix Market file and returns a `CooMatrix` or `ComplexCooMatrix`. To write a Matrix Market file, convert a COO matrix to `CscMatrix` (summing any duplicates) and call `CscMatrix::write_matrix_market()` (or `ComplexCscMatrix::write_matrix_market()`). The `write_matrix_market` method also writes an SMAT file (almost like the Matrix Market format) without the header and with zero-based indices. The SMAT file can be given to the fantastic [Vismatrix](https://github.com/cpmech/vismatrix) tool to visualize the sparse matrix structure and values interactively; see the example below.
+This library also provides functions to read and write Matrix Market files containing sparse matrices that can be used in performance benchmarking or other studies. The `read_matrix_market()` function reads a Matrix Market file and returns a `CooMatrix` or `ComplexCooMatrix`. To write a Matrix Market file, convert a COO matrix to `CscMatrix` (summing any duplicates) and call `CscMatrix::write_matrix_market()` (or `ComplexCscMatrix::write_matrix_market()`).
 
-![readme-vismatrix](https://raw.githubusercontent.com/cpmech/russell/main/russell_sparse/data/figures/readme-vismatrix.png)
+The example [`examples/sparse_matrix_visualization.rs`](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/sparse_matrix_visualization.rs) reads the bundled `bfwb62.mtx` Matrix Market file and renders its sparsity pattern directly to a PNG in pure Rust via `CscMatrix::render_png`:
+
+![Sparsity pattern of bfwb62.mtx](data/figures/readme_sparsity_bfwb62.png)
 
 ### Documentation
 
@@ -279,7 +281,7 @@ fn main() -> Result<(), StrError> {
 
 Running `cargo run --release -p russell_sparse --example iterative_warm_start` compares cold-start `solve` against warm-start `solve_warm` on a 15-step sequence of 2D elliptic PDEs (`n = 900`, PCG + SA-AMG), reducing total Krylov iterations by 38%:
 
-![iterative-warm-start](https://raw.githubusercontent.com/cpmech/russell/main/russell_sparse/data/figures/iterative_warm_start.svg)
+![iterative-warm-start](data/figures/iterative_warm_start.svg)
 
 See [russell_sparse documentation](https://docs.rs/russell_sparse) for more examples.
 
@@ -366,7 +368,6 @@ Useful options:
 | `--time-guard <seconds>` | Abort each run after this many seconds; every repetition gets its own budget. Default `200`; `0` disables it |
 | `--information` | Read the matrix, print its metadata, and exit |
 | `--hide-json` | Suppress the JSON output |
-| `--vismatrix` | Also write a Vismatrix `.smat` file |
 
 ### xtract_matrix_market
 

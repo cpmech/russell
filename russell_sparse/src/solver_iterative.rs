@@ -1,8 +1,8 @@
-use super::{CooMatrix, CscMatrix, IterativeMethod, LinSolParams, LinSolTrait, Scaling, StatsLinSol, Sym};
+use super::{CooMatrix, CscMatrix, IterativeMethod, LinSolParams, LinSolTrait, Scaling, StatsLinSol, Sym, solve_many_checked};
 use crate::StrError;
 use algebra_linear::iterative::{Config, Error, Solver, Stats};
 use algebra_linear::lapack::{LapackError, dgetrf};
-use russell_lab::{Stopwatch, Vector};
+use russell_lab::{Matrix, Stopwatch, Vector};
 
 /// Under [`IterativeMethod::Auto`], systems up to this dimension use dense LAPACK LU (`dgetrf`)
 /// directly for machine-precision accuracy and minimal overhead on small ODE/spectral systems.
@@ -268,6 +268,9 @@ impl SolverIterative {
                 self.time_solve_ns = self.stopwatch.stop();
             }
             RealBackend::DenseLu { lu, ipiv, stats } => {
+                if warm && !x.as_data().iter().all(|v| v.is_finite()) {
+                    return Err("the matrix or vector has a NaN or infinite entry");
+                }
                 solve_dense_lu(lu, ipiv, rhs.as_data(), x.as_mut_data())?;
                 self.time_solve_ns = self.stopwatch.stop();
                 stats.solve_ns = self.time_solve_ns as u64;
@@ -396,6 +399,11 @@ impl LinSolTrait for SolverIterative {
 
     fn solve_warm(&mut self, x: &mut Vector, rhs: &Vector, _verbose: bool) -> Result<(), StrError> {
         self.solve_inner(x, rhs, true)
+    }
+
+    fn solve_many(&mut self, x: &mut Matrix, rhs: &Matrix, verbose: bool) -> Result<(), StrError> {
+        self.time_solve_ns = solve_many_checked(self, self.preprocessed, self.initialized_ndim, x, rhs, verbose)?;
+        Ok(())
     }
 
     fn update_stats(&self, stats: &mut StatsLinSol) {
@@ -821,7 +829,13 @@ mod tests {
             Err("the dimension of the right-hand side vector is incorrect")
         );
 
-        // Small DenseLu path ignores the initial guess and solves directly.
+        // Small DenseLu path ignores a finite initial guess and solves directly, while
+        // rejecting a non-finite initial guess consistently with the iterative path.
+        x[0] = f64::NAN;
+        assert_eq!(
+            solver.solve_warm(&mut x, &rhs, false),
+            Err("the matrix or vector has a NaN or infinite entry")
+        );
         x[0] = 99.0;
         x[1] = -99.0;
         solver.solve_warm(&mut x, &rhs, false).unwrap();
@@ -973,5 +987,14 @@ mod tests {
         // Incompatible matrices fail
         let mut x_bad = Matrix::new(n, nrhs + 1);
         assert_eq!(solver.solve_many(&mut x_bad, &rhs, false), Err("matrices are incompatible"));
+
+        // Mid-loop failure (NaN in column 1) propagates error after updating column 0
+        let mut rhs_nan = rhs.clone();
+        rhs_nan.set(0, 1, f64::NAN);
+        let mut x_partial = Matrix::new(n, nrhs);
+        assert_eq!(
+            solver.solve_many(&mut x_partial, &rhs_nan, false),
+            Err("the matrix or vector has a NaN or infinite entry")
+        );
     }
 }

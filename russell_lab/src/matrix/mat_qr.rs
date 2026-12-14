@@ -7,6 +7,27 @@ use crate::base::blas_dispatch;
 // rounding or overflow, so the column is temporarily rescaled.
 const SAFMIN: f64 = f64::MIN_POSITIVE / f64::EPSILON;
 const RSAFMN: f64 = 1.0 / SAFMIN;
+// Above this magnitude, `alpha - beta` (up to `2 * |beta|`) risks overflowing
+// `f64::MAX` or making `1.0 / (alpha - beta)` subnormal.
+const LARGE_BETA: f64 = 0.25 / f64::MIN_POSITIVE;
+
+/// Applies `y := (I - tau_j * v * vᵀ) * y` for `v = [1; v_tail]` without overflowing `-tau_j * dot`
+#[inline]
+fn apply_reflector(tau_j: f64, v_tail: &[f64], head: &mut f64, tail: &mut [f64]) {
+    let dot = *head + blas_dispatch::ddot(v_tail, tail);
+    let factor = -tau_j * dot;
+    if factor.is_finite() {
+        *head += factor;
+        blas_dispatch::daxpy(factor, v_tail, tail);
+    } else {
+        // `tau_j ∈ [1, 2]`, so `(-0.5 * tau_j) * dot` has magnitude `<= |dot|` and cannot overflow
+        // when `dot` is finite, keeping `(I - tau * v * vᵀ) * y` finite near `f64::MAX`.
+        let half_factor = (-0.5 * tau_j) * dot;
+        *head = (*head + half_factor) + half_factor;
+        blas_dispatch::daxpy(half_factor, v_tail, tail);
+        blas_dispatch::daxpy(half_factor, v_tail, tail);
+    }
+}
 
 /// Computes the Householder QR factorization in place on column-major data
 ///
@@ -30,29 +51,56 @@ pub(crate) fn householder_qr_in_place(a: &mut [f64], m: usize, n: usize, tau: &m
         let col_j = &mut left[j * m..(j + 1) * m];
         let mut alpha = col_j[j];
         let tail = &mut col_j[j + 1..m];
-        let xnorm = blas_dispatch::dnrm2(tail);
 
-        if xnorm == 0.0 {
+        // Inspect max magnitude of `tail` before `dnrm2` so subnormal tails never hit
+        // `1.0 / scale` overflow in native `dnrm2` below `1 / f64::MAX`.
+        let mut tail_max = 0.0_f64;
+        for &v in tail.iter() {
+            let av = v.abs();
+            if av > tail_max || av.is_nan() {
+                tail_max = av;
+            }
+        }
+        if tail_max == 0.0 {
             tau[j] = 0.0;
             continue;
         }
 
-        let mut beta = -alpha.hypot(xnorm).copysign(alpha);
         let mut knt = 0usize;
-        if beta.abs() < SAFMIN {
-            while beta.abs() < SAFMIN && knt < 20 {
+        let alpha_abs = alpha.abs();
+        if tail_max < SAFMIN && alpha_abs < SAFMIN {
+            let mut col_max = tail_max.max(alpha_abs);
+            while col_max < SAFMIN && knt < 20 {
                 knt += 1;
                 blas_dispatch::dscal(RSAFMN, tail);
-                beta *= RSAFMN;
                 alpha *= RSAFMN;
+                tail_max *= RSAFMN;
+                col_max *= RSAFMN;
             }
-            let scaled_norm = blas_dispatch::dnrm2(tail);
-            beta = -alpha.hypot(scaled_norm).copysign(alpha);
         }
+        let xnorm = if tail_max < SAFMIN {
+            let mut sum_sq = 0.0;
+            for &v in tail.iter() {
+                let scaled = v * RSAFMN;
+                sum_sq += scaled * scaled;
+            }
+            sum_sq.sqrt() * SAFMIN
+        } else {
+            blas_dispatch::dnrm2(tail)
+        };
 
-        let tau_j = (beta - alpha) / beta;
+        let mut beta = -alpha.hypot(xnorm).copysign(alpha);
+        let tau_j = 1.0 - alpha / beta;
         tau[j] = tau_j;
-        blas_dispatch::dscal(1.0 / (alpha - beta), tail);
+        if beta.abs() > LARGE_BETA && beta.is_finite() {
+            // Scale by an exact power of two (`2^-52`) so `alpha - beta` cannot overflow
+            // and `1.0 / (alpha - beta)` stays strictly normal.
+            let scale = f64::EPSILON;
+            blas_dispatch::dscal(scale, tail);
+            blas_dispatch::dscal(1.0 / (alpha * scale - beta * scale), tail);
+        } else {
+            blas_dispatch::dscal(1.0 / (alpha - beta), tail);
+        }
 
         for _ in 0..knt {
             beta *= SAFMIN;
@@ -61,10 +109,8 @@ pub(crate) fn householder_qr_in_place(a: &mut [f64], m: usize, n: usize, tau: &m
 
         let v_tail = &col_j[j + 1..m];
         for col_c in right.chunks_exact_mut(m) {
-            let dot = col_c[j] + blas_dispatch::ddot(v_tail, &col_c[j + 1..m]);
-            let factor = -tau_j * dot;
-            col_c[j] += factor;
-            blas_dispatch::daxpy(factor, v_tail, &mut col_c[j + 1..m]);
+            let (head_slice, tail_slice) = col_c[j..m].split_at_mut(1);
+            apply_reflector(tau_j, v_tail, &mut head_slice[0], tail_slice);
         }
     }
 }
@@ -79,10 +125,8 @@ pub(crate) fn apply_qt_to_vec(qr: &[f64], m: usize, tau: &[f64], y: &mut [f64]) 
             continue;
         }
         let v_tail = &qr[j * m + j + 1..(j + 1) * m];
-        let dot = y[j] + blas_dispatch::ddot(v_tail, &y[j + 1..m]);
-        let factor = -tau_j * dot;
-        y[j] += factor;
-        blas_dispatch::daxpy(factor, v_tail, &mut y[j + 1..m]);
+        let (head_slice, tail_slice) = y[j..m].split_at_mut(1);
+        apply_reflector(tau_j, v_tail, &mut head_slice[0], tail_slice);
     }
 }
 
@@ -205,10 +249,8 @@ pub fn mat_qr(q: &mut Matrix, r: &mut Matrix, a: &Matrix) -> Result<(), StrError
         }
         let v_tail = &work[j * m + j + 1..(j + 1) * m];
         for col_c in q_data[j * m..q_cols * m].chunks_exact_mut(m) {
-            let dot = col_c[j] + blas_dispatch::ddot(v_tail, &col_c[j + 1..m]);
-            let factor = -tau_j * dot;
-            col_c[j] += factor;
-            blas_dispatch::daxpy(factor, v_tail, &mut col_c[j + 1..m]);
+            let (head_slice, tail_slice) = col_c[j..m].split_at_mut(1);
+            apply_reflector(tau_j, v_tail, &mut head_slice[0], tail_slice);
         }
     }
 
@@ -456,5 +498,44 @@ mod tests {
         let mut r_rescaled = r_lo.clone();
         mat_scale(&mut r_rescaled, 1.0 / scale_lo);
         verify_qr(&q_lo, &r_rescaled, &base, 1e-14, 1e-13);
+
+        // Extreme near-MAX scale (~1e308): `beta` is finite (~1.414e308) while `beta - alpha`
+        // would overflow f64::MAX without power-of-two rescaling
+        let a_max = Matrix::from(&[[1.0e308, 0.0], [1.0e308, 1.0]]);
+        let mut q_max = Matrix::new(2, 2);
+        let mut r_max = Matrix::new(2, 2);
+        mat_qr(&mut q_max, &mut r_max, &a_max).unwrap();
+        assert!(q_max.as_data().iter().all(|v| v.is_finite()));
+        assert!(r_max.as_data().iter().all(|v| v.is_finite()));
+        verify_qr(&q_max, &r_max, &a_max, 1e-14, 1e-13 * 1.0e308);
+
+        // Leading negative zero (`-0.0`) and deep subnormal column
+        let a_neg0 = Matrix::from(&[[-0.0, 1.0], [3.0, 2.0], [4.0, -1.0]]);
+        let mut q_neg0 = Matrix::new(3, 3);
+        let mut r_neg0 = Matrix::new(3, 2);
+        mat_qr(&mut q_neg0, &mut r_neg0, &a_neg0).unwrap();
+        verify_qr(&q_neg0, &r_neg0, &a_neg0, 1e-14, 1e-14);
+
+        let tiny = f64::from_bits(1); // ~4.94e-324 (smallest positive subnormal)
+        let a_sub = Matrix::from(&[[0.0], [tiny]]);
+        let mut q_sub = Matrix::new(2, 2);
+        let mut r_sub = Matrix::new(2, 1);
+        mat_qr(&mut q_sub, &mut r_sub, &a_sub).unwrap();
+        assert!(q_sub.as_data().iter().all(|v| v.is_finite()));
+        assert!(r_sub.as_data().iter().all(|v| v.is_finite()));
+        assert!((r_sub.get(0, 0).abs() - tiny).abs() <= tiny);
+
+        // Normal diagonal with a subnormal tail (must not overflow `dnrm2` scaling)
+        let a_mix = Matrix::from(&[[1.0, 0.0], [tiny, 1.0]]);
+        let mut q_mix = Matrix::new(2, 2);
+        let mut r_mix = Matrix::new(2, 2);
+        mat_qr(&mut q_mix, &mut r_mix, &a_mix).unwrap();
+        assert!(q_mix.as_data().iter().all(|v| v.is_finite()));
+        assert!(r_mix.as_data().iter().all(|v| v.is_finite()));
+        let mut qr_mix = Matrix::new(2, 2);
+        mat_mat_mul(&mut qr_mix, 1.0, &q_mix, &r_mix, 0.0).unwrap();
+        let mut diff_mix = Matrix::new(2, 2);
+        mat_add(&mut diff_mix, 1.0, &qr_mix, -1.0, &a_mix).unwrap();
+        assert!(mat_norm(&diff_mix, Norm::Max) <= 1e-14);
     }
 }

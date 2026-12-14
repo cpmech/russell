@@ -86,7 +86,6 @@ A few other third-party crates related to numerical mathematics and associated d
 
 * [lambert_w](https://github.com/JSorngard/lambert_w) — Computes the [Lambert W function](https://mathworld.wolfram.com/LambertW-Function.html)
 * [figsvg](https://github.com/cpmech/figsvg) — SVG plotting (dev-dependency for examples and tests)
-* [benchmark-russell](https://github.com/cpmech/benchmark-russell) — Performance benchmarks for this project
 
 
 

@@ -57,9 +57,6 @@ This library implements tools for handling sparse matrices and functions to solv
 | [**UMFPACK**](https://github.com/DrTimothyAldenDavis/SuiteSparse) | Unsymmetric multifrontal LU | `umfpack` feature | Recommended for general sequential use |
 | [**MUMPS**](https://mumps-solver.org) | Multifrontal LU | `mumps` feature | Very large systems; supports multithreaded execution |
 
-Performance benchmarks and the comparison harness are available in
-[benchmark-russell](https://github.com/cpmech/benchmark-russell).
-
 ### Complex Numbers Support
 
 This crate fully supports both real (`f64`) and complex (`Complex64`) numbers. You can use the complex variants of the data structures and solvers, such as `ComplexCooMatrix` and `ComplexSolverUMFPACK`, seamlessly.

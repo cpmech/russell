@@ -162,7 +162,6 @@ The following crates are not part of `russell` but are associated with it and re
 
 - [figsvg](https://crates.io/crates/figsvg) SVG plotting (dev-dependency for examples and tests)
 - [gemlab](https://github.com/cpmech/gemlab) Geometry, meshes, and numerical integration for finite element analyses
-- [benchmark-russell](https://github.com/cpmech/benchmark-russell) Performance benchmarks for this project
 
 ### Features
 

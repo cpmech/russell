@@ -72,10 +72,14 @@ fn test_radau5_brusselator_pde() {
             let mut fig = Figure::new(600.0, 600.0);
             {
                 let ax = fig.axes_3d(0, 0);
-                ax.surface(&grid_x, &grid_y, &grid_z).color(STEEL_BLUE).wireframe(true).edge_width(0.6);
-                ax.surface(&math.xx, &math.yy, z_ref).color(TERRACOTTA).wireframe(true).edge_width(0.8);
-                ax.triad([0.0, 0.0, 0.0], 0.25).labels("$x$", "$y$", &format!("${}$", field_upper));
-                ax.camera(30.0, 210.0).title(&format!("{} @ t = {}", field_upper, t1));
+                ax.surface(&grid_x, &grid_y, &grid_z).color(STEEL_BLUE).wireframe(true).edge_width(0.8);
+                ax.surface(&math.xx, &math.yy, z_ref).color(TERRACOTTA).wireframe(true).edge_width(1.0);
+                ax.box_aspect([1.0, 1.0, 0.78])
+                    .show_box(true)
+                    .labels("$x$", "$y$", &format!("${}$", field_upper))
+                    .tick_font_size(9.5)
+                    .camera(28.0, 225.0)
+                    .title(&format!("{} @ t = {}", field_upper, t1));
             }
             let path = format!("/tmp/russell_ode/test_radau5_brusselator_pde_{}.svg", field);
             fig.save(Path::new(&path)).unwrap();

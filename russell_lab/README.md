@@ -38,9 +38,6 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
   - [Read a table-formatted data file](#read-a-table-formatted-data-file)
 - [OS information](#os-information)
 - [About the column major representation](#about-the-column-major-representation)
-- [Benchmarks](#benchmarks)
-  - [Chebyshev polynomial evaluation](#chebyshev-polynomial-evaluation)
-  - [Jacobi Rotation versus LAPACK DSYEV](#jacobi-rotation-versus-dsyev)
 - [For developers](#for-developers)
 
 
@@ -881,41 +878,6 @@ COL-MAJOR IS ADOPTED HERE
 ```
 
 The main reason to use the **col-major** representation is to make the code work better with BLAS/LAPACK written in Fortran. Although those libraries have functions to handle row-major data, they usually add an overhead due to temporary memory allocation and copies, including transposing matrices. Moreover, the row-major versions of some BLAS/LAPACK libraries produce incorrect results (notably the DSYEV).
-
-
-
-## Benchmarks
-
-Need to install:
-
-```bash
-cargo install cargo-criterion
-```
-
-Run the benchmarks with:
-
-```bash
-bash ./zscripts/benchmark.bash
-```
-
-### Chebyshev polynomial evaluation
-
-Comparison of the performances of `InterpChebyshev::eval` implementing the Clenshaw algorithm and `InterpChebyshev::eval_using_trig` using the trigonometric functions.
-
-![Chebyshev evaluation (small)](data/figures/bench_chebyshev_eval_small.svg)
-
-![Chebyshev evaluation (large)](data/figures/bench_chebyshev_eval_large.svg)
-
-
-### Jacobi rotation versus DSYEV
-
-Comparison of the performances of `mat_eigen_sym_jacobi` (Jacobi rotation) versus
-`mat_eigen_sym`, which runs the tridiagonal `dsyev` pipeline: the native Rust
-implementation by default, or LAPACK through the C shim with `open_blas`/`intel_mkl`.
-
-![Jacobi Rotation versus LAPACK DSYEV (1-5)](data/figures/bench_mat_eigen_sym_1-5.svg)
-
-![Jacobi Rotation versus LAPACK DSYEV (1-32)](data/figures/bench_mat_eigen_sym_1-32.svg)
 
 
 

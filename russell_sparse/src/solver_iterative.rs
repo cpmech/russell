@@ -1,8 +1,8 @@
-use super::{CooMatrix, CscMatrix, IterativeMethod, LinSolParams, LinSolTrait, Scaling, StatsLinSol, Sym};
+use super::{CooMatrix, CscMatrix, IterativeMethod, LinSolParams, LinSolTrait, Scaling, StatsLinSol, Sym, solve_many_checked};
 use crate::StrError;
 use algebra_linear::iterative::{Config, Error, Solver, Stats};
 use algebra_linear::lapack::{LapackError, dgetrf};
-use russell_lab::{Stopwatch, Vector};
+use russell_lab::{Matrix, Stopwatch, Vector};
 
 /// Under [`IterativeMethod::Auto`], systems up to this dimension use dense LAPACK LU (`dgetrf`)
 /// directly for machine-precision accuracy and minimal overhead on small ODE/spectral systems.
@@ -244,6 +244,43 @@ impl SolverIterative {
             RealBackend::DenseLu { stats, .. } => Some(stats),
         }
     }
+
+    /// Runs either a cold (`warm = false`) or warm-started (`warm = true`) solve.
+    fn solve_inner(&mut self, x: &mut Vector, rhs: &Vector, warm: bool) -> Result<(), StrError> {
+        if !self.preprocessed {
+            return Err("the function preprocess must be called before solve");
+        }
+        if x.dim() != self.initialized_ndim {
+            return Err("the dimension of the vector of unknown values x is incorrect");
+        }
+        if rhs.dim() != self.initialized_ndim {
+            return Err("the dimension of the right-hand side vector is incorrect");
+        }
+        self.stopwatch.reset();
+        match self.backend.as_mut().unwrap() {
+            RealBackend::Iterative(solver) => {
+                let res = if warm {
+                    solver.solve_warm(rhs.as_data(), x.as_mut_data())
+                } else {
+                    solver.solve(rhs.as_data(), x.as_mut_data())
+                };
+                res.map_err(iterative_error)?;
+                self.time_solve_ns = self.stopwatch.stop();
+            }
+            RealBackend::DenseLu { lu, ipiv, stats } => {
+                if warm && !x.as_data().iter().all(|v| v.is_finite()) {
+                    return Err("the matrix or vector has a NaN or infinite entry");
+                }
+                solve_dense_lu(lu, ipiv, rhs.as_data(), x.as_mut_data())?;
+                self.time_solve_ns = self.stopwatch.stop();
+                stats.solve_ns = self.time_solve_ns as u64;
+                stats.iterations = 0;
+                stats.rel_residual = 0.0;
+                stats.converged = true;
+            }
+        }
+        Ok(())
+    }
 }
 
 impl LinSolTrait for SolverIterative {
@@ -357,30 +394,15 @@ impl LinSolTrait for SolverIterative {
     }
 
     fn solve(&mut self, x: &mut Vector, rhs: &Vector, _verbose: bool) -> Result<(), StrError> {
-        if !self.preprocessed {
-            return Err("the function preprocess must be called before solve");
-        }
-        if x.dim() != self.initialized_ndim {
-            return Err("the dimension of the vector of unknown values x is incorrect");
-        }
-        if rhs.dim() != self.initialized_ndim {
-            return Err("the dimension of the right-hand side vector is incorrect");
-        }
-        self.stopwatch.reset();
-        match self.backend.as_mut().unwrap() {
-            RealBackend::Iterative(solver) => {
-                solver.solve(rhs.as_data(), x.as_mut_data()).map_err(iterative_error)?;
-                self.time_solve_ns = self.stopwatch.stop();
-            }
-            RealBackend::DenseLu { lu, ipiv, stats } => {
-                solve_dense_lu(lu, ipiv, rhs.as_data(), x.as_mut_data())?;
-                self.time_solve_ns = self.stopwatch.stop();
-                stats.solve_ns = self.time_solve_ns as u64;
-                stats.iterations = 0;
-                stats.rel_residual = 0.0;
-                stats.converged = true;
-            }
-        }
+        self.solve_inner(x, rhs, false)
+    }
+
+    fn solve_warm(&mut self, x: &mut Vector, rhs: &Vector, _verbose: bool) -> Result<(), StrError> {
+        self.solve_inner(x, rhs, true)
+    }
+
+    fn solve_many(&mut self, x: &mut Matrix, rhs: &Matrix, verbose: bool) -> Result<(), StrError> {
+        self.time_solve_ns = solve_many_checked(self, self.preprocessed, self.initialized_ndim, x, rhs, verbose)?;
         Ok(())
     }
 
@@ -731,5 +753,248 @@ mod tests {
         solver.update_stats(&mut stats);
         assert_eq!(stats.output.iterative_method, "AutoSpd");
         assert!(stats.output.iterative_iterations > 0);
+    }
+
+    fn build_2d_laplacian(nx: usize, ny: usize) -> CooMatrix {
+        let n = nx * ny;
+        let mut coo = CooMatrix::new(n, n, 5 * n, Sym::YesFull).unwrap();
+        for j in 0..ny {
+            for i in 0..nx {
+                let row = j * nx + i;
+                coo.put(row, row, 4.0).unwrap();
+                if i > 0 {
+                    coo.put(row, row - 1, -1.0).unwrap();
+                }
+                if i + 1 < nx {
+                    coo.put(row, row + 1, -1.0).unwrap();
+                }
+                if j > 0 {
+                    coo.put(row, row - nx, -1.0).unwrap();
+                }
+                if j + 1 < ny {
+                    coo.put(row, row + nx, -1.0).unwrap();
+                }
+            }
+        }
+        coo
+    }
+
+    fn build_2d_convection_diffusion(nx: usize, ny: usize, peclet: f64) -> CooMatrix {
+        let n = nx * ny;
+        let mut coo = CooMatrix::new(n, n, 5 * n, Sym::No).unwrap();
+        for j in 0..ny {
+            for i in 0..nx {
+                let row = j * nx + i;
+                // 5-point diffusion + upwind advection in x and y
+                coo.put(row, row, 4.0 + 2.0 * peclet).unwrap();
+                if i > 0 {
+                    coo.put(row, row - 1, -1.0 - peclet).unwrap();
+                }
+                if i + 1 < nx {
+                    coo.put(row, row + 1, -1.0).unwrap();
+                }
+                if j > 0 {
+                    coo.put(row, row - nx, -1.0 - peclet).unwrap();
+                }
+                if j + 1 < ny {
+                    coo.put(row, row + nx, -1.0).unwrap();
+                }
+            }
+        }
+        coo
+    }
+
+    #[test]
+    fn solve_warm_handles_errors_and_dense_lu() {
+        let mut coo = CooMatrix::new(2, 2, 2, Sym::No).unwrap();
+        coo.put(0, 0, 2.0).unwrap();
+        coo.put(1, 1, 4.0).unwrap();
+        let mut solver = SolverIterative::new().unwrap();
+        let mut x = Vector::new(2);
+        let rhs = Vector::from(&[6.0, 12.0]);
+        assert_eq!(
+            solver.solve_warm(&mut x, &rhs, false),
+            Err("the function preprocess must be called before solve")
+        );
+
+        solver.preprocess(&coo, None).unwrap();
+        let mut x_bad = Vector::new(1);
+        assert_eq!(
+            solver.solve_warm(&mut x_bad, &rhs, false),
+            Err("the dimension of the vector of unknown values x is incorrect")
+        );
+        let rhs_bad = Vector::new(1);
+        assert_eq!(
+            solver.solve_warm(&mut x, &rhs_bad, false),
+            Err("the dimension of the right-hand side vector is incorrect")
+        );
+
+        // Small DenseLu path ignores a finite initial guess and solves directly, while
+        // rejecting a non-finite initial guess consistently with the iterative path.
+        x[0] = f64::NAN;
+        assert_eq!(
+            solver.solve_warm(&mut x, &rhs, false),
+            Err("the matrix or vector has a NaN or infinite entry")
+        );
+        x[0] = 99.0;
+        x[1] = -99.0;
+        solver.solve_warm(&mut x, &rhs, false).unwrap();
+        vec_approx_eq(&x, &[3.0, 3.0], 1e-14);
+        assert_eq!(solver.stats().unwrap().iterations, 0);
+    }
+
+    #[test]
+    fn solve_warm_reduces_iterations_spd_2d_laplacian() {
+        let (nx, ny) = (20, 20);
+        let n = nx * ny;
+        let coo = build_2d_laplacian(nx, ny);
+
+        let mut x_exact = Vector::new(n);
+        for j in 0..ny {
+            for i in 0..nx {
+                let xi = (i as f64 + 1.0) / (nx as f64 + 1.0);
+                let yj = (j as f64 + 1.0) / (ny as f64 + 1.0);
+                x_exact[j * nx + i] = (std::f64::consts::PI * xi).sin() * (std::f64::consts::PI * yj).sin() + 0.3 * xi;
+            }
+        }
+        let mut rhs = Vector::new(n);
+        coo.mat_vec_mul(&mut rhs, 1.0, &x_exact).unwrap();
+
+        let mut params = LinSolParams::new();
+        params.positive_definite = true;
+        params.iterative_rel_tol = 1e-10;
+        let mut solver = SolverIterative::new().unwrap();
+        solver.preprocess(&coo, Some(params)).unwrap();
+
+        // Cold solve
+        let mut x_cold = Vector::new(n);
+        solver.solve(&mut x_cold, &rhs, false).unwrap();
+        let iters_cold = solver.stats().unwrap().iterations;
+        vec_approx_eq(&x_cold, &x_exact, 1e-8);
+        assert!(iters_cold >= 2, "expected multiple cold iterations, got {iters_cold}");
+
+        // Warm solve from a slightly perturbed exact solution
+        let mut x_warm = x_exact.clone();
+        for k in 0..n {
+            x_warm[k] += 1e-5 * ((k as f64 * 0.7).sin());
+        }
+        solver.solve_warm(&mut x_warm, &rhs, false).unwrap();
+        let iters_warm = solver.stats().unwrap().iterations;
+        vec_approx_eq(&x_warm, &x_exact, 1e-8);
+        assert!(
+            iters_warm < iters_cold,
+            "expected warm iterations ({iters_warm}) < cold iterations ({iters_cold})"
+        );
+
+        // Warm solve from the exact solution converges in 0 or 1 iterations
+        let mut x_from_exact = x_exact.clone();
+        solver.solve_warm(&mut x_from_exact, &rhs, false).unwrap();
+        let iters_exact = solver.stats().unwrap().iterations;
+        vec_approx_eq(&x_from_exact, &x_exact, 1e-8);
+        assert!(iters_exact <= 1, "expected <= 1 iteration from exact guess, got {iters_exact}");
+    }
+
+    #[test]
+    fn solve_warm_reduces_iterations_unsymmetric_convection_diffusion() {
+        let (nx, ny) = (20, 20);
+        let n = nx * ny;
+        let coo = build_2d_convection_diffusion(nx, ny, 0.4);
+
+        let mut x_exact = Vector::new(n);
+        for j in 0..ny {
+            for i in 0..nx {
+                let xi = (i as f64 + 1.0) / (nx as f64 + 1.0);
+                let yj = (j as f64 + 1.0) / (ny as f64 + 1.0);
+                x_exact[j * nx + i] = (std::f64::consts::PI * xi).sin() * (2.0 * std::f64::consts::PI * yj).cos() + 0.5;
+            }
+        }
+        let mut rhs = Vector::new(n);
+        coo.mat_vec_mul(&mut rhs, 1.0, &x_exact).unwrap();
+
+        let mut params = LinSolParams::new();
+        params.iterative_method = IterativeMethod::BiCgStabIlu0;
+        params.iterative_rel_tol = 1e-10;
+        let mut solver = SolverIterative::new().unwrap();
+        solver.preprocess(&coo, Some(params)).unwrap();
+
+        // Cold solve
+        let mut x_cold = Vector::new(n);
+        solver.solve(&mut x_cold, &rhs, false).unwrap();
+        let iters_cold = solver.stats().unwrap().iterations;
+        vec_approx_eq(&x_cold, &x_exact, 1e-8);
+        assert!(iters_cold >= 2, "expected multiple cold iterations, got {iters_cold}");
+
+        // Warm solve from perturbed exact solution
+        let mut x_warm = x_exact.clone();
+        for k in 0..n {
+            x_warm[k] += 1e-5 * ((k as f64 * 1.1).cos());
+        }
+        solver.solve_warm(&mut x_warm, &rhs, false).unwrap();
+        let iters_warm = solver.stats().unwrap().iterations;
+        vec_approx_eq(&x_warm, &x_exact, 1e-8);
+        assert!(
+            iters_warm < iters_cold,
+            "expected warm iterations ({iters_warm}) < cold iterations ({iters_cold})"
+        );
+
+        // Warm solve from exact solution
+        let mut x_from_exact = x_exact.clone();
+        solver.solve_warm(&mut x_from_exact, &rhs, false).unwrap();
+        let iters_exact = solver.stats().unwrap().iterations;
+        vec_approx_eq(&x_from_exact, &x_exact, 1e-8);
+        assert!(iters_exact <= 1, "expected <= 1 iteration from exact guess, got {iters_exact}");
+    }
+
+    #[test]
+    fn solve_many_works_for_iterative_solver() {
+        use russell_lab::{Matrix, mat_approx_eq};
+
+        let (nx, ny) = (20, 20);
+        let n = nx * ny;
+        let nrhs = 4;
+        let coo = build_2d_laplacian(nx, ny);
+
+        let mut x_exact = Matrix::new(n, nrhs);
+        let mut rhs = Matrix::new(n, nrhs);
+        let mut col_x = Vector::new(n);
+        let mut col_b = Vector::new(n);
+        for c in 0..nrhs {
+            for i in 0..n {
+                col_x[i] = ((c + 1) as f64) * ((i as f64 * 0.05).sin() + 1.0);
+                x_exact.set(i, c, col_x[i]);
+            }
+            coo.mat_vec_mul(&mut col_b, 1.0, &col_x).unwrap();
+            for i in 0..n {
+                rhs.set(i, c, col_b[i]);
+            }
+        }
+
+        let mut params = LinSolParams::new();
+        params.positive_definite = true;
+        params.iterative_rel_tol = 1e-10;
+        let mut solver = SolverIterative::new().unwrap();
+        solver.preprocess(&coo, Some(params)).unwrap();
+
+        let mut x = Matrix::new(n, nrhs);
+        solver.solve_many(&mut x, &rhs, false).unwrap();
+        mat_approx_eq(&x, &x_exact, 1e-7);
+
+        // Zero RHS columns is a no-op when shapes match
+        let mut x_empty = Matrix::new(n, 0);
+        let rhs_empty = Matrix::new(n, 0);
+        solver.solve_many(&mut x_empty, &rhs_empty, false).unwrap();
+
+        // Incompatible matrices fail
+        let mut x_bad = Matrix::new(n, nrhs + 1);
+        assert_eq!(solver.solve_many(&mut x_bad, &rhs, false), Err("matrices are incompatible"));
+
+        // Mid-loop failure (NaN in column 1) propagates error after updating column 0
+        let mut rhs_nan = rhs.clone();
+        rhs_nan.set(0, 1, f64::NAN);
+        let mut x_partial = Matrix::new(n, nrhs);
+        assert_eq!(
+            solver.solve_many(&mut x_partial, &rhs_nan, false),
+            Err("the matrix or vector has a NaN or infinite entry")
+        );
     }
 }

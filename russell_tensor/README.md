@@ -16,6 +16,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
 - [🌟 Examples](#-examples)
   - [Computing the Invariants](#computing-the-invariants)
   - [Allocating Second Order Tensors](#allocating-second-order-tensors)
+  - [Finite-Strain Isotropic Tensor Functions](#finite-strain-isotropic-tensor-functions)
 - [For developers](#for-developers)
 
 
@@ -33,6 +34,7 @@ This library implements structures and functions for tensor analysis and calculu
 * Operations between tensors — addition, single and double contractions (dot and ddot), and dyadic products; most operations support both overwriting (`TensorOp::Set` / `SET`) and accumulation (`TensorOp::Add` / `ADD`)
 * Analytical derivatives — first and second derivatives of invariants and tensor functions (e.g., the inverse and squared tensors) with respect to tensors
 * `EigenValuesT2`, `eigen_projectors`, `eigen_projectors_sorted`, `spectral_hessian_t2` — eigenvalues, rank-one orthonormal eigenprojectors, and fourth-order spectral Hessians of symmetric second-order tensors
+* Isotropic tensor functions — general (`isotropic_fn_t2`) and finite-strain (`t2_exp`, `t2_ln`, `t2_sqrt`, `t2_pow`) isotropic functions of symmetric second-order tensors together with their exact fourth-order Fréchet derivatives (`deriv_isotropic_fn_t2`, `deriv_t2_exp`, `deriv_t2_ln`, `deriv_t2_sqrt`, `deriv_t2_pow`)
 * `LinElasticity` — the linear elasticity equations for small-strain problems (Hooke's law)
 * `PiezoDatabase` — a database of piezoelectric materials (permittivity, piezoelectric, and stiffness tensors) loaded from JSON
 * Constants — identity, transposition, and projector tensors, as well as the `TensorOp` (`ADD`/`SET`) operation selectors
@@ -197,6 +199,59 @@ fn main() -> Result<(), StrError> {
     Ok(())
 }
 ```
+
+### Finite-Strain Isotropic Tensor Functions
+
+Symmetric second-order tensor functions (`t2_exp`, `t2_ln`, `t2_sqrt`, `t2_pow`, and the generic `isotropic_fn_t2`) and their exact fourth-order Fréchet derivatives (`deriv_t2_exp`, `deriv_t2_ln`, `deriv_t2_sqrt`, `deriv_t2_pow`, `deriv_isotropic_fn_t2`) use rank-one eigenprojectors and cancellation-free divided differences, remaining accurate to machine precision across repeated and near-coalescent eigenvalues:
+
+```rust
+use russell_tensor::{
+    SET, StrError, Tensor2, Tensor4, deriv_t2_exp, deriv_t2_ln, t2_approx_eq, t2_ln, t2_matmul,
+    t2_sqrt, t4_approx_eq, t4_ddot_t4,
+};
+
+fn main() -> Result<(), StrError> {
+    // Simple shear deformation gradient F = I + γ e₁ ⊗ e₂
+    let gam = 1.5;
+    let ff = Tensor2::<9>::from_std_matrix(&[
+        [1.0, gam, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+    ])?;
+
+    // Right Cauchy-Green tensor C = Fᵀ F and right stretch U = √C
+    let mut cc = Tensor2::<6>::new();
+    let mut uu = Tensor2::<6>::new();
+    t2_matmul(&mut cc, 1.0, &ff, true, &ff, false)?;
+    t2_sqrt(&mut uu, &cc)?;
+
+    // Hencky logarithmic strain E_H = ln(U) = ½ ln(C) and tangent ∂ln(C)/∂C
+    let mut ee_hencky = Tensor2::<6>::new();
+    let mut ln_cc = Tensor2::<6>::new();
+    let mut dln_dc = Tensor4::<6>::new();
+    t2_ln(&mut ee_hencky, &uu)?;
+    deriv_t2_ln(&mut ln_cc, &mut dln_dc, SET, 1.0, &cc)?;
+
+    let mut half_ln_cc = ln_cc.clone();
+    half_ln_cc.scale(0.5);
+    t2_approx_eq(&ee_hencky, &half_ln_cc, 1e-13);
+
+    // Exact inverse consistency: (∂exp/∂ln C) : (∂ln C/∂C) = Iˢʸᵐ
+    let mut cc_back = Tensor2::<6>::new();
+    let mut dexp = Tensor4::<6>::new();
+    deriv_t2_exp(&mut cc_back, &mut dexp, SET, 1.0, &ln_cc)?;
+    t2_approx_eq(&cc_back, &cc, 1e-13);
+
+    let mut eye = Tensor4::<6>::new();
+    t4_ddot_t4(&mut eye, SET, 1.0, &dexp, &dln_dc);
+    t4_approx_eq(&eye, &Tensor4::<6>::constant_pp_sym(), 1e-13);
+    Ok(())
+}
+```
+
+Running `cargo run --release --example finite_strain_measures` compares the Green-Lagrange, Biot, Hencky logarithmic, and Almansi finite-strain measures under uniaxial stretch and simple shear:
+
+![Finite-strain measures](data/figures/finite_strain_measures.svg)
 
 ## For developers
 

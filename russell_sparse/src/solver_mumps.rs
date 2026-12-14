@@ -1,7 +1,7 @@
-use super::{CooMatrix, LinSolParams, LinSolTrait, Ordering, Scaling, StatsLinSol, Sym};
+use super::{CooMatrix, LinSolParams, LinSolTrait, Ordering, Scaling, StatsLinSol, Sym, solve_many_checked};
 use crate::StrError;
 use crate::constants::*;
-use russell_lab::{Stopwatch, Vector, vec_copy};
+use russell_lab::{Matrix, Stopwatch, Vector, vec_copy};
 
 /// Opaque struct holding a C-pointer to InterfaceMUMPS
 ///
@@ -403,6 +403,11 @@ impl LinSolTrait for SolverMUMPS {
         self.time_solve_ns = self.stopwatch.stop();
 
         // done
+        Ok(())
+    }
+
+    fn solve_many(&mut self, x: &mut Matrix, rhs: &Matrix, verbose: bool) -> Result<(), StrError> {
+        self.time_solve_ns = solve_many_checked(self, self.factorized, self.initialized_ndim, x, rhs, verbose)?;
         Ok(())
     }
 

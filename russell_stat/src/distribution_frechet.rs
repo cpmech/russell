@@ -92,6 +92,36 @@ impl ProbabilityDistribution for DistributionFrechet {
         f64::exp(-f64::powf(z, -self.shape))
     }
 
+    /// Evaluates the Inverse Cumulative Distribution Function (quantile / percent-point function)
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_lab::approx_eq;
+    /// use russell_stat::*;
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let dist = DistributionFrechet::new(0.5, 2.0, 3.0)?;
+    ///     let p = dist.cdf(2.5);
+    ///     approx_eq(dist.inv_cdf(p), 2.5, 1e-14);
+    ///     approx_eq(dist.inv_cdf(0.5), 0.5 + 2.0 * f64::powf(f64::ln(2.0), -1.0 / 3.0), 1e-14);
+    ///     Ok(())
+    /// }
+    /// ```
+    fn inv_cdf(&self, p: f64) -> f64 {
+        if !(0.0..=1.0).contains(&p) {
+            return f64::NAN;
+        }
+        if p == 0.0 {
+            return self.location;
+        }
+        if p == 1.0 {
+            return f64::INFINITY;
+        }
+        let neg_ln_p = if p > 0.5 { -f64::ln_1p(p - 1.0) } else { -f64::ln(p) };
+        self.location + self.scale * f64::powf(neg_ln_p, -1.0 / self.shape)
+    }
+
     /// Returns the Mean
     ///
     /// # Examples
@@ -366,5 +396,34 @@ mod tests {
         let d = DistributionFrechet::new(1.0, 2.0, 3.0).unwrap();
         let mut rng = get_rng();
         d.sample(&mut rng);
+    }
+
+    #[test]
+    fn frechet_inv_cdf_works() {
+        let (location, scale, shape) = (0.5, 2.0, 3.0);
+        let d = DistributionFrechet::new(location, scale, shape).unwrap();
+
+        // median
+        approx_eq(d.inv_cdf(0.5), location + scale * f64::powf(f64::ln(2.0), -1.0 / shape), 1e-14);
+
+        // round-trips cdf(inv_cdf(p)) == p across bulk and both tails
+        let probs = [1e-12, 1e-8, 1e-4, 0.01, 0.25, 0.5, 0.75, 0.99, 1.0 - 1e-4, 1.0 - 1e-8, 1.0 - 1e-12];
+        for p in probs {
+            let x = d.inv_cdf(p);
+            assert!(x > location && x.is_finite());
+            approx_eq(d.cdf(x), p, 1e-12);
+        }
+
+        // round-trips inv_cdf(cdf(x)) == x
+        for x in [1.5, 2.0, 3.0, 5.0, 12.0] {
+            approx_eq(d.inv_cdf(d.cdf(x)), x, 1e-12);
+        }
+
+        // endpoints and invalid inputs
+        assert_eq!(d.inv_cdf(0.0), location);
+        assert_eq!(d.inv_cdf(1.0), f64::INFINITY);
+        assert!(d.inv_cdf(-1e-15).is_nan());
+        assert!(d.inv_cdf(1.0 + 1e-15).is_nan());
+        assert!(d.inv_cdf(f64::NAN).is_nan());
     }
 }

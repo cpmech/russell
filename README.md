@@ -65,15 +65,22 @@
   - [(lab) Cholesky factorization](#lab-cholesky-factorization)
   - [(lab) Solution of a (dense) linear system](#lab-solution-of-a-dense-linear-system)
   - [(lab) Reading table-formatted data files](#lab-reading-table-formatted-data-files)
+  - [(lab) QR factorization and linear least squares](#lab-qr-factorization-and-linear-least-squares)
   - [(lab) Line search for optimization](#lab-line-search-for-optimization)
   - [(nonlin) Numerical continuation of a B-spline curve](#nonlin-numerical-continuation-of-a-b-spline-curve)
+  - [(nonlin) Fold continuation of the 1D Bratu problem](#nonlin-fold-continuation-of-the-1d-bratu-problem)
   - [(sparse) Solution of a sparse linear system](#sparse-solution-of-a-sparse-linear-system)
+  - [(sparse) Warm-start iterative solves and multiple RHS](#sparse-warm-start-iterative-solves-and-multiple-rhs)
   - [(sparse) Solution of a complex sparse linear system](#sparse-solution-of-a-complex-sparse-linear-system)
   - [(ode) Solution of the Brusselator ODE](#ode-solution-of-the-brusselator-ode)
   - [(ode) Solution of the Brusselator PDE](#ode-solution-of-the-brusselator-pde)
+  - [(ode) Lotka-Volterra predator-prey phase portrait](#ode-lotka-volterra-predator-prey-phase-portrait)
   - [(pde) Spectral collocation in 2D with transfinite mapping](#pde-spectral-collocation-in-2d-with-transfinite-mapping)
+  - [(pde) Steady-state heat conduction on a curved quarter-ring](#pde-steady-state-heat-conduction-on-a-curved-quarter-ring)
   - [(stat) Generate the Frechet distribution](#stat-generate-the-frechet-distribution)
+  - [(stat) Inverse CDF and Latin Hypercube Sampling](#stat-inverse-cdf-and-latin-hypercube-sampling)
   - [(tensor) Allocate second-order tensors](#tensor-allocate-second-order-tensors)
+  - [(tensor) Finite-strain isotropic tensor functions](#tensor-finite-strain-isotropic-tensor-functions)
 - [Roadmap](#roadmap)
 - [For developers](#for-developers)
   - [Naming conventions](#naming-conventions)
@@ -93,16 +100,16 @@ This project is split into the following crates:
 
 1. [![Crates.io](https://img.shields.io/crates/v/russell_lab.svg)](https://crates.io/crates/russell_lab) [russell_lab](https://github.com/cpmech/russell/tree/main/russell_lab) — Core mathematical and linear algebra laboratory:
     - Data structures: NumVector, NumMatrix (column-major layout for direct BLAS/LAPACK interoperability), and stack-allocated SmallVector/SmallMatrix.
-    - Linear Algebra: BLAS 1/2/3 and LAPACK routines (dense solves, SVD, Cholesky, symmetric and general eigenvalues/eigenvectors for real and complex numbers).
+    - Linear Algebra: BLAS 1/2/3 and LAPACK routines (dense solves, Householder QR factorization, general linear least squares, SVD, Cholesky, symmetric and general eigenvalues/eigenvectors for real and complex numbers).
     - Numerics & Special Functions: Bessel, modified Bessel, Beta, Gamma, Erf, Elliptic integrals, Chebyshev/Legendre polynomials, Lagrange interpolation, B-splines, quadrature, Brent's root-finding, Newton solver, cubic solver, and numerical derivatives/Jacobians.
     - Backends: pure-Rust BLAS/LAPACK from the [`algebra_linear`](https://crates.io/crates/algebra_linear) crate by default; OpenBLAS (`open_blas`) or Intel oneAPI MKL (`intel_mkl`) as opt-in accelerators.
 2. [![Crates.io](https://img.shields.io/crates/v/russell_tensor.svg)](https://crates.io/crates/russell_tensor) [russell_tensor](https://github.com/cpmech/russell/tree/main/russell_tensor) — Tensor calculus and continuum mechanics:
     - Tensor types: Tensor1 (3D vectors), Tensor2 (2nd-order), Tensor3 (3rd-order), Tensor4 (4th-order).
     - Kelvin-Mandel representation: Maps tensors to vector/matrix spaces preserving Euclidean norms.
-    - Operations & Calculus: Dot/ddot contractions, dyadic products, polar decompositions, principal/deviatoric/octahedral invariants, Lode invariant, first and second derivatives of invariants and tensor functions, linear elasticity / Hooke's law.
+    - Operations & Calculus: Dot/ddot contractions, dyadic products, polar decompositions, finite-strain isotropic tensor functions (`exp`, `ln`, `sqrt`, `pow`) with exact fourth-order Fréchet derivatives, principal/deviatoric/octahedral invariants, Lode invariant, first and second derivatives of invariants and tensor functions, linear elasticity / Hooke's law.
 3. [![Crates.io](https://img.shields.io/crates/v/russell_sparse.svg)](https://crates.io/crates/russell_sparse) [russell_sparse](https://github.com/cpmech/russell/tree/main/russell_sparse) — Sparse matrix structures and solvers:
     - Formats: CooMatrix, CscMatrix, CsrMatrix (both real f64 and Complex64).
-    - Sparse Solvers: pure-Rust Iterative (`Genie::Iterative`, always available, from `algebra_linear::iterative`), UMFPACK (SuiteSparse), and MUMPS (`mumps`).
+    - Sparse Solvers: pure-Rust Iterative (`Genie::Iterative`, always available, from `algebra_linear::iterative`, with warm-start `solve_warm`), UMFPACK (SuiteSparse), and MUMPS (`mumps`), all supporting multi-RHS `solve_many`.
     - Utilities: Matrix Market I/O, vismatrix exporter, numerical Jacobian assembly, linear system verification.
 4. [![Crates.io](https://img.shields.io/crates/v/russell_ode.svg)](https://crates.io/crates/russell_ode) [russell_ode](https://github.com/cpmech/russell/tree/main/russell_ode) — ODE and Index-1 DAE solvers:
     - Explicit Runge-Kutta (DoPri5, DoPri8, Forward Euler) with stiffness detection and dense output.
@@ -114,7 +121,7 @@ This project is split into the following crates:
 6. [![Crates.io](https://img.shields.io/crates/v/russell_nonlin.svg)](https://crates.io/crates/russell_nonlin) [russell_nonlin](https://github.com/cpmech/russell/tree/main/russell_nonlin) — Continuation methods for parameterized nonlinear systems $G(u, \lambda) = 0$:
     - Predictor-corrector continuation: Natural continuation and Pseudo-arclength continuation (handling folds/limit points).
 7. [![Crates.io](https://img.shields.io/crates/v/russell_stat.svg)](https://crates.io/crates/russell_stat) [russell_stat](https://github.com/cpmech/russell/tree/main/russell_stat) — Engineering statistics and extreme value distributions
-    - Frechet, Gumbel, Lognormal, Normal, Uniform, quantiles, IQR, ASCII histogram generation.
+    - Frechet, Gumbel, Lognormal, Normal, Uniform (PDF, CDF, inverse CDF / quantile), Latin Hypercube Sampling (`latin_hypercube_unit`, `latin_hypercube`), empirical quantiles, IQR, ASCII histogram generation.
 
 Below is a summary of internal dependencies:
 
@@ -140,13 +147,15 @@ russell_lab
 
 ### Gallery
 
-Selected figures produced by the workspace examples and tests (rendered in pure Rust with [`figsvg`](https://crates.io/crates/figsvg)):
+Selected figures produced by the workspace examples and tests across all seven crates (rendered in pure Rust with [`figsvg`](https://crates.io/crates/figsvg)):
 
-| `russell_lab` — Adaptive Chebyshev interpolation | `russell_nonlin` — Pseudo-arclength continuation | `russell_ode` — Arenstorf orbit (DoPri8) |
+| `russell_lab` — QR least-squares polynomial fit | `russell_tensor` — Finite-strain measures | `russell_sparse` — Warm-start Krylov savings |
 | :---: | :---: | :---: |
-| ![Adaptive Chebyshev](russell_lab/data/figures/algo_interp_chebyshev_adapt.svg) | ![B-spline continuation](russell_nonlin/data/figures/doc_arclength_bspline.svg) | ![Arenstorf orbit](russell_ode/data/figures/arenstorf_dopri8.svg) |
-| **`russell_pde` — Mapped 2D spectral collocation** | **`russell_stat` — Normal PDF and CDF** | **`russell_sparse` — Sparse matrix structure** |
-| ![2D mapped spectral collocation](russell_pde/data/figures/doc_example_spc_map.svg) | ![Normal distribution](russell_stat/data/figures/plot_distribution_functions_normal.svg) | ![Sparse matrix visualization](russell_sparse/data/figures/readme-vismatrix.png) |
+| ![QR least-squares polynomial fit](russell_lab/data/figures/mat_lstsq_polynomial_fit.svg) | ![Finite-strain measures](russell_tensor/data/figures/finite_strain_measures.svg) | ![Warm-start Krylov savings](russell_sparse/data/figures/iterative_warm_start.svg) |
+| **`russell_stat` — Latin Hypercube vs. Monte Carlo** | **`russell_nonlin` — 1D Bratu fold continuation** | **`russell_ode` — Lotka-Volterra phase portrait** |
+| ![Latin Hypercube vs. Monte Carlo](russell_stat/data/figures/latin_hypercube_comparison.svg) | ![1D Bratu fold continuation](russell_nonlin/data/figures/arclength_fold_bratu.svg) | ![Lotka-Volterra phase portrait](russell_ode/data/figures/lotka_volterra_phase.svg) |
+| **`russell_pde` — Heat conduction on a quarter-ring** | **`russell_lab` — Adaptive Chebyshev interpolation** | **`russell_ode` — Arenstorf orbit (DoPri8)** |
+| ![Quarter-ring heat conduction](russell_pde/data/figures/heat_ring_spc_map.svg) | ![Adaptive Chebyshev](russell_lab/data/figures/algo_interp_chebyshev_adapt.svg) | ![Arenstorf orbit](russell_ode/data/figures/arenstorf_dopri8.svg) |
 
 ### External associated and recommended crates
 
@@ -570,6 +579,14 @@ Alternatively, we can use the simpler `read_data` function:
 [See the code: base_read_data.rs](https://github.com/cpmech/russell/tree/main/russell_lab/examples/base_read_data.rs)
 
 
+### (lab) QR factorization and linear least squares
+
+Fits noisy samples of `y = sin(π x) + 0.3 x²` with degree 1, 3, and 5 polynomials via Householder QR (`mat_qr` and `mat_lstsq`):
+
+[See the code: mat_lstsq_polynomial_fit.rs](https://github.com/cpmech/russell/tree/main/russell_lab/examples/mat_lstsq_polynomial_fit.rs)
+
+![QR least-squares polynomial fit](russell_lab/data/figures/mat_lstsq_polynomial_fit.svg)
+
 ### (lab) Line search for optimization
 
 Line search is used in gradient-based optimization methods to find an appropriate step size.
@@ -596,13 +613,27 @@ The plot looks like this:
 
 ![B-spline curve](russell_nonlin/data/figures/doc_arclength_bspline.svg)
 
+### (nonlin) Fold continuation of the 1D Bratu problem
 
+Traces the 1D Bratu problem `-u'' = λ exp(u)` past the critical fold (`λ_c ≈ 3.512`) onto the unstable upper branch with `Method::Arclength`:
+
+[See the code: arclength_fold_bratu.rs](https://github.com/cpmech/russell/tree/main/russell_nonlin/examples/arclength_fold_bratu.rs)
+
+![1D Bratu fold continuation](russell_nonlin/data/figures/arclength_fold_bratu.svg)
 
 ### (sparse) Solution of a sparse linear system
 
 Default pure-Rust Iterative solver: [doc_lin_solver_compute.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/doc_lin_solver_compute.rs)
 
 With `--features umfpack`: [doc_umfpack_quickstart_coo.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/doc_umfpack_quickstart_coo.rs)
+
+### (sparse) Warm-start iterative solves and multiple RHS
+
+Demonstrates `solve_warm` on a 15-step 2D elliptic PDE sequence (`PCG + SA-AMG`, reducing total Krylov iterations by 38%) alongside multi-RHS `solve_many`:
+
+[See the code: iterative_warm_start.rs](https://github.com/cpmech/russell/tree/main/russell_sparse/examples/iterative_warm_start.rs)
+
+![Warm-start iterative solver](russell_sparse/data/figures/iterative_warm_start.svg)
 
 ### (sparse) Solution of a complex sparse linear system
 
@@ -656,7 +687,13 @@ The figure below shows the `russell` (black dashed lines) and Mathematica (red s
 
 ![comparison V](russell_ode/data/figures/brusselator_pde_2nd_comparison_t1_v.svg)
 
+### (ode) Lotka-Volterra predator-prey phase portrait
 
+Integrates four nested periodic orbits with `Method::DoPri8` and dense output, conserving the Hamiltonian invariant to `< 4e-10`:
+
+[See the code: lotka_volterra_phase.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/lotka_volterra_phase.rs)
+
+![Lotka-Volterra phase portrait](russell_ode/data/figures/lotka_volterra_phase.svg)
 
 ### (pde) Spectral collocation in 2D with transfinite mapping
 
@@ -682,7 +719,13 @@ The plot looks like this:
 
 ![Solution](russell_pde/data/figures/doc_example_spc_map.svg)
 
+### (pde) Steady-state heat conduction on a curved quarter-ring
 
+Solves Laplace's equation on a quarter-annulus with mixed Dirichlet and insulated Neumann boundary conditions using `SpcMap2d` and `TransfiniteSamples::quarter_ring_2d`:
+
+[See the code: heat_ring_spc_map.rs](https://github.com/cpmech/russell/tree/main/russell_pde/examples/heat_ring_spc_map.rs)
+
+![Quarter-ring heat conduction](russell_pde/data/figures/heat_ring_spc_map.svg)
 
 ### (stat) Generate the Frechet distribution
 
@@ -718,11 +761,25 @@ std_dev = 312.7131690782321
        sum = 9008
 ```
 
+### (stat) Inverse CDF and Latin Hypercube Sampling
 
+Compares stratified Latin Hypercube Sampling (`latin_hypercube_unit` and `latin_hypercube` backed by `ProbabilityDistribution::inv_cdf`) against crude Monte Carlo:
+
+[See the code: latin_hypercube_comparison.rs](https://github.com/cpmech/russell/tree/main/russell_stat/examples/latin_hypercube_comparison.rs)
+
+![Latin Hypercube vs. Monte Carlo](russell_stat/data/figures/latin_hypercube_comparison.svg)
 
 ### (tensor) Allocate second-order tensors
 
 [See the code: allocating_second_order_tensors.rs](https://github.com/cpmech/russell/tree/main/russell_tensor/examples/allocating_second_order_tensors.rs)
+
+### (tensor) Finite-strain isotropic tensor functions
+
+Compares Green-Lagrange, Biot, Hencky logarithmic, and Almansi strains in uniaxial stretch and simple shear using `t2_sqrt`, `t2_ln`, `deriv_t2_ln`, and `deriv_t2_exp`:
+
+[See the code: finite_strain_measures.rs](https://github.com/cpmech/russell/tree/main/russell_tensor/examples/finite_strain_measures.rs)
+
+![Finite-strain measures](russell_tensor/data/figures/finite_strain_measures.svg)
 
 
 

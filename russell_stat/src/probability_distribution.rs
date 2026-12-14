@@ -58,6 +58,12 @@ pub trait ProbabilityDistribution {
     ///   Norminton EJ 10th ed 2011, Hoboken, New Jersey, Wiley
     fn cdf(&self, x: f64) -> f64;
 
+    /// Evaluates the Inverse Cumulative Distribution Function (quantile / percent-point function)
+    ///
+    /// Returns `x` such that `cdf(x) = p` for `p ∈ [0, 1]`.
+    /// Returns `f64::NAN` if `p < 0.0`, `p > 1.0`, or `p` is `NaN`.
+    fn inv_cdf(&self, p: f64) -> f64;
+
     /// Returns the Mean
     fn mean(&self) -> f64;
 
@@ -65,5 +71,7 @@ pub trait ProbabilityDistribution {
     fn variance(&self) -> f64;
 
     /// Generates a pseudo-random number belonging to this probability distribution
-    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> f64;
+    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> f64
+    where
+        Self: Sized;
 }

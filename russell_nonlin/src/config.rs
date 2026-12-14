@@ -938,7 +938,6 @@ impl Config {
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
-    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
     ///
@@ -960,7 +959,6 @@ impl Config {
     /// # References
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
-    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
@@ -984,7 +982,6 @@ impl Config {
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
-    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
     ///
@@ -1007,7 +1004,6 @@ impl Config {
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
-    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.
     ///
@@ -1029,7 +1025,6 @@ impl Config {
     /// # References
     ///
     /// * Soderlind (2003) Digital filters in adaptive time-stepping,
-    ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     ///   ACM Transactions on Mathematical Software, 29(1), 1-26.
     /// * Soderlind and Wang (2006) Adaptive time-stepping and computational stability,
     ///   Journal of Computational and Applied Mathematics, 185, 225-243.

@@ -30,6 +30,7 @@ Matrix Market I/O, and the benchmark tools used to compare them. It is part of t
 - [🌟 Examples](#-examples)
   - [Solve a tiny sparse linear system using the Iterative solver](#solve-a-tiny-sparse-linear-system-using-the-iterative-solver)
   - [Solve a complex sparse linear system using the Iterative solver](#solve-a-complex-sparse-linear-system-using-the-iterative-solver)
+  - [Warm-start (`solve_warm`) and multiple right-hand sides (`solve_many`)](#warm-start-solve_warm-and-multiple-right-hand-sides-solve_many)
 - [Tools](#tools)
   - [Matrix Market assets](#matrix-market-assets)
   - [solve_matrix_market](#solve_matrix_market)
@@ -225,6 +226,60 @@ fn main() -> Result<(), StrError> {
     Ok(())
 }
 ```
+
+### Warm-start (`solve_warm`) and multiple right-hand sides (`solve_many`)
+
+When solving a sequence of nearby systems (such as Newton steps in nonlinear FEM or continuation), `LinSolTrait::solve_warm` (and `ComplexLinSolTrait::solve_warm`) reuses the incoming entries of `x` as the initial guess for the Krylov iteration. When solving multiple load cases against the same factorized or preconditioned matrix, `LinSolTrait::solve_many` (and `ComplexLinSolTrait::solve_many`) solves `A · X = B` column by column without recomputing the factorization:
+
+```rust
+use russell_lab::{mat_approx_eq, vec_approx_eq, Matrix, Vector};
+use russell_sparse::prelude::*;
+use russell_sparse::StrError;
+
+fn main() -> Result<(), StrError> {
+    let ndim = 3;
+    let mut coo = CooMatrix::new(ndim, ndim, 7, Sym::YesFull)?;
+    coo.put(0, 0, 4.0)?;
+    coo.put(0, 1, -1.0)?;
+    coo.put(1, 0, -1.0)?;
+    coo.put(1, 1, 4.0)?;
+    coo.put(1, 2, -1.0)?;
+    coo.put(2, 1, -1.0)?;
+    coo.put(2, 2, 4.0)?;
+
+    let mut params = LinSolParams::new();
+    params.positive_definite = true;
+
+    let mut solver = SolverIterative::new()?;
+    solver.preprocess(&coo, Some(params))?;
+
+    // Warm start from an initial guess in `x`
+    let rhs = Vector::from(&[3.0, 2.0, 3.0]);
+    let mut x = Vector::from(&[0.95, 1.05, 0.95]);
+    solver.solve_warm(&mut x, &rhs, false)?;
+    vec_approx_eq(&x, &[1.0, 1.0, 1.0], 1e-12);
+
+    // Solve multiple right-hand sides stored as columns of a Matrix
+    let rhs_many = Matrix::from(&[
+        [3.0, 6.0],
+        [2.0, 4.0],
+        [3.0, 6.0],
+    ]);
+    let mut x_many = Matrix::new(ndim, 2);
+    solver.solve_many(&mut x_many, &rhs_many, false)?;
+    let expected = Matrix::from(&[
+        [1.0, 2.0],
+        [1.0, 2.0],
+        [1.0, 2.0],
+    ]);
+    mat_approx_eq(&x_many, &expected, 1e-12);
+    Ok(())
+}
+```
+
+Running `cargo run --release -p russell_sparse --example iterative_warm_start` compares cold-start `solve` against warm-start `solve_warm` on a 15-step sequence of 2D elliptic PDEs (`n = 900`, PCG + SA-AMG), reducing total Krylov iterations by 38%:
+
+![iterative-warm-start](https://raw.githubusercontent.com/cpmech/russell/main/russell_sparse/data/figures/iterative_warm_start.svg)
 
 See [russell_sparse documentation](https://docs.rs/russell_sparse) for more examples.
 

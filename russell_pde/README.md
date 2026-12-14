@@ -16,6 +16,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
   - [Example 1: Solving 1D Poisson equation with Finite Differences](#example-1-solving-1d-poisson-equation-with-finite-differences)
   - [Example 2: Solving 1D problems with Spectral Collocation](#example-2-solving-1d-problems-with-spectral-collocation)
   - [Example 3: Spectral collocation in 2D with transfinite mapping](#example-3-spectral-collocation-in-2d-with-transfinite-mapping)
+  - [Example 4: Steady-state heat conduction on a curved quarter-ring](#example-4-steady-state-heat-conduction-on-a-curved-quarter-ring)
 - [Test Problems](#test-problems)
   - [Problem 01 — 2D Poisson with mixed BCs](#problem-01--2d-poisson-with-mixed-bcs)
   - [Problem 02 — 2D Poisson `ϕ = y·sin(πx)`](#problem-02--2d-poisson-ϕ--ysinπx)
@@ -255,6 +256,14 @@ N = 20 max(err) = 3.90799e-14
 And the plot looks like this:
 
 ![Solution](data/figures/doc_example_spc_map.svg)
+
+### Example 4: Steady-state heat conduction on a curved quarter-ring
+
+This example solves Laplace's equation `-k ∇²T = 0` on a quarter-annulus (`r ∈ [1, 2]`, `θ ∈ [0, π/2]`) using `SpcMap2d` and `TransfiniteSamples::quarter_ring_2d` with a non-uniform hot inner wall (`T = 100 + 20 cos(2θ)`), a cold outer wall (`T = 20`), and insulated symmetry boundaries (`∂T/∂n = 0`). With `N = 16`, the spectral collocation solution matches the exact polar series solution to `1.6e-11`.
+
+[See the code](https://github.com/cpmech/russell/tree/main/russell_pde/examples/heat_ring_spc_map.rs)
+
+![Quarter-ring heat conduction](data/figures/heat_ring_spc_map.svg)
 
 ## Test Problems
 

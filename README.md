@@ -161,7 +161,6 @@ Selected figures produced by the workspace examples and tests across all seven c
 The following crates are not part of `russell` but are associated with it and recommended:
 
 - [figsvg](https://crates.io/crates/figsvg) SVG plotting (dev-dependency for examples and tests)
-- [tritet](https://github.com/cpmech/tritet) Triangle and tetrahedron mesh generators (with Triangle and Tetgen)
 - [gemlab](https://github.com/cpmech/gemlab) Geometry, meshes, and numerical integration for finite element analyses
 - [benchmark-russell](https://github.com/cpmech/benchmark-russell) Performance benchmarks for this project
 

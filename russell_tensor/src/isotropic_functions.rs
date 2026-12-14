@@ -40,14 +40,17 @@ fn dd_exp(li: f64, lj: f64) -> f64 {
 #[inline]
 fn dd_ln(li: f64, lj: f64) -> f64 {
     let (hi, lo) = if li >= lj { (li, lj) } else { (lj, li) };
-    let s = hi + lo;
-    let d = hi - lo;
-    let r = d / s;
+    let mid = 0.5 * hi + 0.5 * lo;
+    let half_d = 0.5 * hi - 0.5 * lo;
+    let r = half_d / mid;
     if r < 1e-4 {
         let r2 = r * r;
-        (2.0 / s) * (1.0 + r2 * (1.0 / 3.0 + r2 * 0.2))
-    } else {
+        (1.0 / mid) * (1.0 + r2 * (1.0 / 3.0 + r2 * 0.2))
+    } else if lo > hi * 1e-150 {
+        let d = hi - lo;
         (d / lo).ln_1p() / d
+    } else {
+        (hi.ln() - lo.ln()) / (hi - lo)
     }
 }
 
@@ -124,7 +127,7 @@ where
 /// ```
 ///
 /// where `Eᵢⱼ = (f(λᵢ) - f(λⱼ)) / (λᵢ - λⱼ)` for distinct eigenvalues and the midpoint
-/// derivative `0.5 * (f'(λᵢ) + f'(λⱼ))` when `|λᵢ - λⱼ| <= 1e-7 * max(1, |λᵢ| + |λⱼ|)`.
+/// derivative `0.5 * (f'(λᵢ) + f'(λⱼ))` when `|λᵢ - λⱼ| <= 1e-7 * max(1, max(|λᵢ|, |λⱼ|))`.
 ///
 /// For `exp`, `ln`, `sqrt`, and `pow`, prefer [deriv_t2_exp], [deriv_t2_ln], [deriv_t2_sqrt],
 /// and [deriv_t2_pow], which use cancellation-free analytical divided differences.
@@ -145,8 +148,8 @@ where
 ///
 /// # Errors
 ///
-/// Returns an error if `N` is not `4` or `6`, if `aa` contains non-finite values, or if the
-/// eigensolver fails to converge.
+/// Returns an error if `N` is not `4` or `6`, if `alpha` or `aa` contains non-finite values,
+/// or if the eigensolver fails to converge.
 ///
 /// # Examples
 ///
@@ -184,6 +187,9 @@ where
     F: Fn(f64) -> f64,
     DF: Fn(f64) -> f64,
 {
+    if !alpha.is_finite() {
+        return Err("alpha must be finite");
+    }
     let mut ll = [0.0; 3];
     let mut projs = [Tensor2::<N>::new(), Tensor2::<N>::new(), Tensor2::<N>::new()];
     eigen_projectors_sorted(&mut ll, &mut projs, aa)?;
@@ -195,7 +201,7 @@ where
     let mut ee = [0.0; 3];
     for (k, &(i, j)) in PAIRS.iter().enumerate() {
         let diff = ll[i] - ll[j];
-        let scale = f64::max(1.0, ll[i].abs() + ll[j].abs());
+        let scale = f64::max(1.0, f64::max(ll[i].abs(), ll[j].abs()));
         ee[k] = if diff.abs() <= 1e-7 * scale {
             0.5 * (dfs[i] + dfs[j])
         } else {
@@ -225,8 +231,8 @@ where
 ///
 /// # Errors
 ///
-/// Returns an error if `N` is not `4` or `6`, if `aa` contains non-finite values, or if the
-/// eigensolver fails to converge.
+/// Returns an error if `N` is not `4` or `6`, if `alpha` or `aa` contains non-finite values,
+/// or if the eigensolver fails to converge.
 ///
 /// # Examples
 ///
@@ -270,8 +276,8 @@ pub fn t2_exp<const N: usize>(res: &mut Tensor2<N>, aa: &Tensor2<N>) -> Result<(
 ///
 /// # Errors
 ///
-/// Returns an error if `N` is not `4` or `6`, if `aa` contains non-finite values, or if the
-/// eigensolver fails to converge.
+/// Returns an error if `N` is not `4` or `6`, if `alpha` or `aa` contains non-finite values,
+/// or if the eigensolver fails to converge.
 ///
 /// # Examples
 ///
@@ -302,6 +308,9 @@ pub fn t2_exp<const N: usize>(res: &mut Tensor2<N>, aa: &Tensor2<N>) -> Result<(
 /// }
 /// ```
 pub fn deriv_t2_exp<const N: usize>(res: &mut Tensor2<N>, dd: &mut Tensor4<N>, op: TensorOp, alpha: f64, aa: &Tensor2<N>) -> Result<(), StrError> {
+    if !alpha.is_finite() {
+        return Err("alpha must be finite");
+    }
     let mut ll = [0.0; 3];
     let mut projs = [Tensor2::<N>::new(), Tensor2::<N>::new(), Tensor2::<N>::new()];
     eigen_projectors_sorted(&mut ll, &mut projs, aa)?;
@@ -405,6 +414,9 @@ pub fn t2_ln<const N: usize>(res: &mut Tensor2<N>, aa: &Tensor2<N>) -> Result<()
 /// }
 /// ```
 pub fn deriv_t2_ln<const N: usize>(res: &mut Tensor2<N>, dd: &mut Tensor4<N>, op: TensorOp, alpha: f64, aa: &Tensor2<N>) -> Result<(), StrError> {
+    if !alpha.is_finite() {
+        return Err("alpha must be finite");
+    }
     let mut ll = [0.0; 3];
     let mut projs = [Tensor2::<N>::new(), Tensor2::<N>::new(), Tensor2::<N>::new()];
     eigen_projectors_sorted(&mut ll, &mut projs, aa)?;
@@ -523,6 +535,9 @@ pub fn t2_sqrt<const N: usize>(res: &mut Tensor2<N>, aa: &Tensor2<N>) -> Result<
 /// }
 /// ```
 pub fn deriv_t2_sqrt<const N: usize>(res: &mut Tensor2<N>, dd: &mut Tensor4<N>, op: TensorOp, alpha: f64, aa: &Tensor2<N>) -> Result<(), StrError> {
+    if !alpha.is_finite() {
+        return Err("alpha must be finite");
+    }
     let mut ll = [0.0; 3];
     let mut projs = [Tensor2::<N>::new(), Tensor2::<N>::new(), Tensor2::<N>::new()];
     eigen_projectors_sorted(&mut ll, &mut projs, aa)?;
@@ -558,7 +573,7 @@ pub fn deriv_t2_sqrt<const N: usize>(res: &mut Tensor2<N>, dd: &mut Tensor4<N>, 
 ///
 /// # Errors
 ///
-/// Returns an error if `N` is not `4` or `6`, if `aa` contains non-finite values, if any
+/// Returns an error if `N` is not `4` or `6`, if `p` or `aa` contains non-finite values, if any
 /// eigenvalue is `<= 0`, or if the eigensolver fails to converge.
 ///
 /// # Examples
@@ -582,6 +597,9 @@ pub fn deriv_t2_sqrt<const N: usize>(res: &mut Tensor2<N>, dd: &mut Tensor4<N>, 
 /// }
 /// ```
 pub fn t2_pow<const N: usize>(res: &mut Tensor2<N>, aa: &Tensor2<N>, p: f64) -> Result<(), StrError> {
+    if !p.is_finite() {
+        return Err("exponent must be finite");
+    }
     let mut ll = [0.0; 3];
     let mut projs = [Tensor2::<N>::new(), Tensor2::<N>::new(), Tensor2::<N>::new()];
     eigen_projectors_sorted(&mut ll, &mut projs, aa)?;
@@ -657,11 +675,23 @@ pub fn deriv_t2_pow<const N: usize>(
     aa: &Tensor2<N>,
     p: f64,
 ) -> Result<(), StrError> {
+    if !alpha.is_finite() {
+        return Err("alpha must be finite");
+    }
+    if !p.is_finite() {
+        return Err("exponent must be finite");
+    }
     let mut ll = [0.0; 3];
     let mut projs = [Tensor2::<N>::new(), Tensor2::<N>::new(), Tensor2::<N>::new()];
     eigen_projectors_sorted(&mut ll, &mut projs, aa)?;
     if ll[2] <= 0.0 {
         return Err("all eigenvalues must be strictly positive");
+    }
+
+    if p == 0.0 {
+        reconstruct(res, &[1.0, 1.0, 1.0], &projs);
+        assemble_iso_deriv(dd, op, alpha, &projs, &[0.0; 3], &[0.0; 3]);
+        return Ok(());
     }
 
     let vals = [ll[0].powf(p), ll[1].powf(p), ll[2].powf(p)];
@@ -825,6 +855,18 @@ mod tests {
         let lo_above = hi * (1.0 - 1.000001e-4) / (1.0 + 1.000001e-4);
         approx_eq(dd_ln(hi, lo_below), dd_ln(hi, lo_above), 1e-9);
         approx_eq(dd_ln(lo_above, hi), dd_ln(hi, lo_above), 1e-15);
+
+        // Extreme wide ratio (`d / lo` would overflow f64::MAX) and large sum (`hi + lo` > f64::MAX)
+        let exact_wide = (1.0e200_f64.ln() - 1.0e-200_f64.ln()) / 1.0e200;
+        approx_eq(dd_ln(1.0e200, 1.0e-200), exact_wide, 1e-14 * exact_wide);
+        approx_eq(dd_ln(1.0e-200, 1.0e200), exact_wide, 1e-14 * exact_wide);
+
+        let exact_large = 1.2_f64.ln() / 0.2e308;
+        let got_large = dd_ln(1.2e308, 1.0e308);
+        assert!(got_large.is_finite() && (got_large - exact_large).abs() <= 1e-14 * exact_large);
+        let exact_same_large = 1.0 / 1.0e308;
+        let got_same_large = dd_ln(1.0e308, 1.0e308);
+        assert!((got_same_large - exact_same_large).abs() <= 1e-14 * exact_same_large);
     }
 
     #[test]
@@ -977,6 +1019,12 @@ mod tests {
             check_all_functions(&aa6, h, tol);
 
             let aa4 = rotated_4d_tensor(l0, l1, l2, 0.42);
+            check_all_functions(&aa4, h, tol);
+        }
+
+        // N = 4 with out-of-plane eigenvalue strictly largest (l2 > l0 > l1) and strictly smallest
+        for &[l0, l1, l2] in &[[1.6, 0.8, 3.1], [2.8, 1.7, 0.5]] {
+            let aa4 = rotated_4d_tensor(l0, l1, l2, 0.51);
             check_all_functions(&aa4, h, tol);
         }
 
@@ -1155,7 +1203,7 @@ mod tests {
             Err("all eigenvalues must be strictly positive")
         );
 
-        // 5. Non-finite inputs rejected
+        // 5. Non-finite inputs, exponents, and alpha rejected
         let mut nan6 = Tensor2::<6>::identity();
         nan6.set(0, f64::NAN);
         assert_eq!(t2_exp(&mut res6, &nan6), Err("tensor contains non-finite values"));
@@ -1163,5 +1211,49 @@ mod tests {
             deriv_t2_exp(&mut res6, &mut dd6, SET, 1.0, &nan6),
             Err("tensor contains non-finite values")
         );
+
+        let eye6 = Tensor2::<6>::identity();
+        for bad_p in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(t2_pow(&mut res6, &eye6, bad_p), Err("exponent must be finite"));
+            assert_eq!(deriv_t2_pow(&mut res6, &mut dd6, SET, 1.0, &eye6, bad_p), Err("exponent must be finite"));
+        }
+        for bad_alpha in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                deriv_isotropic_fn_t2(&mut res6, &mut dd6, SET, bad_alpha, &eye6, f64::exp, f64::exp),
+                Err("alpha must be finite")
+            );
+            assert_eq!(deriv_t2_exp(&mut res6, &mut dd6, SET, bad_alpha, &eye6), Err("alpha must be finite"));
+            assert_eq!(deriv_t2_ln(&mut res6, &mut dd6, SET, bad_alpha, &eye6), Err("alpha must be finite"));
+            assert_eq!(deriv_t2_sqrt(&mut res6, &mut dd6, SET, bad_alpha, &eye6), Err("alpha must be finite"));
+            assert_eq!(deriv_t2_pow(&mut res6, &mut dd6, SET, bad_alpha, &eye6, 0.5), Err("alpha must be finite"));
+        }
+
+        // 6. Extreme wide-ratio (`hi / lo > f64::MAX`) and large-eigenvalue (`hi + lo > f64::MAX`)
+        // spectra stay finite in deriv_t2_ln and deriv_t2_pow
+        let wide = Tensor2::<6>::from_std_matrix(&[[1.0e160, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0e-150]]).unwrap();
+        deriv_t2_ln(&mut res6, &mut dd6, SET, 1.0, &wide).unwrap();
+        assert!(res6.as_vec().iter().all(|v| v.is_finite()));
+        for m in 0..6 {
+            for n in 0..6 {
+                assert!(dd6.get(m, n).is_finite());
+            }
+        }
+        for p in [0.0, 0.5] {
+            deriv_t2_pow(&mut res6, &mut dd6, SET, 1.0, &wide, p).unwrap();
+            assert!(res6.as_vec().iter().all(|v| v.is_finite()));
+            for m in 0..6 {
+                for n in 0..6 {
+                    assert!(dd6.get(m, n).is_finite());
+                }
+            }
+            if p == 0.0 {
+                t2_approx_eq(&res6, &eye6, 1e-15);
+                t4_approx_eq(&dd6, &Tensor4::<6>::new(), 1e-15);
+            }
+        }
+        let large = Tensor2::<6>::from_std_matrix(&[[1.2e308, 0.0, 0.0], [0.0, 1.0e308, 0.0], [0.0, 0.0, 1.0e308]]).unwrap();
+        deriv_t2_ln(&mut res6, &mut dd6, SET, 1.0, &large).unwrap();
+        let exact_shear = 1.2_f64.ln() / 0.2e308;
+        assert!((dd6.get(3, 3) - exact_shear).abs() <= 1e-13 * exact_shear);
     }
 }

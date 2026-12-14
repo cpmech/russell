@@ -24,7 +24,7 @@ intel_mkl = []
 
 [dependencies]
 # The BLAS/LAPACK kernels: pure Rust, no external library.
-algebra_linear = "5.0"
+algebra_linear = "5.0.1"
 num-complex = { version = "0.4", features = ["serde"] }
 num-traits = "0.2"
 serde = { version = "1.0", features = ["derive"] }

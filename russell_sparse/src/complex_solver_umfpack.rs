@@ -1,4 +1,4 @@
-use super::{ComplexCooMatrix, ComplexCscMatrix, ComplexLinSolTrait, LinSolParams, StatsLinSol, Sym};
+use super::{ComplexCooMatrix, ComplexCscMatrix, ComplexLinSolTrait, LinSolParams, StatsLinSol, Sym, complex_solve_many_checked};
 use super::{
     UMFPACK_ORDERING_AMD, UMFPACK_ORDERING_BEST, UMFPACK_ORDERING_CHOLMOD, UMFPACK_ORDERING_METIS, UMFPACK_ORDERING_NONE, UMFPACK_SCALE_MAX,
     UMFPACK_SCALE_NONE, UMFPACK_SCALE_SUM, UMFPACK_STRATEGY_AUTO, UMFPACK_STRATEGY_SYMMETRIC, UMFPACK_STRATEGY_UNSYMMETRIC,
@@ -6,7 +6,7 @@ use super::{
 use super::{handle_umfpack_error_code, umfpack_ordering, umfpack_scaling};
 use crate::StrError;
 use crate::constants::*;
-use russell_lab::{Complex64, ComplexVector, Stopwatch};
+use russell_lab::{Complex64, ComplexMatrix, ComplexVector, Stopwatch};
 
 /// Opaque struct holding a C-pointer to InterfaceComplexUMFPACK
 ///
@@ -412,6 +412,11 @@ impl ComplexLinSolTrait for ComplexSolverUMFPACK {
         self.time_solve_ns = self.stopwatch.stop();
 
         // done
+        Ok(())
+    }
+
+    fn solve_many(&mut self, x: &mut ComplexMatrix, rhs: &ComplexMatrix, verbose: bool) -> Result<(), StrError> {
+        self.time_solve_ns = complex_solve_many_checked(self, self.factorized, self.initialized_ndim, x, rhs, verbose)?;
         Ok(())
     }
 

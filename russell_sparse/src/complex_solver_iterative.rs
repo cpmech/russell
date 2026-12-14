@@ -1,10 +1,10 @@
-use super::{ComplexCooMatrix, ComplexCscMatrix, ComplexLinSolTrait, IterativeMethod, LinSolParams, StatsLinSol, Sym};
+use super::{ComplexCooMatrix, ComplexCscMatrix, ComplexLinSolTrait, IterativeMethod, LinSolParams, StatsLinSol, Sym, complex_solve_many_checked};
 use crate::StrError;
 use crate::solver_iterative::{iterative_error, resolve_iterative_config};
 use algebra_linear::iterative::{Solver, Stats};
 use algebra_linear::lapack::LapackError;
 use algebra_linear::lapack::complex::zgetrf;
-use russell_lab::{Complex64, ComplexVector, Stopwatch};
+use russell_lab::{Complex64, ComplexMatrix, ComplexVector, Stopwatch};
 
 /// Under [`IterativeMethod::Auto`], complex systems up to this dimension use dense complex
 /// LAPACK LU (`zgetrf`) directly for machine-precision accuracy and minimal overhead.
@@ -197,6 +197,9 @@ impl ComplexSolverIterative {
                 self.time_solve_ns = self.stopwatch.stop();
             }
             ComplexBackend::DenseLu { lu, ipiv, stats } => {
+                if warm && !x.as_data().iter().all(|v| v.re.is_finite() && v.im.is_finite()) {
+                    return Err("the matrix or vector has a NaN or infinite entry");
+                }
                 self.stopwatch.reset();
                 solve_dense_complex_lu(lu, ipiv, rhs.as_data(), x.as_mut_data())?;
                 self.time_solve_ns = self.stopwatch.stop();
@@ -321,6 +324,11 @@ impl ComplexLinSolTrait for ComplexSolverIterative {
 
     fn solve_warm(&mut self, x: &mut ComplexVector, rhs: &ComplexVector, _verbose: bool) -> Result<(), StrError> {
         self.solve_inner(x, rhs, true)
+    }
+
+    fn solve_many(&mut self, x: &mut ComplexMatrix, rhs: &ComplexMatrix, verbose: bool) -> Result<(), StrError> {
+        self.time_solve_ns = complex_solve_many_checked(self, self.preprocessed, self.initialized_ndim, x, rhs, verbose)?;
+        Ok(())
     }
 
     fn update_stats(&self, stats: &mut StatsLinSol) {
@@ -591,6 +599,11 @@ mod tests {
             Err("the dimension of the right-hand side vector is incorrect")
         );
 
+        x[0] = cpx!(f64::NAN, 0.0);
+        assert_eq!(
+            solver.solve_warm(&mut x, &rhs, false),
+            Err("the matrix or vector has a NaN or infinite entry")
+        );
         x[0] = cpx!(99.0, -50.0);
         x[1] = cpx!(-12.0, 34.0);
         solver.solve_warm(&mut x, &rhs, false).unwrap();
@@ -691,5 +704,13 @@ mod tests {
 
         let mut x_bad = ComplexMatrix::new(n, nrhs + 1);
         assert_eq!(solver.solve_many(&mut x_bad, &rhs, false), Err("matrices are incompatible"));
+
+        let mut rhs_nan = rhs.clone();
+        rhs_nan.set(0, 1, cpx!(f64::NAN, 0.0));
+        let mut x_partial = ComplexMatrix::new(n, nrhs);
+        assert_eq!(
+            solver.solve_many(&mut x_partial, &rhs_nan, false),
+            Err("the matrix or vector has a NaN or infinite entry")
+        );
     }
 }

@@ -1,4 +1,4 @@
-use super::{ComplexCooMatrix, ComplexLinSolTrait, LinSolParams, StatsLinSol, Sym};
+use super::{ComplexCooMatrix, ComplexLinSolTrait, LinSolParams, StatsLinSol, Sym, complex_solve_many_checked};
 use super::{
     MUMPS_ORDERING_AMD, MUMPS_ORDERING_AMF, MUMPS_ORDERING_AUTO, MUMPS_ORDERING_METIS, MUMPS_ORDERING_PORD, MUMPS_ORDERING_QAMD,
     MUMPS_ORDERING_SCOTCH, MUMPS_SCALING_AUTO, MUMPS_SCALING_COLUMN, MUMPS_SCALING_DIAGONAL, MUMPS_SCALING_NO, MUMPS_SCALING_ROW_COL,
@@ -7,7 +7,7 @@ use super::{
 use super::{handle_mumps_error_code, mumps_ordering, mumps_scaling};
 use crate::StrError;
 use crate::constants::*;
-use russell_lab::{Complex64, ComplexVector, Stopwatch, complex_vec_copy};
+use russell_lab::{Complex64, ComplexMatrix, ComplexVector, Stopwatch, complex_vec_copy};
 
 /// Opaque struct holding a C-pointer to InterfaceComplexMUMPS
 ///
@@ -417,6 +417,11 @@ impl ComplexLinSolTrait for ComplexSolverMUMPS {
         self.time_solve_ns = self.stopwatch.stop();
 
         // done
+        Ok(())
+    }
+
+    fn solve_many(&mut self, x: &mut ComplexMatrix, rhs: &ComplexMatrix, verbose: bool) -> Result<(), StrError> {
+        self.time_solve_ns = complex_solve_many_checked(self, self.factorized, self.initialized_ndim, x, rhs, verbose)?;
         Ok(())
     }
 

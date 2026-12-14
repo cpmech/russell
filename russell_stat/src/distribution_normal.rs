@@ -26,14 +26,26 @@ pub(crate) fn erfc_inv_accurate(q: f64) -> f64 {
         let u = err * (0.5 * SQRT_PI) * f64::exp(y * y);
         y + u / (1.0 - y * u)
     } else {
-        // Asymptotic initial guess followed by Halley refinement on erfc(y) = q
-        let t = -f64::ln(q * SQRT_PI);
+        // Compute `-ln(q * sqrt(pi))` without multiplying subnormal `q` before taking `ln`.
+        let t = -f64::ln(q) - 0.5 * f64::ln(std::f64::consts::PI);
         let mut y = f64::sqrt(t - 0.5 * f64::ln(t));
-        if y * y < 708.0 {
+        if y < 26.0 {
+            // `erfc(y) >= 5.3e-296 >> f64::MIN_POSITIVE` and `exp(y*y) <= 3.7e293 << f64::MAX`
             for _ in 0..3 {
                 let err = erfc(y) - q;
                 let u = err * (0.5 * SQRT_PI) * f64::exp(y * y);
                 y += u / (1.0 - y * u);
+            }
+        } else {
+            // Deep normal and subnormal tail (`y >= 26`): refine in log-space against the
+            // asymptotic expansion `erfc(y) ~ exp(-y^2) / (sqrt(pi) * y) * S(y)` so `exp(y^2)`
+            // never overflows and `erfc(y)` never underflows into subnormals.
+            // At `y >= 26`, `w = 1 / (2 y^2) <= 7.4e-4`, so truncating after `w^6` has error < 2e-17.
+            for _ in 0..2 {
+                let w = 0.5 / (y * y);
+                let s = 1.0 + w * (-1.0 + w * (3.0 + w * (-15.0 + w * (105.0 + w * (-945.0 + w * 10395.0)))));
+                let g = y * y + y.ln() - s.ln() - t;
+                y -= g * s / (2.0 * y);
             }
         }
         y
@@ -457,9 +469,34 @@ mod tests {
         approx_eq(std_norm.inv_cdf(q_dyadic), -std_norm.inv_cdf(1.0 - q_dyadic), 1e-14);
         // Python statistics.NormalDist().inv_cdf(1e-12) -> -7.034483825301132
         approx_eq(std_norm.inv_cdf(1e-12), -7.034483825301132, 1e-13);
-        // deep normal and subnormal tails stay finite
-        assert!(std_norm.inv_cdf(f64::MIN_POSITIVE).is_finite());
-        assert!(std_norm.inv_cdf(1e-320).is_finite());
+        // deep normal and subnormal tails stay finite and strictly monotonic across all regimes
+        let tail_probs = [
+            f64::from_bits(1),
+            1e-320,
+            3.498453932614910e-310,
+            3.498523902393253e-310,
+            f64::MIN_POSITIVE,
+            1e-300,
+            2.6e-296,
+            2.7e-296,
+            1e-295,
+            1e-16,
+            4.9999e-5,
+            5.0001e-5,
+            0.5,
+        ];
+        let mut prev = f64::NEG_INFINITY;
+        for p in tail_probs {
+            let x = std_norm.inv_cdf(p);
+            assert!(x.is_finite(), "non-finite inv_cdf at p={p:e}");
+            assert!(x > prev, "non-monotonic inv_cdf at p={p:e}: {x} <= {prev}");
+            prev = x;
+        }
+        // Continuity across the y = 26.0 branch switch (p ≈ 2.653e-296)
+        let p_lo = 2.65315e-296_f64;
+        let p_hi = 2.65316e-296_f64;
+        let expected_step = (p_hi / p_lo).ln() / (26.0 * std::f64::consts::SQRT_2);
+        approx_eq(std_norm.inv_cdf(p_hi) - std_norm.inv_cdf(p_lo), expected_step, 1e-10);
 
         // round-trips inv_cdf(cdf(x)) == x
         for x in [-4.0, -1.5, 0.0, 2.5, 5.0, 8.0] {

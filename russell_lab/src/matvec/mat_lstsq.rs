@@ -34,6 +34,8 @@ use crate::{Norm, StrError};
 ///
 /// * Returns `Err("number of rows must be greater than or equal to number of columns")` if `m < n`.
 /// * Returns `Err("vectors are incompatible")` if `b.dim() != m` or `x.dim() != n`.
+/// * Returns `Err("matrix or vector contains non-finite values")` if `a` or `b` contains `NaN` or `±∞`.
+/// * Returns `Err("numerical overflow during QR factorization")` if the factorization overflows `f64`.
 /// * Returns `Err("matrix is rank-deficient")` if `A` is numerically rank-deficient
 ///   (`max_j |R_{jj}| == 0.0` or `|R_{jj}| <= f64::EPSILON * max(m, n) * max_k |R_{kk}|`).
 ///
@@ -71,6 +73,9 @@ pub fn mat_lstsq(x: &mut Vector, a: &Matrix, b: &Vector) -> Result<f64, StrError
     if b.dim() != m || x.dim() != n {
         return Err("vectors are incompatible");
     }
+    if !a.as_data().iter().all(|v| v.is_finite()) || !b.as_data().iter().all(|v| v.is_finite()) {
+        return Err("matrix or vector contains non-finite values");
+    }
     if n == 0 {
         return Ok(vec_norm(b, Norm::Euc));
     }
@@ -83,7 +88,11 @@ pub fn mat_lstsq(x: &mut Vector, a: &Matrix, b: &Vector) -> Result<f64, StrError
     // Numerical rank check using the diagonal of R
     let mut max_diag = 0.0_f64;
     for j in 0..n {
-        max_diag = max_diag.max(qr[j + j * m].abs());
+        let diag = qr[j + j * m].abs();
+        if !diag.is_finite() {
+            return Err("numerical overflow during QR factorization");
+        }
+        max_diag = max_diag.max(diag);
     }
     if max_diag == 0.0 {
         return Err("matrix is rank-deficient");
@@ -265,5 +274,45 @@ mod tests {
         let mut atr = Vector::new(n);
         vec_mat_mul(&mut atr, 1.0, &r, &a).unwrap();
         vec_approx_eq(&atr, &[0.0, 0.0, 0.0], 1e-13);
+    }
+
+    #[test]
+    fn mat_lstsq_rejects_non_finite_and_handles_extreme_scales() {
+        // Partial NaN in A (previously bypassed f64::max + <= tol and returned Ok(0.0))
+        let a_nan = Matrix::from(&[[1.0, 0.0], [0.0, f64::NAN]]);
+        let b2 = Vector::from(&[1.0, 2.0]);
+        let mut x2 = Vector::filled(2, 7.0);
+        assert_eq!(mat_lstsq(&mut x2, &a_nan, &b2), Err("matrix or vector contains non-finite values"));
+        // x is left untouched on error
+        assert_eq!(x2.as_data(), &[7.0, 7.0]);
+
+        // 1x1 NaN in A
+        let a_nan1 = Matrix::from(&[[f64::NAN]]);
+        let b1 = Vector::from(&[1.0]);
+        let mut x1 = Vector::new(1);
+        assert_eq!(mat_lstsq(&mut x1, &a_nan1, &b1), Err("matrix or vector contains non-finite values"));
+
+        // NaN / Inf in b (both square and tall, and n == 0)
+        let eye2 = Matrix::diagonal(&[1.0, 1.0]);
+        let b_nan = Vector::from(&[1.0, f64::NAN]);
+        let b_inf = Vector::from(&[1.0, f64::INFINITY]);
+        assert_eq!(mat_lstsq(&mut x2, &eye2, &b_nan), Err("matrix or vector contains non-finite values"));
+        assert_eq!(mat_lstsq(&mut x2, &eye2, &b_inf), Err("matrix or vector contains non-finite values"));
+        let a_2x0 = Matrix::new(2, 0);
+        let mut x0 = Vector::new(0);
+        assert_eq!(mat_lstsq(&mut x0, &a_2x0, &b_nan), Err("matrix or vector contains non-finite values"));
+
+        // Near-MAX finite scale whose Householder beta is finite (~1.414e308)
+        let a_max = Matrix::from(&[[1.0e308], [1.0e308]]);
+        let b_max = Vector::from(&[1.0e308, 1.0e308]);
+        let mut x_max = Vector::new(1);
+        let res_max = mat_lstsq(&mut x_max, &a_max, &b_max).unwrap();
+        approx_eq(x_max[0], 1.0, 1e-14);
+        approx_eq(res_max, 0.0, 1e-14 * 1.0e308);
+
+        // Genuine QR norm overflow (hypot(1.5e308, 1.5e308) > f64::MAX)
+        let a_ovf = Matrix::from(&[[1.5e308], [1.5e308]]);
+        let mut x_ovf = Vector::new(1);
+        assert_eq!(mat_lstsq(&mut x_ovf, &a_ovf, &b2), Err("numerical overflow during QR factorization"));
     }
 }

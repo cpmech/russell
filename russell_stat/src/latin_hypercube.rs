@@ -3,9 +3,6 @@ use rand::seq::SliceRandom;
 use rand::{Rng, RngExt};
 use russell_lab::Matrix;
 
-/// Largest `f64` strictly less than `1.0` (`1.0 - 2^-53`)
-const ONE_MINUS_HALF_EPS: f64 = 1.0 - 0.5 * f64::EPSILON;
-
 /// Generates a Latin Hypercube Sample in the unit hypercube `[0, 1)^n_dim`
 ///
 /// Each column `j` is partitioned into `n_samples` equal-probability strata
@@ -60,8 +57,12 @@ pub fn latin_hypercube_unit<R: Rng + ?Sized>(rng: &mut R, n_samples: usize, n_di
         perm.shuffle(rng);
         for (i, &stratum) in perm.iter().enumerate() {
             let u_local: f64 = rng.random();
-            // Clamp below 1.0 to guard against floating-point rounding when stratum == n_samples - 1
-            let u = ((stratum as f64 + u_local) / n_f64).min(ONE_MINUS_HALF_EPS);
+            let lo = (stratum as f64) / n_f64;
+            let hi = ((stratum + 1) as f64) / n_f64;
+            // Clamp strictly below `hi` using its IEEE-754 predecessor so floating-point
+            // rounding never spills a sample across any stratum boundary (including 1.0).
+            let hi_prev = f64::from_bits(hi.to_bits() - 1).max(lo);
+            let u = (lo + u_local / n_f64).clamp(lo, hi_prev);
             samples.set(i, j, u);
         }
     }
@@ -76,8 +77,9 @@ pub fn latin_hypercube_unit<R: Rng + ?Sized>(rng: &mut R, n_samples: usize, n_di
 /// `distributions[j].inv_cdf(u)`.
 ///
 /// Unit probabilities are clamped into the open interval `(0, 1)` (specifically
-/// `[f64::MIN_POSITIVE, 1 - 2^-53]`) before calling `inv_cdf`, so unbounded
-/// distributions (such as Normal or Gumbel) never return `-∞` or `+∞`.
+/// `[f64::MIN_POSITIVE, 1 - 2^-53]`) before calling `inv_cdf`, so `inv_cdf` is
+/// never evaluated at the singular endpoints `0` or `1` (preventing `-∞` or `+∞`
+/// from endpoint singularities on unbounded distributions such as Normal or Gumbel).
 ///
 /// # Input
 ///
@@ -217,6 +219,54 @@ mod tests {
                 stats.std_dev,
                 true_std
             );
+        }
+    }
+
+    #[test]
+    fn latin_hypercube_unit_never_spills_across_stratum_boundaries() {
+        use rand::TryRng;
+        use std::convert::Infallible;
+
+        struct ConstantWordRng(u64);
+
+        impl TryRng for ConstantWordRng {
+            type Error = Infallible;
+
+            fn try_next_u32(&mut self) -> Result<u32, Infallible> {
+                Ok(self.0 as u32)
+            }
+
+            fn try_next_u64(&mut self) -> Result<u64, Infallible> {
+                Ok(self.0)
+            }
+
+            fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Infallible> {
+                dst.fill(self.0 as u8);
+                Ok(())
+            }
+        }
+
+        // Test both extremes of u_local: 0.0 (all-0 bits) and 1 - 2^-53 (all-1 bits).
+        // With `(stratum + u_local) / n`, all-1 bits spills stratum 2 of N=4 to 0.75 (bin 3).
+        for word in [0u64, u64::MAX] {
+            for n_samples in [4usize, 1024] {
+                let mut rng = ConstantWordRng(word);
+                let samples = latin_hypercube_unit(&mut rng, n_samples, 2).unwrap();
+                for j in 0..2 {
+                    let mut counts = vec![0usize; n_samples];
+                    for i in 0..n_samples {
+                        let u = samples.get(i, j);
+                        assert!((0.0..1.0).contains(&u));
+                        let bin = (u * n_samples as f64).floor() as usize;
+                        assert!(bin < n_samples);
+                        counts[bin] += 1;
+                    }
+                    assert!(
+                        counts.iter().all(|&c| c == 1),
+                        "stratum spillover for word={word:#x}, n_samples={n_samples}"
+                    );
+                }
+            }
         }
     }
 }

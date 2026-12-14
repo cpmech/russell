@@ -2,6 +2,7 @@
 <defs>
   <clipPath id="clip0"><rect x="4.5" y="148.681" width="587" height="302.637" /></clipPath>
 </defs>
+<rect x="0" y="0" width="600" height="600" stroke="none" fill="#ffffff" />
 <g clip-path="url(#clip0)">
   <line x1="31.182" y1="387.067" x2="102.464" y2="244.502" stroke="#8c8c8c" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="none" />
   <polygon points="105.595,238.241 104.476,245.508 100.452,243.496" stroke="#8c8c8c" stroke-width="0.93" stroke-linecap="round" stroke-linejoin="round" fill="#8c8c8c" />

@@ -1,6 +1,6 @@
 [package]
 name = "russell_lab"
-version = "6.0.0"
+version = "6.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -30,7 +30,7 @@ num-traits = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 
 [dev-dependencies]
-figsvg = "2.2.0"
+figsvg = "2.3.0"
 serde_json = "1.0"
 serial_test = "4.0"
 

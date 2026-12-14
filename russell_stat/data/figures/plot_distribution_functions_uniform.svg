@@ -3,6 +3,7 @@
   <clipPath id="clip0"><rect x="56.817" y="35.3" width="278.683" height="180.305" /></clipPath>
   <clipPath id="clip1"><rect x="56.817" y="273.9" width="278.683" height="180.305" /></clipPath>
 </defs>
+<rect x="0" y="0" width="350" height="500" stroke="none" fill="#ffffff" />
 <text x="175" y="17.7" font-family="Libertinus Serif" font-size="13" fill="#000000" text-anchor="middle" dominant-baseline="auto">Uniform: xmin = 1, xmax = 2</text>
 <line x1="69.484" y1="35.3" x2="69.484" y2="215.605" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <line x1="153.934" y1="35.3" x2="153.934" y2="215.605" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />

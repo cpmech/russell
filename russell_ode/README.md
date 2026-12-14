@@ -633,11 +633,11 @@ For the problem in the second book, we run [brusselator_pde_radau5_2nd.rs](https
 
 The results are shown below for the `U` field:
 
-![brusselator_pde_radau5_2nd_u.jpg](data/figures/brusselator_pde_radau5_2nd_u.jpg)
+![brusselator_pde_radau5_2nd_u.svg](data/figures/brusselator_pde_radau5_2nd_u.svg)
 
 And below for the `V` field:
 
-![brusselator_pde_radau5_2nd_v.jpg](data/figures/brusselator_pde_radau5_2nd_v.jpg)
+![brusselator_pde_radau5_2nd_v.svg](data/figures/brusselator_pde_radau5_2nd_v.svg)
 
 The code [brusselator_pde_2nd_comparison.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_pde_2nd_comparison.rs) compares `russell` results with Mathematica results.
 

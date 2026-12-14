@@ -5,6 +5,44 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.1.0] - 2026-12-14
+
+All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `russell_stat`,
+`russell_pde`, `russell_ode`, and `russell_nonlin`) unified at `6.1.0`.
+
+### Removed
+
+- `russell_lab`: removed `mat_write_vismatrix` and all `vismatrix` references/screenshots.
+- `russell_sparse`: removed the `vismatrix: bool` parameter from `CscMatrix::write_matrix_market`
+  and `ComplexCscMatrix::write_matrix_market`, removed `--vismatrix` from `solve_matrix_market`,
+  and removed legacy `vismatrix` PNGs and unreferenced `Flan_1565` benchmark SVGs.
+- `russell_nonlin` and `russell_ode`: removed `.smat` matrix dumps alongside `.mtx` Matrix Market
+  debug dumps (`write_matrix_after_nstep_and_stop`).
+- Root `README.md`: removed the `Roadmap` section.
+- `russell_stat`: removed the `References` section, reliability mentions, and
+  `collage-structural-safety.png` from `russell_stat/README.md`.
+
+### Added
+
+- `russell_lab`: added `mat_render_png` to render dense matrix non-zero patterns directly to
+  pure-Rust RGB PNG images on a white background (zero extra dependencies), used by
+  `examples/matrix_visualization.rs` (`data/figures/matrix_visualization.png`).
+- `russell_sparse`: added `render_png` on `CscMatrix`, `ComplexCscMatrix`, `CsrMatrix`,
+  `ComplexCsrMatrix`, `CooMatrix`, and `ComplexCooMatrix` (with `O(nnz)` binned rendering for
+  large matrices and symmetric mirroring), plus `examples/sparse_matrix_visualization.rs`
+  (`readme_sparsity_bfwb62.png` and `doc_example_sparsity_5x5.png`).
+
+### Changed
+
+- `russell_ode`: upgraded `examples/brusselator_pde_plot.rs` to use `figsvg 2.3.0`'s height-mapped
+  `Surface3D::colormap(Colormap::Terrain)` and 3D bounding boxes with ticks, replacing the old
+  matplotlib `brusselator_pde_radau5_2nd_{u,v}.jpg` figures with vector SVGs and refreshing
+  `brusselator_pde_radau5_{u,v}.svg`.
+- Workspace figures & dev-dependencies: upgraded `figsvg` to `2.3.0` (dev-dependency only) and
+  regenerated all committed SVG figures across all seven crates with opaque white backgrounds.
+- `russell_stat`: rewrote `russell_stat/README.md` and `src/lib.rs` intro to concisely summarize
+  the crate's statistical functions, probability distributions, and sampling utilities.
+
 ## [6.0.0] - 2026-12-14
 
 All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `russell_stat`,

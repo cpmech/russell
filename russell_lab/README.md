@@ -86,7 +86,6 @@ A few other third-party crates related to numerical mathematics and associated d
 
 * [lambert_w](https://github.com/JSorngard/lambert_w) — Computes the [Lambert W function](https://mathworld.wolfram.com/LambertW-Function.html)
 * [figsvg](https://github.com/cpmech/figsvg) — Pure-Rust zero-dependency SVG generator for publication plots and diagrams
-* [vismatrix](https://github.com/cpmech/vismatrix) — Visualize the pattern of non-zero values of a matrix
 * [benchmark-russell](https://github.com/cpmech/benchmark-russell) — Performance benchmarks for this project
 
 
@@ -663,21 +662,17 @@ fn main() -> Result<(), StrError> {
 
 ### Matrix visualization
 
-We can use the fantastic tool named [vismatrix](https://github.com/cpmech/vismatrix/) to visualize the pattern of non-zero values of a matrix. With `vismatrix`, we can click on each circle and investigate the numeric values as well.
-
-The function `mat_write_vismatrix` writes the input data file for `vismatrix`.
+`mat_render_png` renders the non-zero pattern of any dense `Matrix` directly to an RGB PNG in pure Rust (zero extra dependencies), coloring each circle by entry value on a white background:
 
 [See the code](https://github.com/cpmech/russell/tree/main/russell_lab/examples/matrix_visualization.rs)
 
-After generating the "dot-smat" file, run the following command:
-
 ```bash
-vismatrix /tmp/russell_lab/matrix_visualization.smat
+cargo run --release --example matrix_visualization
 ```
 
 Output:
 
-![Matrix visualization](data/figures/matrix_vizualization.png)
+![Matrix visualization](data/figures/matrix_visualization.png)
 
 
 

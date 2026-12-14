@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+<rect x="0" y="0" width="600" height="600" stroke="none" fill="#ffffff" />
 <polygon points="300,95.116 340.857,98.66 300,135.973 259.143,141.506" stroke="#c48a28" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <polygon points="300,95.116 340.857,98.66 300,135.8 259.143,141.506" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <polygon points="259.143,141.506 300,135.973 259.143,182.363 218.286,198.579" stroke="#c48a28" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />

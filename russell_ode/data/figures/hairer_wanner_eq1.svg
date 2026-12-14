@@ -3,6 +3,7 @@
   <clipPath id="clip0"><rect x="51.957" y="55.975" width="332.193" height="298.23" /></clipPath>
   <clipPath id="clip1"><rect x="450.957" y="55.975" width="332.193" height="298.23" /></clipPath>
 </defs>
+<rect x="0" y="0" width="800" height="400" stroke="none" fill="#ffffff" />
 <text x="400" y="17.7" font-family="Libertinus Serif" font-size="13" fill="#000000" text-anchor="middle" dominant-baseline="auto">Hairer-Wanner Part II Eq(1.1)</text>
 <line x1="67.056" y1="55.975" x2="67.056" y2="354.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <line x1="167.721" y1="55.975" x2="167.721" y2="354.205" stroke="#dcdcdc" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" fill="none" />

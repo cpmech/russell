@@ -90,10 +90,6 @@ struct Options {
     #[structopt(long)]
     iterative_equilibrate: bool,
 
-    /// Writes vismatrix file
-    #[structopt(long)]
-    vismatrix: bool,
-
     /// Hide JSON output (useful to pipe MUMPS/UMFPACK logs to files)
     #[structopt(long)]
     hide_json: bool,
@@ -279,12 +275,6 @@ fn main() -> Result<(), String> {
 
     // --- real ---------------------------------------------------------------------------------
     if let Some(coo) = coo_real {
-        // write vismatrix file
-        if opt.vismatrix {
-            let csc = CscMatrix::from_coo(&coo)?;
-            csc.write_matrix_market("/tmp/russell_sparse/solve_matrix_market_real.smat", true, 1e-14)?;
-        }
-
         // save information about the matrix
         let (nrow, _, _, _) = coo.get_info();
         stats.set_matrix_name_from_path(&opt.matrix_market_file);
@@ -352,12 +342,7 @@ fn main() -> Result<(), String> {
 
     // --- complex ------------------------------------------------------------------------------
     } else {
-        // write vismatrix file
         let coo = coo_complex.unwrap();
-        if opt.vismatrix {
-            let csc = ComplexCscMatrix::from_coo(&coo)?;
-            csc.write_matrix_market("/tmp/russell_sparse/solve_matrix_market_complex.smat", true, 1e-14)?;
-        }
 
         // save information about the matrix
         let (nrow, _, _, _) = coo.get_info();
@@ -626,7 +611,6 @@ mod tests {
             iterative_rel_tol: None,
             iterative_block_size: None,
             iterative_equilibrate: false,
-            vismatrix: false,
             hide_json: false,
             nrun: 1,
             time_guard: 200,

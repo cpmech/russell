@@ -2,7 +2,7 @@
 
 //! Russell - Rust Scientific Library
 //!
-//! `russell_stat`: Statistics calculations and (engineering) probability distributions
+//! `russell_stat`: Probability distributions, sampling utilities, and descriptive statistics
 //!
 //! **The default build needs no external library:** `russell_lab` ships pure-Rust
 //! BLAS/LAPACK kernels, so the crate builds on every platform, WebAssembly
@@ -11,11 +11,9 @@
 //! [Installation Instructions on the GitHub Repository](https://github.com/cpmech/russell)
 //! for the platform-specific steps.
 //!
-//! This library assists in developing statistical computations and simulations aiming at engineering applications, such as reliability analyses. This library provides a light interface to [rand_distr](https://crates.io/crates/rand_distr) and implements extra functionality.
+//! This library provides a compact set of statistical functions, probability distributions (with a light interface to [rand_distr](https://crates.io/crates/rand_distr)), and stratified Latin Hypercube Sampling.
 //!
-//! It also provides tools for descriptive statistics, including quantiles, inter-quartile range (IQR), and outlier detection, as well as a text-based histogram generator.
-//!
-//! Some essential distributions considered in this library are those classified as [Extreme Value Distributions](https://en.wikipedia.org/wiki/Generalized_extreme_value_distribution).
+//! It includes descriptive statistics (quantiles, inter-quartile range, outlier detection), a text-based histogram generator, and continuous distributions including Normal, Lognormal, Uniform, Gumbel, and Frechet.
 
 /// Defines the error output as a static string
 pub type StrError = &'static str;

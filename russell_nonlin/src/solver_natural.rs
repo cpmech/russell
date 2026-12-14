@@ -98,8 +98,7 @@ impl<'a, A> SolverNatural<'a, A> {
             if work.stats.n_accepted > nstep {
                 let csc = CscMatrix::from_coo(&self.ggu).unwrap();
                 let key = format!("/tmp/russell_nonlin/ggu_natural-{:03}", work.stats.n_accepted);
-                csc.write_matrix_market(&(key.clone() + ".smat"), true, 1e-14)?;
-                csc.write_matrix_market(&(key + ".mtx"), false, 1e-14)?;
+                csc.write_matrix_market(&(key + ".mtx"), 1e-14)?;
                 return Err("MATRIX FILES GENERATED in /tmp/russell_nonlin/");
             }
         }

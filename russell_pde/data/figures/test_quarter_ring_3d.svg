@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+<rect x="0" y="0" width="800" height="800" stroke="none" fill="#ffffff" />
 <line x1="296.016" y1="607.409" x2="295.791" y2="601.609" stroke="#2f6f9f" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <line x1="296.016" y1="607.409" x2="295.791" y2="601.609" stroke="#2f6f9f" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 <line x1="296.016" y1="607.409" x2="291.796" y2="611.064" stroke="#2f6f9f" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />

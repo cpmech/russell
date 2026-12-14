@@ -587,17 +587,15 @@ impl Config {
     ///
     /// Will write the following files (depending on the method and bordering mode):
     ///
-    /// * `/tmp/russell_nonlin/ggu_natural-<step>.{mtx,smat}` -- Gu matrix (Natural)
-    /// * `/tmp/russell_nonlin/ggu_arclength-<step>.{mtx,smat}` -- Gu matrix (Arclength bordering)
-    /// * `/tmp/russell_nonlin/aa_arclength-<step>.{mtx,smat}` -- augmented matrix A (Arclength full)
+    /// * `/tmp/russell_nonlin/ggu_natural-<step>.mtx` -- Gu matrix (Natural)
+    /// * `/tmp/russell_nonlin/ggu_arclength-<step>.mtx` -- Gu matrix (Arclength bordering)
+    /// * `/tmp/russell_nonlin/aa_arclength-<step>.mtx` -- augmented matrix A (Arclength full)
     ///
-    /// where `mtx` is the extension for the MatrixMarket files and `smat` is the extension
-    /// for the vismatrix files (for visualization).
+    /// where `mtx` is the extension for MatrixMarket files.
     ///
     /// # References
     ///
     /// * MatrixMarket: <https://math.nist.gov/MatrixMarket/formats.html>
-    /// * Vismatrix: <https://github.com/cpmech/vismatrix>
     ///
     /// Default value: None
     pub fn set_write_matrix_after_nstep_and_stop(&mut self, value: usize) -> &mut Self {

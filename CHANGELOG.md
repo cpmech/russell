@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.1.1] - 2026-12-14
+
+### Fixed
+
+- `russell_lab`: fixed two bugs in `math::ln_beta` (`#286`):
+  - Restricted the `|ans| < 10 * EPSILON` pole-rounding `-inf` guard strictly to `a + b <= 0.0`
+    (with an `ln_gamma` fallback on linear underflow), fixing a spurious `-inf` hole across
+    positive pairs with `a + b <= GAMMA_MAX` (e.g., concentrated Beta distributions with
+    `a, b in [26, 85]`).
+  - Removed the erroneous sign multiplier in the asymptotic branch so `ln_beta` consistently
+    returns `Re[ln(B(a, b))] = ln(|B(a, b)|)` when `Gamma(b) < 0`.
+
 ## [6.1.0] - 2026-12-14
 
 All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `russell_stat`,

@@ -85,7 +85,7 @@ There are many functions for linear algebra, such as (for Real and Complex types
 A few other third-party crates related to numerical mathematics and associated disciplines are listed below:
 
 * [lambert_w](https://github.com/JSorngard/lambert_w) — Computes the [Lambert W function](https://mathworld.wolfram.com/LambertW-Function.html)
-* [figsvg](https://github.com/cpmech/figsvg) — Pure-Rust zero-dependency SVG generator for publication plots and diagrams
+* [figsvg](https://github.com/cpmech/figsvg) — SVG plotting (dev-dependency for examples and tests)
 * [benchmark-russell](https://github.com/cpmech/benchmark-russell) — Performance benchmarks for this project
 
 
@@ -322,35 +322,20 @@ Output:
 
 ### Bessel functions
 
-Plotting the Bessel J0, J1, and J2 functions:
+Evaluating the Bessel J0, J1, and J2 functions (see [examples/math_bessel_functions.rs](https://github.com/cpmech/russell/tree/main/russell_lab/examples/math_bessel_functions.rs) for the plotting code):
 
 ```rust
-use figsvg::Axes;
-use russell_lab::math::{bessel_j0, bessel_j1, bessel_jn, GOLDEN_RATIO};
+use russell_lab::math::{bessel_j0, bessel_j1, bessel_jn};
 use russell_lab::{StrError, Vector};
-use std::path::Path;
-
-const OUT_DIR: &str = "/tmp/russell_lab/";
 
 fn main() -> Result<(), StrError> {
-    // values
     let xx = Vector::linspace(0.0, 15.0, 101)?;
     let j0 = xx.get_mapped(|x| bessel_j0(x));
     let j1 = xx.get_mapped(|x| bessel_j1(x));
     let j2 = xx.get_mapped(|x| bessel_jn(2, x));
-    // plot
-    if false {
-        // switch to true to generate the SVG figure
-        let mut ax = Axes::new();
-        ax.plot(xx.as_data(), j0.as_data()).label("J0");
-        ax.plot(xx.as_data(), j1.as_data()).label("J1");
-        ax.plot(xx.as_data(), j2.as_data()).label("J2");
-        ax.grid_labels_legend("$x$", "$J_0(x),\\,J_1(x),\\,J_2(x)$");
-        std::fs::create_dir_all(OUT_DIR).map_err(|_| "cannot create output directory")?;
-        let path = format!("{}/math_bessel_functions_1.svg", OUT_DIR);
-        ax.save(Path::new(&path), GOLDEN_RATIO * 280.0, 280.0)
-            .map_err(|_| "cannot save figure")?;
-    }
+    assert_eq!(j0.dim(), 101);
+    assert_eq!(j1.dim(), 101);
+    assert_eq!(j2.dim(), 101);
     Ok(())
 }
 ```

@@ -32,6 +32,7 @@ pub struct Information {
 ///
 /// * [Method::DoPri5] for ODE systems and non-stiff problems using moderate tolerances
 /// * [Method::DoPri8] for ODE systems and non-stiff problems using strict tolerances
+/// * [Method::Gbs] for non-stiff ODE systems when an adaptive-order extrapolation method is desired
 /// * [Method::Radau5] for ODE and DAE systems, possibly stiff, with moderate to strict tolerances
 ///
 /// **Note:** A *Stiff problem* arises due to a combination of conditions, such as
@@ -41,6 +42,7 @@ pub struct Information {
 ///
 /// * Currently, the only method that can solve DAE systems is [Method::Radau5]
 /// * Currently, *dense output* is only available for [Method::DoPri5], [Method::DoPri8], and [Method::Radau5]
+///   (it is not available for [Method::Gbs])
 ///
 /// # References
 ///
@@ -123,6 +125,19 @@ pub enum Method {
 
     /// Dormand-Prince method (explicit, order 8(5,3), embedded)
     DoPri8,
+
+    /// Gragg-Bulirsch-Stoer extrapolation method (explicit, adaptive order, adaptive step, non-stiff)
+    ///
+    /// The order of this method is variable and is selected automatically by the solver.
+    /// The [Method::information] returns the maximum order corresponding to the default
+    /// value `k_max = 8` of [crate::ParamsGbs].
+    ///
+    /// # References
+    ///
+    /// * E. Hairer, S. P. Nørsett, G. Wanner (2008) Solving Ordinary Differential Equations I.
+    ///   Non-stiff Problems. Second Revised Edition. Corrected 3rd printing 2008. Springer Series
+    ///   in Computational Mathematics, 528p
+    Gbs,
 }
 
 impl Method {
@@ -146,6 +161,7 @@ impl Method {
             Method::Verner6    => Information { order: 6, order_of_estimator: 5, implicit: false, embedded: true,  multiple_stages: true,  first_step_same_as_last: false },
             Method::Fehlberg7  => Information { order: 7, order_of_estimator: 7, implicit: false, embedded: true,  multiple_stages: true,  first_step_same_as_last: false },
             Method::DoPri8     => Information { order: 8, order_of_estimator: 7, implicit: false, embedded: true,  multiple_stages: true,  first_step_same_as_last: false },
+            Method::Gbs        => Information { order: 16, order_of_estimator: 14, implicit: false, embedded: true, multiple_stages: true,  first_step_same_as_last: false },
         }
     }
 
@@ -168,6 +184,7 @@ impl Method {
             Method::Verner6 => "Verner method (explicit, order 6(5), embedded)",
             Method::Fehlberg7 => "Fehlberg method (explicit, order 7(8), embedded)",
             Method::DoPri8 => "Dormand-Prince method (explicit, order 8(5,3), embedded)",
+            Method::Gbs => "Gragg-Bulirsch-Stoer extrapolation method (explicit, adaptive order, adaptive step)",
         }
     }
 
@@ -259,6 +276,7 @@ mod tests {
         let m = Method::Verner6   ; let i=m.information(); assert_eq!(i.order,6); assert_eq!(i.order_of_estimator,5); assert_eq!(i.implicit,false); assert_eq!(i.embedded,true ); assert_eq!(i.multiple_stages,true ); assert_eq!(i.first_step_same_as_last,false);
         let m = Method::Fehlberg7 ; let i=m.information(); assert_eq!(i.order,7); assert_eq!(i.order_of_estimator,7); assert_eq!(i.implicit,false); assert_eq!(i.embedded,true ); assert_eq!(i.multiple_stages,true ); assert_eq!(i.first_step_same_as_last,false);
         let m = Method::DoPri8    ; let i=m.information(); assert_eq!(i.order,8); assert_eq!(i.order_of_estimator,7); assert_eq!(i.implicit,false); assert_eq!(i.embedded,true ); assert_eq!(i.multiple_stages,true ); assert_eq!(i.first_step_same_as_last,false);
+        let m = Method::Gbs       ; let i=m.information(); assert_eq!(i.order,16); assert_eq!(i.order_of_estimator,14); assert_eq!(i.implicit,false); assert_eq!(i.embedded,true ); assert_eq!(i.multiple_stages,true ); assert_eq!(i.first_step_same_as_last,false);
     }
 
     #[test]
@@ -292,5 +310,10 @@ mod tests {
         for m in Method::erk_methods() {
             assert!(!m.description().is_empty());
         }
+        let m = Method::Gbs;
+        assert_eq!(
+            m.description(),
+            "Gragg-Bulirsch-Stoer extrapolation method (explicit, adaptive order, adaptive step)"
+        );
     }
 }

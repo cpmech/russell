@@ -58,6 +58,7 @@ impl ErkDenseOut {
                 kd: vec![Vector::new(ndim); 3],
                 yd: Vector::new(ndim),
             }),
+            Method::Gbs => Err("INTERNAL ERROR: cannot use Gbs with ErkDenseOut"),
         }
     }
 

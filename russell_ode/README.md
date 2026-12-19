@@ -751,15 +751,15 @@ fn main() -> Result<(), StrError> {
 The code output is:
 
 ```text
-y_gbs         = [0.9939999999892203, -3.8701503920969706e-11, -6.262051295692291e-9, -2.001585108059541]
+y_gbs         = [0.9939999999852869, -2.8359480398165556e-11, -4.715554529019979e-9, -2.001585108664223]
 y_mathematica = [0.9939999999999928, 2.4228439406717e-14, 3.6631563591513e-12, -2.0015851063802006]
-max error     = 6.266e-9
+max error     = 4.719e-9
 Gbs: Gragg-Bulirsch-Stoer extrapolation method (explicit, adaptive order, adaptive step)
-Number of function evaluations   = 6059
-Number of performed steps        = 83
-Number of accepted steps         = 62
-Number of rejected steps         = 21
-Last accepted/suggested stepsize = 0.001938141561907525
+Number of function evaluations   = 4421
+Number of performed steps        = 100
+Number of accepted steps         = 81
+Number of rejected steps         = 19
+Last accepted/suggested stepsize = 0.0008440804175489905
 ```
 
 

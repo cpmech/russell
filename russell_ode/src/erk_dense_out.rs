@@ -260,6 +260,10 @@ mod tests {
             Some("INTERNAL ERROR: cannot use FwEuler with ErkDenseOut")
         );
         assert_eq!(
+            ErkDenseOut::new(Method::Gbs, 1).err(),
+            Some("INTERNAL ERROR: cannot use Gbs with ErkDenseOut")
+        );
+        assert_eq!(
             ErkDenseOut::new(Method::Rk2, 1).err(),
             Some("dense output is not available for the Rk2 method")
         );

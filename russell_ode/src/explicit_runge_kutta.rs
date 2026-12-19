@@ -756,6 +756,10 @@ mod tests {
             ExplicitRungeKutta::new(Params::new(Method::FwEuler), system.clone()).err(),
             Some("cannot use FwEuler with ExplicitRungeKutta")
         );
+        assert_eq!(
+            ExplicitRungeKutta::new(Params::new(Method::Gbs), system.clone()).err(),
+            Some("cannot use Gbs with ExplicitRungeKutta")
+        );
 
         let params = Params::new(Method::DoPri8);
         let mut solver = ExplicitRungeKutta::new(params, system).unwrap();

@@ -50,6 +50,35 @@ fn test_gbs_simple_equation_equal_steps() {
 }
 
 #[test]
+fn test_gbs_equal_steps_high_order_accuracy() {
+    let exact = std::f64::consts::E - 2.0;
+    let (y, stats) = solve_simple(1e-8, Some(1.0));
+    println!("GBS fixed step (high order): y={:.16e}, err={:.3e}", y, (y - exact).abs());
+    println!("stats:\n{}", stats);
+    assert!((y - exact).abs() < 1e-8);
+    assert_eq!(stats.n_accepted, 1);
+    assert_eq!(stats.n_rejected, 0);
+}
+
+#[test]
+fn test_gbs_arenstorf_loose_tolerance_early_termination() {
+    let (system, x0, mut y0, x1, mut args, _y_ref) = Samples::arenstorf();
+    let mut params = Params::new(Method::Gbs);
+    params.set_tolerances(1e-4, 1e-4, None).unwrap();
+    let mut solver = OdeSolver::new(params, system).unwrap();
+    solver.solve(&mut y0, x0, x1, None, &mut args, None).unwrap();
+    println!("GBS Arenstorf loose: y={:?}", y0.as_data());
+    println!("{}", solver.stats());
+    let stats = solver.stats();
+    assert!(
+        stats.n_function < 2000,
+        "early termination should avoid evaluating all columns every step"
+    );
+    assert!(stats.n_rejected < stats.n_accepted);
+    assert!(y0.as_data().iter().all(|v| v.is_finite()));
+}
+
+#[test]
 fn test_gbs_tighter_tolerance_gives_smaller_error() {
     let mut prev_err = f64::MAX;
     for tol in [1e-4, 1e-6, 1e-8, 1e-10] {

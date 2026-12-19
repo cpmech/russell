@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `russell_ode`: added the Gragg-Bulirsch-Stoer (GBS) extrapolation method (`Method::Gbs`, `Params::gbs` with `ParamsGbs::k_max`) for non-stiff ODE systems, with adaptive order and adaptive step size. Dense output is not available for this method. Added the `arenstorf_gbs` example and documentation.
+
 ## [6.1.1] - 2026-12-14
 
 ### Fixed

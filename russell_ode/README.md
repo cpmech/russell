@@ -23,6 +23,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
     - [First book](#first-book)
     - [Second book](#second-book)
   - [Arenstorf orbits](#arenstorf-orbits)
+  - [Arenstorf orbit with Gbs](#arenstorf-orbit-with-gbs)
   - [Hairer-Wanner Equation (1.1)](#hairer-wanner-equation-11)
   - [Robertson's Equation](#robertsons-equation)
   - [Van der Pol's Equation](#van-der-pols-equation)
@@ -36,7 +37,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
 
 ## Introduction
 
-This library implements (in native Rust) solvers for ordinary differential equations (ODEs) and differential algebraic equations (DAEs). Specifically, it implements several explicit Runge-Kutta methods (e.g., Dormand-Prince formulas) and two implicit Runge-Kutta methods, namely the Backward Euler and the Radau IIA of fifth-order (aka Radau5). The Radau5 solver can solve DAEs of Index-1 by accepting the so-called mass matrix.
+This library implements (in native Rust) solvers for ordinary differential equations (ODEs) and differential algebraic equations (DAEs). Specifically, it implements several explicit Runge-Kutta methods (e.g., Dormand-Prince formulas), the Gragg-Bulirsch-Stoer (GBS) extrapolation method with adaptive order and adaptive step size, and two implicit Runge-Kutta methods, namely the Backward Euler and the Radau IIA of fifth-order (aka Radau5). The Radau5 solver can solve DAEs of Index-1 by accepting the so-called mass matrix.
 
 The code in this library is based on Hairer-Nørsett-Wanner books and respective Fortran codes (see references [1] and [2]). However, the implementations of Dormand-Prince 5(4) and Dormand-Prince 8(5,3) are different from the Fortran counterparts. The code for Radau5 follows closely reference [2]; however, some minor differences are considered. Despite the coding differences, the numeric results match the Fortran results quite well.
 
@@ -44,7 +45,10 @@ The recommended methods are:
 
 * `DoPri5` for ODE systems and non-stiff problems using moderate tolerances
 * `DoPri8` for ODE systems and non-stiff problems using strict tolerances
+* `Gbs` for non-stiff ODE systems when an adaptive-order extrapolation method is desired
 * `Radau5` for ODE and DAE systems, possibly stiff, with moderate to strict tolerances
+
+Dense output is available only for `DoPri5`, `DoPri8`, and `Radau5`.
 
 The ODE/DAE system can be easily defined using the System data structure; [see the examples below](#-examples).
 
@@ -702,6 +706,61 @@ Total time                       = 1.399021ms
 The results are plotted below:
 
 ![Arenstorf Orbit: DoPri8](data/figures/arenstorf_dopri8.svg)
+
+
+
+### Arenstorf orbit with Gbs
+
+This example solves the Arenstorf orbit problem with the Gragg-Bulirsch-Stoer (GBS) extrapolation method. The order and the step size are selected automatically.
+
+See the code [arenstorf_gbs.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/arenstorf_gbs.rs); reproduced below:
+
+```rust
+use russell_lab::StrError;
+use russell_ode::prelude::*;
+
+fn main() -> Result<(), StrError> {
+    // get the ODE system
+    let (system, x0, mut y0, x1, mut args, y_ref) = Samples::arenstorf();
+
+    // set configuration parameters
+    let mut params = Params::new(Method::Gbs);
+    params.set_tolerances(1e-12, 1e-12, None)?;
+
+    // allocate the solver
+    let mut solver = OdeSolver::new(params, system)?;
+
+    // solve the problem
+    solver.solve(&mut y0, x0, x1, None, &mut args, None)?;
+
+    // print the results and stats
+    println!("y_gbs         = {:?}", y0.as_data());
+    println!("y_mathematica = {:?}", y_ref.as_data());
+    let max_err = y0
+        .as_data()
+        .iter()
+        .zip(y_ref.as_data().iter())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f64::max);
+    println!("max error     = {:.3e}", max_err);
+    println!("{}", solver.stats());
+    Ok(())
+}
+```
+
+The code output is:
+
+```text
+y_gbs         = [0.9939999999852869, -2.8359480398165556e-11, -4.715554529019979e-9, -2.001585108664223]
+y_mathematica = [0.9939999999999928, 2.4228439406717e-14, 3.6631563591513e-12, -2.0015851063802006]
+max error     = 4.719e-9
+Gbs: Gragg-Bulirsch-Stoer extrapolation method (explicit, adaptive order, adaptive step)
+Number of function evaluations   = 4421
+Number of performed steps        = 100
+Number of accepted steps         = 81
+Number of rejected steps         = 19
+Last accepted/suggested stepsize = 0.0008440804175489905
+```
 
 
 

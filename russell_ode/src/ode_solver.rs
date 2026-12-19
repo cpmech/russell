@@ -1,5 +1,5 @@
 use crate::constants::N_EQUAL_STEPS;
-use crate::{EulerBackward, EulerForward, ExplicitRungeKutta, Radau5};
+use crate::{EulerBackward, EulerForward, ExplicitRungeKutta, Extrapolation, Radau5};
 use crate::{Method, OdeSolverTrait, Params, Stats, System, Workspace};
 use crate::{Output, StrError};
 use russell_lab::{Vector, vec_all_finite};
@@ -41,6 +41,7 @@ use russell_lab::{Vector, vec_all_finite};
 ///
 /// * [Method::DoPri5] for ODE systems and non-stiff problems using moderate tolerances
 /// * [Method::DoPri8] for ODE systems and non-stiff problems using strict tolerances
+/// * [Method::Gbs] for non-stiff ODE systems when an adaptive-order extrapolation method is desired
 /// * [Method::Radau5] for ODE and DAE systems, possibly stiff, with moderate to strict tolerances
 ///
 /// **Note:** A *Stiff problem* arises due to a combination of conditions, such as
@@ -50,6 +51,7 @@ use russell_lab::{Vector, vec_all_finite};
 ///
 /// * Currently, the only method that can solve DAE systems is [Method::Radau5]
 /// * Currently, *dense output* is only available for [Method::DoPri5], [Method::DoPri8], and [Method::Radau5]
+///   (it is not available for [Method::Gbs])
 ///
 /// # References
 ///
@@ -144,6 +146,8 @@ impl<'a, A> OdeSolver<'a, A> {
             Box::new(EulerBackward::new(params, system)?)
         } else if params.method == Method::FwEuler {
             Box::new(EulerForward::new(system))
+        } else if params.method == Method::Gbs {
+            Box::new(Extrapolation::new(params, system)?)
         } else {
             Box::new(ExplicitRungeKutta::new(params, system)?)
         };

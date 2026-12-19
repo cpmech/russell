@@ -20,6 +20,8 @@
 //!
 //! This library implements (**natively**) numerical solvers for systems of ordinary differential equations (ODEs) and differential-algebraic equation systems (DAEs) of Index-1. One advantage of a native implementation is the "safety aspects" enforced by Rust. Moreover, we implement thread-safe code. For example, the performance is improved when the real-based linear and complex-based linear systems are factorized concurrently, as in our Radau5.
 //!
+//! The implemented methods include explicit Runge-Kutta methods, the Gragg-Bulirsch-Stoer (GBS) extrapolation method with adaptive order and step size, the backward Euler method, and the Radau IIA method of fifth order (Radau5).
+//!
 //! The principal structs are:
 //!
 //! * [System] defines the ODE or DAE system
@@ -41,6 +43,7 @@
 //! * [ParamsBwEuler] parameters for the BwEuler solver
 //! * [ParamsRadau5] parameters for the Radau5 solver
 //! * [ParamsERK] parameters for all explicit Runge-Kutta methods (e.g., DoPri5, DoPri8)
+//! * [ParamsGbs] parameters for the Gragg-Bulirsch-Stoer (GBS) extrapolation method
 //!
 //! The ODE and DAE systems are represented as follows:
 //!
@@ -73,6 +76,7 @@
 //!
 //! * [Method::DoPri5] for ODE systems and non-stiff problems using moderate tolerances
 //! * [Method::DoPri8] for ODE systems and non-stiff problems using strict tolerances
+//! * [Method::Gbs] for non-stiff ODE systems when an adaptive-order extrapolation method is desired
 //! * [Method::Radau5] for ODE and DAE systems, possibly stiff, with moderate to strict tolerances
 //!
 //! **Note:** A *Stiff problem* arises due to a combination of conditions, such as
@@ -82,6 +86,7 @@
 //!
 //! * Currently, the only method that can solve DAE systems is [Method::Radau5]
 //! * Currently, *dense output* is only available for [Method::DoPri5], [Method::DoPri8], and [Method::Radau5]
+//!   (it is not available for [Method::Gbs])
 //!
 //! ## References
 //!
@@ -204,6 +209,7 @@ mod erk_dense_out;
 mod euler_backward;
 mod euler_forward;
 mod explicit_runge_kutta;
+mod extrapolation;
 mod ode_solver;
 mod ode_solver_trait;
 mod output;
@@ -222,6 +228,7 @@ use erk_dense_out::*;
 use euler_backward::*;
 use euler_forward::*;
 use explicit_runge_kutta::*;
+use extrapolation::*;
 pub use ode_solver::*;
 use ode_solver_trait::*;
 pub use output::*;

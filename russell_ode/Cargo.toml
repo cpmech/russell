@@ -1,6 +1,6 @@
 [package]
 name = "russell_ode"
-version = "6.1.0"
+version = "6.1.1"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"

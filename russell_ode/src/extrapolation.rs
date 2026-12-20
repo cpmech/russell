@@ -2,7 +2,7 @@ use crate::StrError;
 use crate::{OdeSolverTrait, Params, System, Workspace};
 use russell_lab::{Vector, format_fortran, vec_add, vec_all_finite, vec_copy, vec_update};
 
-/// Bias factor of the step-size control (Hairer-N酶rsett-Wanner Part I, Ch. II.9)
+/// Bias factor of the step-size control (Hairer-Nørsett-Wanner Part I, Ch. II.9)
 const STEP_CONTROL_BIAS: f64 = 0.65;
 
 /// Factor to decrease the order when the cost per unit step of k-1 is smaller (ODEX)
@@ -42,11 +42,11 @@ fn initial_target_k(rel_tol: f64, k_max: usize) -> usize {
 /// adaptive step size. The Gragg modified midpoint method is used with the fixed
 /// sub-step sequence `n_k = 2 k` and the resulting approximations are extrapolated
 /// using the Aitken-Neville algorithm. Order selection, early termination, and the
-/// convergence window follow the ODEX algorithm of Hairer-N酶rsett-Wanner.
+/// convergence window follow the ODEX algorithm of Hairer-Nørsett-Wanner.
 ///
 /// # References
 ///
-/// 1. E. Hairer, S. P. N酶rsett, G. Wanner (2008) Solving Ordinary Differential Equations I.
+/// 1. E. Hairer, S. P. Nørsett, G. Wanner (2008) Solving Ordinary Differential Equations I.
 ///    Non-stiff Problems. Second Revised Edition. Corrected 3rd printing 2008. Springer Series
 ///    in Computational Mathematics, 528p
 pub(crate) struct Extrapolation<'a, A> {
@@ -280,7 +280,7 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
 
                     // convergence window (HNW Part I, Ch. II.9 / ODEX, Eq. 9.28)
                     if k + 1 == target && target > 1 && !previous_rejected {
-                        if error <= 1.0 {
+                        if error < 1.0 {
                             stopped = true;
                         } else {
                             let n0 = n_substeps(0) as f64;
@@ -293,7 +293,7 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
                             }
                         }
                     } else if k == target {
-                        if error <= 1.0 {
+                        if error < 1.0 {
                             stopped = true;
                         } else if k + 1 >= k_max || error > f64::powi((n_substeps(k + 1) as f64) / (n_substeps(0) as f64), 2) {
                             let new_target = self.decrease_target(target);
@@ -302,7 +302,7 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
                             stopped = true;
                         }
                     } else if k == target + 1 {
-                        if error > 1.0 {
+                        if error >= 1.0 {
                             let new_target = self.decrease_target(target);
                             reject_target = new_target;
                             reject_h = self.optimal_step[new_target];
@@ -325,7 +325,7 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
         let mut converged_error = f64::INFINITY;
         for k in 1..=self.k_last {
             let error = self.errors[k];
-            if error.is_finite() && error <= 1.0 && error <= converged_error {
+            if error.is_finite() && error < 1.0 && error <= converged_error {
                 converged_k = Some(k);
                 converged_error = error;
             }
@@ -444,7 +444,7 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
         }
     }
 
-    /// Computes the dense output with x-h 鈮?x_out 鈮?x
+    /// Computes the dense output with x-h ≤ x_out ≤ x
     fn dense_output(&self, _y_out: &mut Vector, _x_out: f64, _x: f64, _y: &Vector, _h: f64) {}
 
     /// Resets the internal state of the solver before a new solve call

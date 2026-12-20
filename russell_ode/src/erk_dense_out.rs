@@ -58,6 +58,7 @@ impl ErkDenseOut {
                 kd: vec![Vector::new(ndim); 3],
                 yd: Vector::new(ndim),
             }),
+            Method::Gbs => Err("INTERNAL ERROR: cannot use Gbs with ErkDenseOut"),
         }
     }
 
@@ -257,6 +258,10 @@ mod tests {
         assert_eq!(
             ErkDenseOut::new(Method::FwEuler, 1).err(),
             Some("INTERNAL ERROR: cannot use FwEuler with ErkDenseOut")
+        );
+        assert_eq!(
+            ErkDenseOut::new(Method::Gbs, 1).err(),
+            Some("INTERNAL ERROR: cannot use Gbs with ErkDenseOut")
         );
         assert_eq!(
             ErkDenseOut::new(Method::Rk2, 1).err(),

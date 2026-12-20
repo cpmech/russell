@@ -203,6 +203,21 @@ pub struct ParamsERK {
     pub lund_m: f64,
 }
 
+/// Holds the parameters for the Gragg-Bulirsch-Stoer (GBS) extrapolation method
+#[derive(Clone, Copy, Debug)]
+pub struct ParamsGbs {
+    /// Maximum number of extrapolation columns (default 8)
+    ///
+    /// The sub-step sequence is fixed to `n_k = 2 k` with `k = 1, ..., k_max`,
+    /// i.e., `2, 4, 6, ..., 2 * k_max` sub-steps per column. The maximum order
+    /// is `2 * k_max` and the order of the error estimator is `2 * k_max - 2`.
+    ///
+    /// ```text
+    /// 2 ≤ k_max ≤ 12
+    /// ```
+    pub k_max: usize,
+}
+
 /// Holds all parameters for the ODE Solver
 ///
 /// # Examples
@@ -243,6 +258,9 @@ pub struct Params {
 
     /// Parameters for explicit Runge-Kutta methods
     pub erk: ParamsERK,
+
+    /// Parameters for the Gragg-Bulirsch-Stoer (GBS) extrapolation method
+    pub gbs: ParamsGbs,
 
     /// Enable debugging (print log messages)
     pub debug: bool,
@@ -420,6 +438,21 @@ impl ParamsERK {
     }
 }
 
+impl ParamsGbs {
+    /// Allocates a new instance
+    pub(crate) fn new() -> Self {
+        ParamsGbs { k_max: 8 }
+    }
+
+    /// Validates the parameters
+    pub(crate) fn validate(&self) -> Result<(), StrError> {
+        if !(2..=12).contains(&self.k_max) {
+            return Err("parameter must satisfy: 2 ≤ k_max ≤ 12");
+        }
+        Ok(())
+    }
+}
+
 impl Params {
     /// Allocates a new instance
     pub fn new(method: Method) -> Self {
@@ -432,6 +465,7 @@ impl Params {
             bweuler: ParamsBwEuler::new(),
             radau5: ParamsRadau5::new(),
             erk: ParamsERK::new(method),
+            gbs: ParamsGbs::new(),
             debug: false,
         }
     }
@@ -471,6 +505,7 @@ impl Params {
         self.step.validate()?;
         self.radau5.validate()?;
         self.erk.validate()?;
+        self.gbs.validate()?;
         Ok(())
     }
 }
@@ -533,6 +568,7 @@ mod tests {
         let bweuler = ParamsBwEuler::new();
         let radau5 = ParamsRadau5::new();
         let erk = ParamsERK::new(Method::DoPri5);
+        let gbs = ParamsGbs::new();
         let params = Params::new(Method::Radau5);
         let clone_tol = tol.clone();
         let clone_newton = newton.clone();
@@ -541,6 +577,7 @@ mod tests {
         let clone_bweuler = bweuler.clone();
         let clone_radau5 = radau5.clone();
         let clone_erk = erk.clone();
+        let clone_gbs = gbs.clone();
         let clone_params = params.clone();
         assert_eq!(format!("{:?}", tol), format!("{:?}", clone_tol));
         assert_eq!(format!("{:?}", newton), format!("{:?}", clone_newton));
@@ -549,6 +586,7 @@ mod tests {
         assert_eq!(format!("{:?}", bweuler), format!("{:?}", clone_bweuler));
         assert_eq!(format!("{:?}", radau5), format!("{:?}", clone_radau5));
         assert_eq!(format!("{:?}", erk), format!("{:?}", clone_erk));
+        assert_eq!(format!("{:?}", gbs), format!("{:?}", clone_gbs));
         assert_eq!(format!("{:?}", params), format!("{:?}", clone_params));
     }
 
@@ -721,6 +759,22 @@ mod tests {
     }
 
     #[test]
+    fn params_gbs_defaults_and_validate_work() {
+        let mut params = ParamsGbs::new();
+        assert_eq!(params.k_max, 8);
+        params.k_max = 2;
+        assert_eq!(params.validate().is_err(), false);
+        params.k_max = 12;
+        assert_eq!(params.validate().is_err(), false);
+        params.k_max = 0;
+        assert_eq!(params.validate().err(), Some("parameter must satisfy: 2 ≤ k_max ≤ 12"));
+        params.k_max = 1;
+        assert_eq!(params.validate().err(), Some("parameter must satisfy: 2 ≤ k_max ≤ 12"));
+        params.k_max = 13;
+        assert_eq!(params.validate().err(), Some("parameter must satisfy: 2 ≤ k_max ≤ 12"));
+    }
+
+    #[test]
     fn params_validate_works() {
         let mut params = Params::new(Method::Radau5);
         params.newton.n_iteration_max = 0;
@@ -738,6 +792,13 @@ mod tests {
         params.erk.lund_beta = -0.1;
         assert_eq!(params.validate().err(), Some("parameter must satisfy: 0 ≤ lund_beta ≤ 0.1"));
         params.erk.lund_beta = 0.1;
+        assert_eq!(params.validate().is_err(), false);
+
+        let mut params = Params::new(Method::Gbs);
+        assert_eq!(params.gbs.k_max, 8);
+        params.gbs.k_max = 1;
+        assert_eq!(params.validate().err(), Some("parameter must satisfy: 2 ≤ k_max ≤ 12"));
+        params.gbs.k_max = 12;
         assert_eq!(params.validate().is_err(), false);
     }
 }

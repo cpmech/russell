@@ -100,6 +100,7 @@ impl<'a, A> ExplicitRungeKutta<'a, A> {
             Method::Verner6    => (Matrix::from(&VERNER_6_A)          , Vector::from(&VERNER_6_B)          , Vector::from(&VERNER_6_C)         ),
             Method::Fehlberg7  => (Matrix::from(&FEHLBERG_7_A)        , Vector::from(&FEHLBERG_7_B)        , Vector::from(&FEHLBERG_7_C)       ),
             Method::DoPri8     => (Matrix::from(&DORMAND_PRINCE_8_A)  , Vector::from(&DORMAND_PRINCE_8_B)  , Vector::from(&DORMAND_PRINCE_8_C) ),
+            Method::Gbs        => return Err("cannot use Gbs with ExplicitRungeKutta"),
         };
 
         // information
@@ -754,6 +755,10 @@ mod tests {
         assert_eq!(
             ExplicitRungeKutta::new(Params::new(Method::FwEuler), system.clone()).err(),
             Some("cannot use FwEuler with ExplicitRungeKutta")
+        );
+        assert_eq!(
+            ExplicitRungeKutta::new(Params::new(Method::Gbs), system.clone()).err(),
+            Some("cannot use Gbs with ExplicitRungeKutta")
         );
 
         let params = Params::new(Method::DoPri8);

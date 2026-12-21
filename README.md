@@ -112,7 +112,8 @@ This project is split into the following crates:
     - Utilities: Matrix Market I/O, pure-Rust PNG sparsity-pattern rendering (`render_png`), numerical Jacobian assembly, linear system verification.
 4. [![Crates.io](https://img.shields.io/crates/v/russell_ode.svg)](https://crates.io/crates/russell_ode) [russell_ode](https://github.com/cpmech/russell/tree/main/russell_ode) — ODE and Index-1 DAE solvers:
     - Explicit Runge-Kutta (DoPri5, DoPri8, Forward Euler) with stiffness detection and dense output.
-    - Implicit solvers: Backward Euler and Radau5 (supports mass matrices, DAEs, and concurrent real/complex linear solves).
+    - Gragg-Bulirsch-Stoer (GBS) extrapolation with adaptive order/step size and dense output.
+    - Implicit solvers: Backward Euler and Radau5 (supports mass matrices, DAEs, dense output, and concurrent real/complex linear solves).
 5. [![Crates.io](https://img.shields.io/crates/v/russell_pde.svg)](https://crates.io/crates/russell_pde) [russell_pde](https://github.com/cpmech/russell/tree/main/russell_pde) — Partial differential equation tools:
     - 1D/2D Finite Difference Methods (FDM) and Spectral Collocation (SPC) on Chebyshev/Legendre-Lobatto nodes.
     - Transfinite mappings for deformed/curved domains.

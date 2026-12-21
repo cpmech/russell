@@ -27,7 +27,7 @@
 //! * [System] defines the ODE or DAE system
 //! * [OdeSolver] implements the "time-stepping" loop and calls the *actual* numerical solver
 //! * [Params] holds numeric parameters needed by all methods
-//! * (optional) [Output] holds the results from accepted steps (all methods) or the *dense output* (DoPri5, DoPri8, and Radau5 only)
+//! * (optional) [Output] holds the results from accepted steps (all methods) or the *dense output* (DoPri5, DoPri8, Gbs, and Radau5)
 //! * (optional) [Stats] holds statistics and benchmarking data
 //!
 //!
@@ -85,8 +85,7 @@
 //! ## Limitations
 //!
 //! * Currently, the only method that can solve DAE systems is [Method::Radau5]
-//! * Currently, *dense output* is only available for [Method::DoPri5], [Method::DoPri8], and [Method::Radau5]
-//!   (it is not available for [Method::Gbs])
+//! * Currently, *dense output* is available for [Method::DoPri5], [Method::DoPri8], [Method::Gbs], and [Method::Radau5]
 //!
 //! ## References
 //!

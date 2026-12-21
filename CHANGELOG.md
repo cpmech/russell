@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `russell_ode`: added the Gragg-Bulirsch-Stoer (GBS) extrapolation method (`Method::Gbs`, `Params::gbs` with `ParamsGbs::k_max`) for non-stiff ODE systems, with adaptive order and adaptive step size. Dense output is not available for this method. Added the `arenstorf_gbs` example and documentation.
+- `russell_ode`: added the Gragg-Bulirsch-Stoer (GBS) extrapolation method (`Method::Gbs`, `Params::gbs` with `ParamsGbs::k_max`) for non-stiff ODE systems, with adaptive order and adaptive step size. Added the `arenstorf_gbs` example and documentation.
+- `russell_ode`: added high-order dense output support for `Method::Gbs` using the ODEX/HNW continuous extension, including uniform and arbitrary output stations, callbacks, recording, and file writing through `Output`. Updated the `arenstorf_gbs` example to demonstrate dense output.
 
 ## [6.1.1] - 2026-12-14
 

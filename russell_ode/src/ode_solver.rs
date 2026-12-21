@@ -50,8 +50,7 @@ use russell_lab::{Vector, vec_all_finite};
 /// # Limitations
 ///
 /// * Currently, the only method that can solve DAE systems is [Method::Radau5]
-/// * Currently, *dense output* is only available for [Method::DoPri5], [Method::DoPri8], and [Method::Radau5]
-///   (it is not available for [Method::Gbs])
+/// * Currently, *dense output* is available for [Method::DoPri5], [Method::DoPri8], [Method::Gbs], and [Method::Radau5]
 ///
 /// # References
 ///

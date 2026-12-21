@@ -48,7 +48,7 @@ The recommended methods are:
 * `Gbs` for non-stiff ODE systems when an adaptive-order extrapolation method is desired
 * `Radau5` for ODE and DAE systems, possibly stiff, with moderate to strict tolerances
 
-Dense output is available only for `DoPri5`, `DoPri8`, and `Radau5`.
+Dense output is available for `DoPri5`, `DoPri8`, `Gbs`, and `Radau5`.
 
 The ODE/DAE system can be easily defined using the System data structure; [see the examples below](#-examples).
 
@@ -711,7 +711,7 @@ The results are plotted below:
 
 ### Arenstorf orbit with Gbs
 
-This example solves the Arenstorf orbit problem with the Gragg-Bulirsch-Stoer (GBS) extrapolation method. The order and the step size are selected automatically.
+This example solves the Arenstorf orbit problem with the Gragg-Bulirsch-Stoer (GBS) extrapolation method. The order and the step size are selected automatically, and the solution is recorded at uniform dense-output stations.
 
 See the code [arenstorf_gbs.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/arenstorf_gbs.rs); reproduced below:
 
@@ -730,8 +730,14 @@ fn main() -> Result<(), StrError> {
     // allocate the solver
     let mut solver = OdeSolver::new(params, system)?;
 
+    // dense output
+    let h_out = 1.0;
+    let selected_y_components = &[0, 1, 2, 3];
+    let mut out = Output::new();
+    out.set_dense_h_out(h_out)?.set_dense_recording(selected_y_components);
+
     // solve the problem
-    solver.solve(&mut y0, x0, x1, None, &mut args, None)?;
+    solver.solve(&mut y0, x0, x1, None, &mut args, Some(&mut out))?;
 
     // print the results and stats
     println!("y_gbs         = {:?}", y0.as_data());
@@ -743,6 +749,18 @@ fn main() -> Result<(), StrError> {
         .map(|(a, b)| (a - b).abs())
         .fold(0.0, f64::max);
     println!("max error     = {:.3e}", max_err);
+    println!("dense points  = {}", out.dense_x().len());
+    for &idx in &[0, 4, 8, 12, 16, out.dense_x().len() - 1] {
+        println!(
+            "dense[{:>2}]    = x={:.6}, y=[{:.12e}, {:.12e}, {:.12e}, {:.12e}]",
+            idx,
+            out.dense_x()[idx],
+            out.dense_y(0)[idx],
+            out.dense_y(1)[idx],
+            out.dense_y(2)[idx],
+            out.dense_y(3)[idx],
+        );
+    }
     println!("{}", solver.stats());
     Ok(())
 }
@@ -754,8 +772,15 @@ The code output is:
 y_gbs         = [0.9939999999852869, -2.8359480398165556e-11, -4.715554529019979e-9, -2.001585108664223]
 y_mathematica = [0.9939999999999928, 2.4228439406717e-14, 3.6631563591513e-12, -2.0015851063802006]
 max error     = 4.719e-9
+dense points  = 18
+dense[ 0]    = x=0.000000, y=[9.940000000000e-1, 0.000000000000e0, 0.000000000000e0, -2.001585106379e0]
+dense[ 4]    = x=4.000000, y=[-1.983328832129e-1, 1.137637823630e0, 4.486517962318e-1, -6.688587654190e-2]
+dense[ 8]    = x=8.000000, y=[-1.174553507318e0, -2.759450769641e-1, -2.531707499075e-1, 4.473767479211e-1]
+dense[12]    = x=12.000000, y=[1.314377268270e-2, -8.385747018682e-1, 1.752755004479e-1, -4.358676419802e-1]
+dense[16]    = x=16.000000, y=[2.427044375166e-1, -3.899991215408e-1, 1.118821254295e0, 6.095761609832e-1]
+dense[17]    = x=17.065217, y=[9.939999999853e-1, -2.835948039817e-11, -4.715554529020e-9, -2.001585108664e0]
 Gbs: Gragg-Bulirsch-Stoer extrapolation method (explicit, adaptive order, adaptive step)
-Number of function evaluations   = 4421
+Number of function evaluations   = 5736
 Number of performed steps        = 100
 Number of accepted steps         = 81
 Number of rejected steps         = 19

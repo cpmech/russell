@@ -290,6 +290,9 @@ pub fn log_sum_exp_and_softmax(g: &mut [f64], x: &[f64]) -> Result<f64, StrError
 /// * Boyd S and Vandenberghe L (2004) *Convex Optimization*, Cambridge University Press, Cambridge, UK.
 /// * Nesterov Y (2005) Smooth minimization of non-smooth functions, *Mathematical Programming*,
 ///   103(1):127–152, <https://doi.org/10.1007/s10107-004-0552-5>
+/// * Suryasentana SK and Houlsby GT (2022) A Convex Modular Modeling (CMM) framework for
+///   developing thermodynamically consistent constitutive models, *Computers and Geotechnics*,
+///   142:104506, <https://doi.org/10.1016/j.compgeo.2021.104506>
 ///
 /// # Examples
 ///
@@ -344,6 +347,9 @@ pub fn modified_log_sum_exp(x: &[f64], beta: f64) -> Result<f64, StrError> {
 /// * Boyd S and Vandenberghe L (2004) *Convex Optimization*, Cambridge University Press, Cambridge, UK.
 /// * Nesterov Y (2005) Smooth minimization of non-smooth functions, *Mathematical Programming*,
 ///   103(1):127–152, <https://doi.org/10.1007/s10107-004-0552-5>
+/// * Suryasentana SK and Houlsby GT (2022) A Convex Modular Modeling (CMM) framework for
+///   developing thermodynamically consistent constitutive models, *Computers and Geotechnics*,
+///   142:104506, <https://doi.org/10.1016/j.compgeo.2021.104506>
 ///
 /// # Examples
 ///
@@ -404,6 +410,9 @@ pub fn modified_softmax(g: &mut [f64], x: &[f64], beta: f64) -> Result<(), StrEr
 /// * Boyd S and Vandenberghe L (2004) *Convex Optimization*, Cambridge University Press, Cambridge, UK.
 /// * Nesterov Y (2005) Smooth minimization of non-smooth functions, *Mathematical Programming*,
 ///   103(1):127–152, <https://doi.org/10.1007/s10107-004-0552-5>
+/// * Suryasentana SK and Houlsby GT (2022) A Convex Modular Modeling (CMM) framework for
+///   developing thermodynamically consistent constitutive models, *Computers and Geotechnics*,
+///   142:104506, <https://doi.org/10.1016/j.compgeo.2021.104506>
 ///
 /// # Examples
 ///

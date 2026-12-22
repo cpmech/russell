@@ -1,5 +1,4 @@
 FROM ubuntu:22.04 AS base
-LABEL org.opencontainers.image.source="https://github.com/cpmech/russell"
 
 # Disable tzdata questions
 ENV DEBIAN_FRONTEND=noninteractive

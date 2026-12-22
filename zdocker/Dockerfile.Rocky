@@ -1,5 +1,4 @@
 FROM rockylinux/rockylinux AS base
-LABEL org.opencontainers.image.source="https://github.com/cpmech/russell"
 
 # Update system, enable EPEL/CRB, install build tools and math libraries,
 # and clean dnf caches in a single RUN layer

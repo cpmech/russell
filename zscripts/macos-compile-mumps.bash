@@ -49,8 +49,14 @@ cp "$PDIR/Makefile.inc.macos" Makefile.inc
 
 # Only the shared double and complex libraries are needed: the crate links
 # dmumps_cpmech and zmumps_cpmech, and their own dependencies are recorded in
-# each dylib.
-make dshared zshared
+# each dylib. Build prerequisites once, then compile each target in parallel.
+NJOBS="$(sysctl -n hw.ncpu)"
+make prerequisitesshared
+make -j"${NJOBS}" -C src libcommonshared
+make -j"${NJOBS}" -C src sshared
+make -j"${NJOBS}" -C src dshared
+make -j"${NJOBS}" -C src cshared
+make -j"${NJOBS}" -C src zshared
 
 as_root mkdir -p "$LIBDIR" "$INCDIR"
 as_root cp -av lib/lib*.dylib "$LIBDIR/"
@@ -69,5 +75,9 @@ for f in lib*.dylib; do
         install_name_tool -change "$LIBDIR/$dep" "@rpath/$dep" "$f" 2>/dev/null || true
     done
 done
+
+# Remove temporary build tree
+cd /tmp
+rm -rf "$MUMPS_DIR"
 
 echo "... installed into $LIBDIR"

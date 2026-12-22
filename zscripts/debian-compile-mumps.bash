@@ -20,7 +20,8 @@ USE_INTEL_MKL=${1:-0}
 PREFIX="${RUSSELL_LOCAL_PREFIX:-${PREFIX:-/usr/local}}"
 INCDIR="$PREFIX/include/mumps"
 LIBDIR="$PREFIX/lib/mumps"
-PDIR="$(pwd)/zscripts/makefiles-mumps"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PDIR="$HERE/makefiles-mumps"
 
 # Install build tools and BLAS/LAPACK dependencies;
 # libmetis-dev is needed for graph-partitioning-based reordering
@@ -57,22 +58,17 @@ fi
 # Create installation directories
 sudo mkdir -p "$LIBDIR" "$INCDIR"
 
-# Build all four variants and copy the resulting libraries;
-# make clean between targets is required because object files are not
-# recompiled when only the output target changes
-make d                              # double-precision, static
-sudo cp -av lib/lib*.a "$LIBDIR/"
-
-make clean
-make dshared                        # double-precision, shared
-sudo cp -av lib/lib*.so "$LIBDIR/"
-
-make clean
-make z                              # complex (double), static
-sudo cp -av lib/lib*.a "$LIBDIR/"
-
-make clean
-make zshared                        # complex (double), shared
+# Only the shared double and complex libraries are needed on Linux:
+# russell_sparse links dmumps_cpmech and zmumps_cpmech dynamically, and each
+# shared object carries its own dependencies in DT_NEEDED. Build prerequisites
+# once, then compile each target in parallel across all available cores.
+NJOBS="$(nproc)"
+make prerequisitesshared
+make -j"${NJOBS}" -C src libcommonshared
+make -j"${NJOBS}" -C src sshared
+make -j"${NJOBS}" -C src dshared
+make -j"${NJOBS}" -C src cshared
+make -j"${NJOBS}" -C src zshared
 sudo cp -av lib/lib*.so "$LIBDIR/"
 
 # Install public headers
@@ -81,3 +77,7 @@ sudo cp -av include/*.h "$INCDIR/"
 # Register the new library path with the dynamic linker
 echo "$LIBDIR" | sudo tee /etc/ld.so.conf.d/mumps.conf >/dev/null
 sudo ldconfig 2> >(grep -v 'is not an ELF file\|is not a symbolic link' >&2)
+
+# Remove temporary build tree
+cd /tmp
+rm -rf "$MUMPS_DIR"

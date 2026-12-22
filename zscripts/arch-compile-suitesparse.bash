@@ -23,14 +23,14 @@ INCDIR=$PREFIX/include/umfpack
 LIBDIR=$PREFIX/lib/umfpack
 
 # Install build tools and BLAS/LAPACK dependencies
-sudo pacman -S --noconfirm cmake curl git make
+sudo pacman -S --noconfirm --needed cmake curl git make
 if [ "${USE_INTEL_MKL}" = "1" ]; then
     set +u  # setvars.sh references variables before setting them; suppress -u temporarily
     source /opt/intel/oneapi/setvars.sh  # sets CC, FC, and PATH for the ifx compiler
     set -u
     export | grep -i MKLROOT
 else
-    sudo pacman -S --noconfirm clang openblas openmp
+    sudo pacman -S --noconfirm --needed clang openblas openmp
 fi
 
 # set the compiler/linker and cmake options for SuiteSparse
@@ -47,9 +47,8 @@ CMAKE_OPTIONS="${CMAKE_OPTIONS} -DSUITESPARSE_USE_CUDA=OFF"
 
 # download the source code
 cd /tmp
-if ! [ -d "SuiteSparse" ]; then
-    git clone https://github.com/DrTimothyAldenDavis/SuiteSparse.git
-fi
+rm -rf SuiteSparse
+git clone -q --depth 1 https://github.com/DrTimothyAldenDavis/SuiteSparse.git
 cd SuiteSparse
 
 # function to compile and copy results to local directories
@@ -82,3 +81,7 @@ sudo cp -av lib/* $LIBDIR/
 # update ldconfig
 echo "${LIBDIR}" | sudo tee /etc/ld.so.conf.d/umfpack.conf >/dev/null
 sudo ldconfig 2> >(grep -v 'is not an ELF file\|is not a symbolic link' >&2)
+
+# remove temporary build tree
+cd /tmp
+rm -rf SuiteSparse

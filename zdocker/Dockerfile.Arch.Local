@@ -1,20 +1,16 @@
-FROM archlinux:base-devel
+FROM archlinux:base-devel AS base
+LABEL org.opencontainers.image.source="https://github.com/cpmech/russell"
 
 # Update keyring first to avoid GPG errors on a fresh Arch image,
-# then upgrade the system and install Rust and OpenBLAS
+# then upgrade the system and install Rust and OpenBLAS.
+# Clean the pacman cache in the same RUN layer to keep the image small.
 RUN pacman -Sy --noconfirm archlinux-keyring && \
-    pacman -Syu --noconfirm rust blas-openblas
+    pacman -Syu --noconfirm rust blas-openblas && \
+    rm -rf /var/cache/pacman/pkg/*
 
-# Create a non-root user for building and testing
-RUN useradd -m user
-
-# Give user password-less sudo so yay/makepkg can install AUR packages
-RUN echo 'user ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
-
-# Copy project files; --chown ensures the destination directory and all
-# files are owned by user, so cargo can write target/ during the build
-COPY --chown=user:user . /usr/local/src/russell/
-WORKDIR /usr/local/src/russell
+# Create a non-root user for building and testing and allow password-less sudo
+RUN useradd -m user && \
+    echo 'user ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
 
 # Install metis from Chaotic-AUR (pre-built AUR packages);
 # must run as root because pacman needs it
@@ -26,19 +22,35 @@ RUN bash -c "pacman-key --init && \
     echo >> /etc/pacman.conf && \
     echo '[chaotic-aur]' >> /etc/pacman.conf && \
     echo 'Include = /etc/pacman.d/chaotic-mirrorlist' >> /etc/pacman.conf && \
-    pacman -Sy --noconfirm metis"
+    pacman -Sy --noconfirm metis && \
+    rm -rf /var/cache/pacman/pkg/*"
+
+# Copy only the build scripts needed for MUMPS and SuiteSparse so edits to
+# Rust source files do not invalidate the dependency layers
+COPY zscripts/arch-compile-mumps.bash zscripts/arch-compile-suitesparse.bash /tmp/russell-setup/zscripts/
+COPY zscripts/makefiles-mumps /tmp/russell-setup/zscripts/makefiles-mumps
 
 # Compile and install MUMPS with OpenBLAS backend;
 # must run as root because pacman and ldconfig need it
-RUN bash zscripts/arch-compile-mumps.bash 0
+RUN bash /tmp/russell-setup/zscripts/arch-compile-mumps.bash 0 && \
+    rm -rf /var/cache/pacman/pkg/*
 
-# Compile and install SuiteSparse as well (with OpenBLAS)
-RUN bash zscripts/arch-compile-suitesparse.bash 0
+# Compile and install SuiteSparse as well (with OpenBLAS) and remove setup files
+RUN bash /tmp/russell-setup/zscripts/arch-compile-suitesparse.bash 0 && \
+    rm -rf /tmp/russell-setup /var/cache/pacman/pkg/*
+
+ENV RUSSELL_LOCAL_PREFIX=/usr/local
+
+FROM base AS test
+
+# Copy project files; --chown ensures the destination directory and all
+# files are owned by user, so cargo can write target/ during the build
+COPY --chown=user:user . /usr/local/src/russell/
+WORKDIR /usr/local/src/russell
 
 # Set the user
 USER user
 
 # Test the code
 ENV RUST_BACKTRACE=1
-ENV RUSSELL_LOCAL_PREFIX=/usr/local
 RUN cargo test && cargo test --features umfpack,mumps

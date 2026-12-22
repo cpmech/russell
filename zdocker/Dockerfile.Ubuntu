@@ -1,34 +1,37 @@
-FROM ubuntu:22.04
+FROM ubuntu:22.04 AS base
+LABEL org.opencontainers.image.source="https://github.com/cpmech/russell"
 
-# disable tzdata questions
+# Disable tzdata questions
 ENV DEBIAN_FRONTEND=noninteractive
 
-# use bash
+# Use bash
 SHELL ["/bin/bash", "-c"]
 
-# install apt-utils
+# Install apt-utils and essential tools in one layer
 RUN apt-get update -y && \
-  apt-get install -y apt-utils 2> >( grep -v 'debconf: delaying package configuration, since apt-utils is not installed' >&2 ) \
-  && apt-get clean && rm -rf /var/lib/apt/lists/*
-
-# essential tools
-RUN apt-get update -y && apt-get install -y --no-install-recommends \
+  apt-get install -y apt-utils 2> >( grep -v 'debconf: delaying package configuration, since apt-utils is not installed' >&2 ) && \
+  apt-get install -y --no-install-recommends \
   build-essential \
   ca-certificates \
   curl \
   liblapacke-dev \
   libopenblas-dev \
-  libsuitesparse-dev \
-  && apt-get clean && rm -rf /var/lib/apt/lists/*
+  libsuitesparse-dev && \
+  apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# install rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
-ENV PATH="/root/.cargo/bin:${PATH}"
+# Install Rust in a shared location readable by any non-root UID
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH="/usr/local/cargo/bin:${PATH}"
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path && \
+  chmod -R a+rX "$RUSTUP_HOME" "$CARGO_HOME"
 
-# copy files
+FROM base AS test
+
+# Copy files
 COPY . /tmp/russell
 WORKDIR /tmp/russell
 
-# run tests
+# Run tests
 ENV RUST_BACKTRACE=1
 RUN cargo test && cargo test --features open_blas,umfpack

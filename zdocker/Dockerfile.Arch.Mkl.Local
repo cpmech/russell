@@ -1,24 +1,29 @@
-FROM archlinux:base-devel
+FROM archlinux:base-devel AS base
+LABEL org.opencontainers.image.source="https://github.com/cpmech/russell"
 
 # Update keyring first to avoid GPG errors on a fresh Arch image,
-# then upgrade the system and install Rust (Intel MKL is installed below)
+# then upgrade the system and install Rust (Intel MKL is installed below).
+# Clean the pacman cache in the same RUN layer to keep the image small.
 RUN pacman -Sy --noconfirm archlinux-keyring && \
-    pacman -Syu --noconfirm rust
+    pacman -Syu --noconfirm rust && \
+    rm -rf /var/cache/pacman/pkg/*
 
-# Create a non-root user for building and testing
-RUN useradd -m user
+# Create a non-root user for building and testing and allow password-less sudo
+RUN useradd -m user && \
+    echo 'user ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
 
-# Give user password-less sudo so yay/makepkg can install AUR packages
-RUN echo 'user ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
+# Copy only the install/build scripts so edits to Rust source files do not
+# invalidate the multi-GB Intel MKL, MUMPS, and SuiteSparse layers
+COPY zscripts/arch-install-intel-toolkit.bash \
+     zscripts/arch-compile-mumps.bash \
+     zscripts/arch-compile-suitesparse.bash \
+     /tmp/russell-setup/zscripts/
+COPY zscripts/makefiles-mumps /tmp/russell-setup/zscripts/makefiles-mumps
 
-# Copy project files; --chown ensures the destination directory and all
-# files are owned by user, so cargo can write target/ during the build
-COPY --chown=user:user . /usr/local/src/russell/
-WORKDIR /usr/local/src/russell
-
-# Install the Intel oneAPI toolkit (MKL + compilers);
-# must run as root because pacman needs it
-RUN bash zscripts/arch-install-intel-toolkit.bash
+# Install the Intel oneAPI toolkit (MKL + compilers) and drop the ~2.1 GB
+# pacman download cache in the same RUN layer
+RUN bash /tmp/russell-setup/zscripts/arch-install-intel-toolkit.bash && \
+    rm -rf /var/cache/pacman/pkg/*
 
 # Install metis from Chaotic-AUR (pre-built AUR packages);
 # must run as root because pacman needs it
@@ -30,19 +35,30 @@ RUN bash -c "pacman-key --init && \
     echo >> /etc/pacman.conf && \
     echo '[chaotic-aur]' >> /etc/pacman.conf && \
     echo 'Include = /etc/pacman.d/chaotic-mirrorlist' >> /etc/pacman.conf && \
-    pacman -Sy --noconfirm metis"
+    pacman -Sy --noconfirm metis && \
+    rm -rf /var/cache/pacman/pkg/*"
 
 # Compile and install MUMPS with Intel MKL backend;
 # must run as root because pacman and ldconfig need it
-RUN bash zscripts/arch-compile-mumps.bash 1
+RUN bash /tmp/russell-setup/zscripts/arch-compile-mumps.bash 1 && \
+    rm -rf /var/cache/pacman/pkg/*
 
-# Compile and install SuiteSparse as well (with Intel MKL)
-RUN bash zscripts/arch-compile-suitesparse.bash 1
+# Compile and install SuiteSparse as well (with Intel MKL) and remove setup files
+RUN bash /tmp/russell-setup/zscripts/arch-compile-suitesparse.bash 1 && \
+    rm -rf /tmp/russell-setup /var/cache/pacman/pkg/*
+
+ENV RUSSELL_LOCAL_PREFIX=/usr/local
+
+FROM base AS test
+
+# Copy project files; --chown ensures the destination directory and all
+# files are owned by user, so cargo can write target/ during the build
+COPY --chown=user:user . /usr/local/src/russell/
+WORKDIR /usr/local/src/russell
 
 # Set the user
 USER user
 
 # MKL requires sourcing setvars.sh in the same shell as cargo test
 ENV RUST_BACKTRACE=1
-ENV RUSSELL_LOCAL_PREFIX=/usr/local
 RUN bash -c "source /opt/intel/oneapi/setvars.sh && cargo test --features intel_mkl,umfpack,mumps"

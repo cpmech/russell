@@ -1,5 +1,4 @@
 FROM archlinux:base-devel AS base
-LABEL org.opencontainers.image.source="https://github.com/cpmech/russell"
 
 # Update keyring first to avoid GPG errors on a fresh Arch image,
 # then upgrade the system and install Rust and OpenBLAS.

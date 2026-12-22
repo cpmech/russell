@@ -48,9 +48,8 @@ CMAKE_OPTIONS="${CMAKE_OPTIONS} -DSUITESPARSE_USE_CUDA=OFF"
 
 # download the source code
 cd /tmp
-if ! [ -d "SuiteSparse" ]; then
-    git clone https://github.com/DrTimothyAldenDavis/SuiteSparse.git
-fi
+rm -rf SuiteSparse
+git clone -q --depth 1 https://github.com/DrTimothyAldenDavis/SuiteSparse.git
 cd SuiteSparse
 
 # function to compile and copy results to local directories
@@ -83,3 +82,7 @@ sudo cp -av lib/* $LIBDIR/
 # update ldconfig
 echo "${LIBDIR}" | sudo tee /etc/ld.so.conf.d/umfpack.conf >/dev/null
 sudo ldconfig 2> >(grep -v 'is not an ELF file\|is not a symbolic link' >&2)
+
+# remove temporary build tree
+cd /tmp
+rm -rf SuiteSparse

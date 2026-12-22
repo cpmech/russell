@@ -1,25 +1,36 @@
-FROM rockylinux/rockylinux
+FROM rockylinux/rockylinux AS base
+LABEL org.opencontainers.image.source="https://github.com/cpmech/russell"
 
-# initialize
-RUN dnf update -y
-RUN dnf install epel-release -y
-RUN crb enable
-RUN dnf install cmake gcc make curl clang -y
+# Update system, enable EPEL/CRB, install build tools and math libraries,
+# and clean dnf caches in a single RUN layer
+RUN dnf update -y && \
+    dnf install -y epel-release && \
+    crb enable && \
+    dnf install -y \
+      cmake \
+      gcc \
+      make \
+      curl \
+      clang \
+      lapack-devel \
+      openblas-devel \
+      suitesparse-devel && \
+    dnf clean all && \
+    rm -rf /var/cache/dnf
 
-# dependencies
-RUN dnf install -y \
-  lapack-devel \
-  openblas-devel \
-  suitesparse-devel
+# Install Rust in a shared location readable by any non-root UID
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH="/usr/local/cargo/bin:${PATH}"
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path && \
+    chmod -R a+rX "$RUSTUP_HOME" "$CARGO_HOME"
 
-# install rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
-ENV PATH="/root/.cargo/bin:${PATH}"
+FROM base AS test
 
-# copy files
+# Copy files
 COPY . /tmp/russell
 WORKDIR /tmp/russell
 
-# run tests
+# Run tests
 ENV RUST_BACKTRACE=1
 RUN cargo test && cargo test --features umfpack

@@ -218,9 +218,22 @@ pub fn boxcar(x: f64, a: f64, b: f64) -> f64 {
 ///               1 + exp(-x)
 /// ```
 ///
-/// See: <https://mathworld.wolfram.com/SigmoidFunction.html>
+/// To avoid overflow for large negative `x`, the function is evaluated in the shifted form
+/// of Blanchard, Higham, and Higham (2021, Algorithm 4.1):
 ///
-/// See also: <https://en.wikipedia.org/wiki/Logistic_function>
+/// ```text
+///               ⎧ 1 / (1 + exp(-x))        if x ≥ 0
+/// logistic(x) = ⎨
+///               ⎩ exp(x) / (1 + exp(x))    if x < 0
+/// ```
+///
+/// # References
+///
+/// * Blanchard P, Higham DJ, and Higham NJ (2021) Accurately computing the log-sum-exp and
+///   softmax functions, *IMA Journal of Numerical Analysis*, 41(4):2311–2330,
+///   <https://doi.org/10.1093/imanum/draa038>
+/// * <https://mathworld.wolfram.com/SigmoidFunction.html>
+/// * <https://en.wikipedia.org/wiki/Logistic_function>
 ///
 /// # Examples
 ///
@@ -234,12 +247,31 @@ pub fn boxcar(x: f64, a: f64, b: f64) -> f64 {
 /// ```
 #[inline]
 pub fn logistic(x: f64) -> f64 {
-    1.0 / (1.0 + f64::exp(-x))
+    if x >= 0.0 {
+        1.0 / (1.0 + (-x).exp())
+    } else {
+        let e = x.exp();
+        e / (1.0 + e)
+    }
 }
 
 /// Returns the first derivative of the standard logistic function
 ///
-/// Reference: <https://en.wikipedia.org/wiki/Logistic_function>
+/// ```text
+/// d logistic(x)                                    exp(-|x|)
+/// ————————————— = logistic(x)·(1 - logistic(x)) = ————————————————
+///      dx                                         (1 + exp(-|x|))²
+/// ```
+///
+/// Using the symmetric shifted form avoids exponential overflow for large `|x|` and
+/// avoids catastrophic cancellation in `1 - logistic(x)` for large positive `x`.
+///
+/// # References
+///
+/// * Blanchard P, Higham DJ, and Higham NJ (2021) Accurately computing the log-sum-exp and
+///   softmax functions, *IMA Journal of Numerical Analysis*, 41(4):2311–2330,
+///   <https://doi.org/10.1093/imanum/draa038>
+/// * <https://en.wikipedia.org/wiki/Logistic_function>
 ///
 /// # Examples
 ///
@@ -254,23 +286,37 @@ pub fn logistic(x: f64) -> f64 {
 /// ```
 #[inline]
 pub fn logistic_deriv1(x: f64) -> f64 {
-    let f = logistic(x);
-    f * (1.0 - f)
+    let e = (-x.abs()).exp();
+    let d = 1.0 + e;
+    e / (d * d)
 }
 
-/// Evaluates the smooth ramp function
+/// Evaluates the smooth ramp (softplus) function
 ///
 /// ```text
-///                  ⎧ 0   if -β·x > 500
-///                  │
-/// smooth_ramp(x) = ⎨     log(1 + exp(-β·x))
-///                  │ x + ——————————————————  otherwise
-///                  ⎩            β
+///                  ln(1 + exp(β·x))
+/// smooth_ramp(x) = ————————————————
+///                         β
 /// with β > 0
 /// ```
 ///
-/// This function was used in the following paper:
+/// Recognizing that `smooth_ramp(x; β) = log_sum_exp([0, β·x]) / β`, this function uses
+/// the overflow-safe shifted `ln_1p` form of Blanchard, Higham, and Higham (2021, Algorithm 4.1)
+/// to avoid exponential overflow and preserve accuracy when `exp(-|β·x|)` is small:
 ///
+/// ```text
+///                  ⎧ x + ln1p(exp(-β·x)) / β   if β·x ≥ 0
+/// smooth_ramp(x) = ⎨
+///                  ⎩ ln1p(exp(β·x)) / β        if β·x < 0
+/// ```
+///
+/// See also [crate::math::log_sum_exp()].
+///
+/// # References
+///
+/// * Blanchard P, Higham DJ, and Higham NJ (2021) Accurately computing the log-sum-exp and
+///   softmax functions, *IMA Journal of Numerical Analysis*, 41(4):2311–2330,
+///   <https://doi.org/10.1093/imanum/draa038>
 /// * Pedroso DM, Zhang Y, and Ehlers W (2017) Solution of liquid-gas-solid coupled equations
 ///   for porous media considering dynamics and hysteretic retention behavior,
 ///   [Journal of Engineering Mechanics](https://ascelibrary.org/doi/10.1061/%28ASCE%29EM.1943-7889.0001208)
@@ -288,15 +334,24 @@ pub fn logistic_deriv1(x: f64) -> f64 {
 /// ```
 #[inline]
 pub fn smooth_ramp(x: f64, beta: f64) -> f64 {
-    if -beta * x > 500.0 {
-        return 0.0;
+    let bx = beta * x;
+    if bx >= 0.0 {
+        x + (-bx).exp().ln_1p() / beta
+    } else {
+        bx.exp().ln_1p() / beta
     }
-    x + f64::ln(1.0 + f64::exp(-beta * x)) / beta
 }
 
 /// Returns the first derivative of smooth_ramp
 ///
-/// See [smooth_ramp()] for further information.
+/// ```text
+/// d smooth_ramp(x)                   ⎧ 1 / (1 + exp(-β·x))           if β·x ≥ 0
+/// ———————————————— = logistic(β·x) = ⎨
+///        dx                          ⎩ exp(β·x) / (1 + exp(β·x))     if β·x < 0
+/// ```
+///
+/// Uses the overflow-safe shifted softmax form of Blanchard, Higham, and Higham (2021, Algorithm 4.1).
+/// See [smooth_ramp()] and [logistic()] for further information.
 ///
 /// # Examples
 ///
@@ -311,15 +366,26 @@ pub fn smooth_ramp(x: f64, beta: f64) -> f64 {
 /// ```
 #[inline]
 pub fn smooth_ramp_deriv1(x: f64, beta: f64) -> f64 {
-    if -beta * x > 500.0 {
-        return 0.0;
+    let bx = beta * x;
+    if bx >= 0.0 {
+        1.0 / (1.0 + (-bx).exp())
+    } else {
+        let e = bx.exp();
+        e / (1.0 + e)
     }
-    1.0 / (1.0 + f64::exp(-beta * x))
 }
 
 /// Returns the second derivative of smooth_ramp
 ///
-/// See [smooth_ramp()] for further information.
+/// ```text
+/// d² smooth_ramp(x)       β · exp(-|β·x|)
+/// ————————————————— = ——————————————————————
+///        dx²           (1 + exp(-|β·x|))²
+/// ```
+///
+/// Uses the symmetric overflow-safe form derived from the shifted softmax of
+/// Blanchard, Higham, and Higham (2021, Algorithm 4.1).
+/// See [smooth_ramp()] and [logistic_deriv1()] for further information.
 ///
 /// # Examples
 ///
@@ -334,10 +400,9 @@ pub fn smooth_ramp_deriv1(x: f64, beta: f64) -> f64 {
 /// ```
 #[inline]
 pub fn smooth_ramp_deriv2(x: f64, beta: f64) -> f64 {
-    if beta * x > 500.0 {
-        return 0.0;
-    }
-    beta * f64::exp(beta * x) / f64::powf(f64::exp(beta * x) + 1.0, 2.0)
+    let e = (-(beta * x).abs()).exp();
+    let d = 1.0 + e;
+    beta * e / (d * d)
 }
 
 /// Evaluates the superquadric function involving sin(x)
@@ -517,29 +582,117 @@ mod tests {
             approx_eq(l, 0.5 + 0.5 * f64::tanh(x / 2.0), 1e-14);
             deriv1_approx_eq(d, x, args, 1e-10, f);
         }
+
+        // Exact value at zero
+        assert_eq!(logistic(0.0), 0.5);
+        assert_eq!(logistic_deriv1(0.0), 0.25);
+
+        // Tail accuracy and exact symmetry at x = ±40 (where 1 - logistic(40) would cancel to 0)
+        let ref_l_neg40 = 4.248_354_255_291_589e-18;
+        let ref_d_40 = 4.248_354_255_291_589e-18;
+        assert!((logistic(-40.0) - ref_l_neg40).abs() / ref_l_neg40 < 1e-14);
+        assert_eq!(logistic_deriv1(40.0), logistic_deriv1(-40.0));
+        assert!((logistic_deriv1(40.0) - ref_d_40).abs() / ref_d_40 < 1e-14);
+
+        // Extreme positive and negative arguments: finite, NaN-free, exact asymptotic limits
+        for &mag in &[1000.0, 1e6, 1e12] {
+            let lp = logistic(mag);
+            let ln = logistic(-mag);
+            let dp = logistic_deriv1(mag);
+            let dn = logistic_deriv1(-mag);
+            assert!(lp.is_finite() && ln.is_finite() && dp.is_finite() && dn.is_finite());
+            assert_eq!(lp, 1.0);
+            assert_eq!(ln, 0.0);
+            assert_eq!(dp, 0.0);
+            assert_eq!(dn, 0.0);
+        }
+
+        // Non-finite special cases
+        assert_eq!(logistic(f64::INFINITY), 1.0);
+        assert_eq!(logistic(f64::NEG_INFINITY), 0.0);
+        assert!(logistic(f64::NAN).is_nan());
+        assert_eq!(logistic_deriv1(f64::INFINITY), 0.0);
+        assert_eq!(logistic_deriv1(f64::NEG_INFINITY), 0.0);
+        assert!(logistic_deriv1(f64::NAN).is_nan());
     }
 
     #[test]
     fn smooth_ramp_and_deriv_work() {
-        assert_eq!(smooth_ramp(-1.0, 500.1), 0.0);
-        assert_eq!(smooth_ramp(-1.0, 499.9), 0.0);
-        assert_eq!(smooth_ramp_deriv1(-1.0, 500.1), 0.0);
-        approx_eq(smooth_ramp_deriv1(-1.0, 499.99), 0.0, 1e-15);
-        assert_eq!(smooth_ramp_deriv2(1.0, 500.1), 0.0);
-        approx_eq(smooth_ramp_deriv2(1.0, 499.99), 0.0, 1e-15);
-        let beta = 2.0;
+        // Values at x = 0
+        for &beta in &[0.5, 2.0, 10.0] {
+            approx_eq(smooth_ramp(0.0, beta), std::f64::consts::LN_2 / beta, 1e-15);
+            assert_eq!(smooth_ramp_deriv1(0.0, beta), 0.5);
+            assert_eq!(smooth_ramp_deriv2(0.0, beta), 0.25 * beta);
+        }
+
+        // Small s = exp(-|beta * x|) accuracy where 1 + s rounds to 1 without ln_1p
+        // Reference from 300-digit mpmath and 20-digit WolframScript:
+        //   smooth_ramp(-4, 10)       = 4.2483542552915889863e-19
+        //   smooth_ramp_deriv1(-4, 10)= 4.2483542552915889773e-18
+        //   smooth_ramp_deriv2(±4, 10)= 4.2483542552915889592e-17
+        let ref_r = 4.248_354_255_291_589e-19;
+        let ref_d1 = 4.248_354_255_291_589e-18;
+        let ref_d2 = 4.248_354_255_291_589e-17;
+        assert!((smooth_ramp(-4.0, 10.0) - ref_r).abs() / ref_r < 1e-14);
+        assert!((smooth_ramp_deriv1(-4.0, 10.0) - ref_d1).abs() / ref_d1 < 1e-14);
+        assert!((smooth_ramp_deriv2(-4.0, 10.0) - ref_d2).abs() / ref_d2 < 1e-14);
+        assert_eq!(smooth_ramp_deriv2(4.0, 10.0), smooth_ramp_deriv2(-4.0, 10.0));
+        approx_eq(smooth_ramp(4.0, 10.0), 4.0, 1e-15);
+        approx_eq(smooth_ramp_deriv1(4.0, 10.0), 1.0, 1e-15);
+
+        // No hard cutoff at |beta * x| = 500: accurate sub-1e-200 tail preserved
+        let ref_r_500 = 1.289_058_852_324_645_6e-220;
+        let ref_d1_500 = 6.446_583_320_475_553e-218;
+        let ref_d2_500 = 3.223_936_318_569_824e-215;
+        assert!((smooth_ramp(-1.0, 500.1) - ref_r_500).abs() / ref_r_500 < 1e-13);
+        assert!((smooth_ramp_deriv1(-1.0, 500.1) - ref_d1_500).abs() / ref_d1_500 < 1e-13);
+        assert!((smooth_ramp_deriv2(1.0, 500.1) - ref_d2_500).abs() / ref_d2_500 < 1e-13);
+        assert_eq!(smooth_ramp_deriv2(-1.0, 500.1), smooth_ramp_deriv2(1.0, 500.1));
+
+        // Extreme positive and negative arguments: finite, NaN-free, exact asymptotic limits
+        for &beta in &[1.0, 10.0, 100.0] {
+            for &mag in &[1000.0, 1e6, 1e12] {
+                let rp = smooth_ramp(mag, beta);
+                let rn = smooth_ramp(-mag, beta);
+                let d1p = smooth_ramp_deriv1(mag, beta);
+                let d1n = smooth_ramp_deriv1(-mag, beta);
+                let d2p = smooth_ramp_deriv2(mag, beta);
+                let d2n = smooth_ramp_deriv2(-mag, beta);
+                assert!(rp.is_finite() && rn.is_finite());
+                assert!(d1p.is_finite() && d1n.is_finite());
+                assert!(d2p.is_finite() && d2n.is_finite());
+                assert_eq!(rp, mag);
+                assert_eq!(rn, 0.0);
+                assert_eq!(d1p, 1.0);
+                assert_eq!(d1n, 0.0);
+                assert_eq!(d2p, 0.0);
+                assert_eq!(d2n, 0.0);
+            }
+        }
+
+        // Even when beta * x overflows f64, shifted formulas remain finite and exact
+        assert_eq!(smooth_ramp(1e308, 10.0), 1e308);
+        assert_eq!(smooth_ramp(-1e308, 10.0), 0.0);
+        assert_eq!(smooth_ramp_deriv1(1e308, 10.0), 1.0);
+        assert_eq!(smooth_ramp_deriv1(-1e308, 10.0), 0.0);
+        assert_eq!(smooth_ramp_deriv2(1e308, 10.0), 0.0);
+        assert_eq!(smooth_ramp_deriv2(-1e308, 10.0), 0.0);
+
+        // Finite-difference derivative checks across multiple beta values
         struct Arguments {
             beta: f64,
         }
-        let args = &mut Arguments { beta };
         let f = |x: f64, args: &mut Arguments| Ok(smooth_ramp(x, args.beta));
         let g = |x: f64, args: &mut Arguments| Ok(smooth_ramp_deriv1(x, args.beta));
         let xx = [-2.0, -1.6, -1.2, -0.8, -0.4, 0.0, 0.4, 0.8, 1.2, 1.6, 2.0];
-        for x in xx {
-            let d = smooth_ramp_deriv1(x, beta);
-            let d2 = smooth_ramp_deriv2(x, beta);
-            deriv1_approx_eq(d, x, args, 1e-9, f);
-            deriv1_approx_eq(d2, x, args, 1e-9, g);
+        for &beta in &[0.5, 2.0, 10.0] {
+            let args = &mut Arguments { beta };
+            for &x in &xx {
+                let d = smooth_ramp_deriv1(x, beta);
+                let d2 = smooth_ramp_deriv2(x, beta);
+                deriv1_approx_eq(d, x, args, 1e-8, f);
+                deriv1_approx_eq(d2, x, args, 1e-7, g);
+            }
         }
     }
 

@@ -17,6 +17,7 @@ mod functions;
 mod gamma;
 mod legendre;
 mod ln_gamma;
+mod log_sum_exp;
 mod modulo;
 
 pub use bessel_0::*;
@@ -36,4 +37,5 @@ pub use functions::*;
 pub use gamma::*;
 pub use legendre::*;
 pub use ln_gamma::*;
+pub use log_sum_exp::*;
 pub use modulo::*;

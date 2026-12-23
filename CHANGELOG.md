@@ -5,12 +5,35 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.2.0] - 2026-12-23
+
+All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `russell_stat`,
+`russell_pde`, `russell_ode`, and `russell_nonlin`) unified at `6.2.0`.
 
 ### Added
 
-- `russell_ode`: added the Gragg-Bulirsch-Stoer (GBS) extrapolation method (`Method::Gbs`, `Params::gbs` with `ParamsGbs::k_max`) for non-stiff ODE systems, with adaptive order and adaptive step size. Added the `arenstorf_gbs` example and documentation.
-- `russell_ode`: added high-order dense output support for `Method::Gbs` using the ODEX/HNW continuous extension, including uniform and arbitrary output stations, callbacks, recording, and file writing through `Output`. Updated the `arenstorf_gbs` example to demonstrate dense output.
+- `russell_lab`: added overflow-safe shifted `log_sum_exp`, `softmax`, and `log_sum_exp_and_softmax`
+  functions in `math` (`#290`), following Blanchard, Higham, and Higham (2021).
+- `russell_lab`: added `beta`-scaled `modified_log_sum_exp`, `modified_softmax`, and
+  `modified_log_sum_exp_and_softmax` functions in `math` (`#291`), citing Blanchard, Higham, and
+  Higham (2021), Boyd and Vandenberghe (2004), Nesterov (2005), and Suryasentana and Houlsby (2022).
+- `russell_ode`: added the Gragg-Bulirsch-Stoer (GBS) extrapolation method (`Method::Gbs`,
+  `Params::gbs` with `ParamsGbs::k_max`) for non-stiff ODE systems, with adaptive order, adaptive
+  step size, and high-order dense output using the ODEX/HNW continuous extension, plus the
+  `arenstorf_gbs` example (`#287`, `#289`).
+
+### Fixed
+
+- `russell_lab`: switched `math::logistic`, `math::logistic_deriv1`, `math::smooth_ramp`,
+  `math::smooth_ramp_deriv1`, and `math::smooth_ramp_deriv2` to overflow-safe shifted formulas
+  (`ln_1p` / reciprocal exponentials) so large positive or negative `beta * x` arguments no longer
+  overflow to `inf` or `NaN` (`#290`).
+
+### Changed
+
+- CI & build scripts: eliminated post-test Docker layer export stalls (`--output type=cacheonly`),
+  cleaned and reordered Dockerfiles with `.dockerignore`, and switched Arch, Debian, and macOS
+  MUMPS scripts to parallel shared-only builds (`#292`, `#293`).
 
 ## [6.1.1] - 2026-12-14
 

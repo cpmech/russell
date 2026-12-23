@@ -225,12 +225,13 @@ impl<'a, A> Extrapolation<'a, A> {
         args: &mut A,
     ) -> Result<(), StrError> {
         let h = h_total / (n as f64);
+        let store_dense = self.dense_enabled && k % 2 == 0;
 
         // z0 = y; z1 = z0 + h f(x, z0)
         vec_copy(&mut self.z_prev, y).unwrap();
         vec_copy(&mut self.z_curr, y).unwrap();
         vec_update(&mut self.z_curr, h, &self.f0).unwrap();
-        if self.dense_enabled {
+        if store_dense {
             vec_copy(&mut self.dense_f[k][0], &self.f0).unwrap();
         }
 
@@ -239,7 +240,7 @@ impl<'a, A> Extrapolation<'a, A> {
             let xm = x + (m as f64) * h;
             work.stats.n_function += 1;
             (self.system.function)(&mut self.zf, xm, &self.z_curr, args)?;
-            if self.dense_enabled {
+            if store_dense {
                 vec_copy(&mut self.dense_f[k][m], &self.zf).unwrap();
                 if m == n / 2 {
                     vec_copy(&mut self.dense_mid[k], &self.z_curr).unwrap();
@@ -254,7 +255,7 @@ impl<'a, A> Extrapolation<'a, A> {
         // final extrapolation with the Gragg smoothing step
         work.stats.n_function += 1;
         (self.system.function)(&mut self.zf, x + h_total, &self.z_curr, args)?;
-        if self.dense_enabled {
+        if store_dense {
             vec_copy(&mut self.dense_f[k][n], &self.zf).unwrap();
         }
         vec_add(&mut self.row_cur[0], 0.5, &self.z_curr, 0.5, &self.z_prev).unwrap();
@@ -964,6 +965,39 @@ mod tests {
                 idx
             );
         }
+    }
+
+    #[test]
+    fn dense_midpoint_only_collects_even_columns() {
+        let system = System::new(1, |f: &mut Vector, _x: f64, _y: &Vector, _: &mut u8| {
+            f[0] = 1.0;
+            Ok(())
+        });
+        let mut params = Params::new(Method::Gbs);
+        params.set_tolerances(1.0e-10, 1.0e-10, None).unwrap();
+        let mut solver = Extrapolation::new(params, system).unwrap();
+        solver.enable_dense_output().unwrap();
+        let mut y = Vector::from(&[0.0]);
+        let mut x = 0.0;
+        let h = 0.1;
+        let mut work = crate::Workspace::new(Method::Gbs);
+        work.reset(h, 1.0e-4);
+        solver.step(&mut work, x, &y, h, &mut 0).unwrap();
+        solver.accept(&mut work, &mut x, &mut y, h, &mut 0).unwrap();
+        assert!(solver.dense_valid);
+        assert!(solver.k_last >= 1);
+
+        // Odd columns are computed by step() but must not be copied into dense buffers
+        assert!(solver.dense_f[1].iter().all(|v| v.as_data().iter().all(|&x| x == 0.0)));
+        assert!(solver.dense_mid[1].as_data().iter().all(|&x| x == 0.0));
+
+        // Even columns (including the dense-only extra column) must be populated
+        let extra_col = 2 * dense_last_index(solver.selected_k);
+        assert_eq!(extra_col % 2, 0);
+        assert!(solver.dense_f[0].iter().any(|v| v.as_data().iter().any(|&x| x != 0.0)));
+        assert!(solver.dense_f[extra_col].iter().any(|v| v.as_data().iter().any(|&x| x != 0.0)));
+        assert!(solver.dense_mid[0].as_data().iter().any(|&x| x != 0.0));
+        assert!(solver.dense_mid[extra_col].as_data().iter().any(|&x| x != 0.0));
     }
 
     #[test]

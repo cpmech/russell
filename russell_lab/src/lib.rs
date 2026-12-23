@@ -22,6 +22,7 @@
 //! * [algo] -- Structs and algorithms that roughly depend on the other modules
 //! * [base] -- "Base" functionality to help other modules
 //! * [check] -- Functions to assist in unit and integration testing
+//! * [inline] (*not re-exported*) -- Zero-allocation, `#[inline]` scalar, vector, 2×2, and 3×3 matrix primitives
 //! * [math] (*not re-exported*) -- Mathematical "special" functions and constants
 //! * [matrix] -- Matrix struct and associated functions
 //! * [matvec] -- Functions operating on matrices and vectors
@@ -193,6 +194,7 @@ pub use num_complex::ComplexFloat;
 pub mod algo;
 pub mod base;
 pub mod check;
+pub mod inline;
 mod internal;
 pub mod math;
 pub mod matrix;

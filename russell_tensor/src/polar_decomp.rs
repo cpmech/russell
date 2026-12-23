@@ -1,8 +1,9 @@
 use crate::polar_brannon::polar_rotation_brannon;
 use crate::polar_classic::{polar_decomp_eigen, polar_decomp_svd};
-use crate::polar_higham::polar_quaternion_higham;
+use crate::polar_higham::{polar_quaternion_higham, polar_quaternion_raw};
 use crate::{Tensor2, t2_gen_dot_gen_tra_chop, t2_gen_tra_dot_gen_chop};
 use russell_lab::StrError;
+use russell_lab::inline::mat3_det;
 
 /// Specifies the polar decomposition algorithm
 ///
@@ -125,6 +126,50 @@ pub fn polar_decomp_mx(
     }
 
     Ok(nit)
+}
+
+/// Computes the proper orthogonal polar rotation `R ∈ SO(3)` of a 3×3 deformation gradient `F`
+///
+/// Uses the direct quaternion-based Higham & Noferini (2016) algorithm directly on the 3×3 stack
+/// array with zero heap allocation and without forming `Fᵀ F` (avoiding condition-number squaring).
+///
+/// # Input
+///
+/// * `fm` -- 3×3 deformation gradient `F` with finite positive determinant `det(F) > 1e-12`
+///
+/// # Errors
+///
+/// Returns an error if `det(F)` is non-finite or `det(F) <= 1e-12`.
+///
+/// # Examples
+///
+/// ```
+/// use russell_lab::approx_eq;
+/// use russell_lab::inline::{mat3_det, mat3_exp_skew, mat3_mul, mat3_mul_at};
+/// use russell_tensor::{polar_rotation_3d, StrError};
+///
+/// fn main() -> Result<(), StrError> {
+///     let r_exact = mat3_exp_skew(&[[0.0, -0.5, 0.3], [0.5, 0.0, -0.2], [-0.3, 0.2, 0.0]], 1.0);
+///     let u_exact = [[1.4, 0.2, -0.1], [0.2, 0.9, 0.15], [-0.1, 0.15, 1.2]];
+///     let f = mat3_mul(&r_exact, &u_exact);
+///     let r = polar_rotation_3d(&f)?;
+///     approx_eq(mat3_det(&r), 1.0, 1e-14);
+///     let rtr = mat3_mul_at(&r, &r);
+///     for i in 0..3 {
+///         for j in 0..3 {
+///             approx_eq(r[i][j], r_exact[i][j], 1e-13);
+///             approx_eq(rtr[i][j], if i == j { 1.0 } else { 0.0 }, 1e-14);
+///         }
+///     }
+///     Ok(())
+/// }
+/// ```
+pub fn polar_rotation_3d(fm: &[[f64; 3]; 3]) -> Result<[[f64; 3]; 3], StrError> {
+    let det = mat3_det(fm);
+    if !det.is_finite() || det <= 1.0e-12 {
+        return Err("deformation gradient must have finite positive determinant (det > 1e-12)");
+    }
+    Ok(polar_quaternion_raw(fm).0)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -331,5 +376,54 @@ mod tests {
             let mut uu = Tensor2::<6>::new();
             assert!(polar_decomp_mx(&mut rr, &mut uu, None, algo, &zero).is_err());
         }
+    }
+
+    #[test]
+    fn polar_rotation_3d_matches_polar_decomp_and_handles_ill_conditioned_and_errors() {
+        use super::polar_rotation_3d;
+        use russell_lab::approx_eq;
+        use russell_lab::inline::{mat3_det, mat3_exp_skew, mat3_mul, mat3_mul_at};
+
+        // 1. Parity with polar_decomp on McGinty example03 and Higham case52(1.0)
+        for ff in [ReferencePolarDecomp::example03(), ReferencePolarDecomp::case52(1.0)] {
+            let fm = ff.as_std_matrix_array();
+            let r_fast = polar_rotation_3d(&fm).unwrap();
+            let mut rr = Tensor2::<9>::new();
+            let mut uu = Tensor2::<6>::new();
+            polar_decomp(&mut rr, &mut uu, None, &ff).unwrap();
+            let r_ref = rr.as_std_matrix_array();
+            approx_eq(mat3_det(&r_fast), 1.0, 1e-14);
+            for i in 0..3 {
+                for j in 0..3 {
+                    approx_eq(r_fast[i][j], r_ref[i][j], 1e-14);
+                }
+            }
+        }
+
+        // 2. Coalescent stretches (isotropic U = 2I, 2-fold U = diag(2, 2, 0.5)) and kappa = 1e8
+        let q = mat3_exp_skew(&[[0.0, -0.6, 0.4], [0.6, 0.0, -0.3], [-0.4, 0.3, 0.0]], 1.0);
+        for u in [
+            [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 2.0]],
+            [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 0.5]],
+            [[1.0e4, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0e-4]],
+        ] {
+            let f = mat3_mul(&q, &u);
+            let r = polar_rotation_3d(&f).unwrap();
+            approx_eq(mat3_det(&r), 1.0, 1e-13);
+            let rtr = mat3_mul_at(&r, &r);
+            for i in 0..3 {
+                for j in 0..3 {
+                    approx_eq(rtr[i][j], if i == j { 1.0 } else { 0.0 }, 1e-13);
+                    approx_eq(r[i][j], q[i][j], 1e-11);
+                }
+            }
+        }
+
+        // 3. Error cases: zero, negative det (reflection), tiny det <= 1e-12, NaN, Inf
+        assert!(polar_rotation_3d(&[[0.0; 3]; 3]).is_err());
+        assert!(polar_rotation_3d(&[[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]).is_err());
+        assert!(polar_rotation_3d(&[[1e-5, 0.0, 0.0], [0.0, 1e-5, 0.0], [0.0, 0.0, 1e-5]]).is_err());
+        assert!(polar_rotation_3d(&[[1.0, f64::NAN, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]).is_err());
+        assert!(polar_rotation_3d(&[[1.0, f64::INFINITY, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]).is_err());
     }
 }

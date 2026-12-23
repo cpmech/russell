@@ -42,7 +42,7 @@ pub(crate) fn polar_quaternion_higham(q: &mut Tensor2<9>, h: &mut Tensor2<6>, a:
 /// Port of `polar_quaternion.m` (Higham & Noferini, 2016).
 ///
 /// Works on raw 3×3 arrays; returns `(Q, H)` with `A = Q · H`.
-fn polar_quaternion_raw(aa_in: &[[f64; 3]; 3]) -> ([[f64; 3]; 3], [[f64; 3]; 3]) {
+pub(crate) fn polar_quaternion_raw(aa_in: &[[f64; 3]; 3]) -> ([[f64; 3]; 3], [[f64; 3]; 3]) {
     // Frobenius norm and scaling to unit norm
     let mut n = 0.0;
     for i in 0..3 {

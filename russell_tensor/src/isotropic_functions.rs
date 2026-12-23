@@ -257,6 +257,58 @@ pub fn t2_exp<const N: usize>(res: &mut Tensor2<N>, aa: &Tensor2<N>) -> Result<(
     isotropic_fn_t2(res, aa, f64::exp)
 }
 
+/// Computes the scaled tensor exponential `exp(α A)` of a symmetric second-order tensor
+///
+/// Evaluates the spectral decomposition of `A` once and reconstructs:
+///
+/// ```text
+///            2
+/// exp(α A) = Σ  exp(α λₐ) Pₐ
+///           a=0
+/// ```
+///
+/// # Output
+///
+/// * `res` -- symmetric second-order tensor receiving `exp(α A)` (overwritten)
+///
+/// # Input
+///
+/// * `alpha` -- finite scalar multiplier `α` (e.g. `2.0` for `b = exp(2 ε)` in Hencky elasticity)
+/// * `aa` -- symmetric second-order tensor (`N = 4` or `N = 6`)
+///
+/// # Errors
+///
+/// Returns an error if `N` is not `4` or `6`, if `alpha` or `aa` contains non-finite values,
+/// or if the eigensolver fails to converge.
+///
+/// # Examples
+///
+/// ```
+/// use russell_tensor::{t2_approx_eq, t2_exp_scaled, t2_ln, StrError, Tensor2};
+///
+/// fn main() -> Result<(), StrError> {
+///     let eps = Tensor2::<6>::from_std_matrix(&[
+///         [0.2, 0.1, -0.05],
+///         [0.1, -0.15, 0.08],
+///         [-0.05, 0.08, 0.1],
+///     ])?;
+///     let mut bb = Tensor2::<6>::new();
+///     let mut ln_bb = Tensor2::<6>::new();
+///     t2_exp_scaled(&mut bb, 2.0, &eps)?;
+///     t2_ln(&mut ln_bb, &bb)?;
+///     let mut two_eps = Tensor2::<6>::new();
+///     two_eps.set_tensor(2.0, &eps);
+///     t2_approx_eq(&ln_bb, &two_eps, 1e-14);
+///     Ok(())
+/// }
+/// ```
+pub fn t2_exp_scaled<const N: usize>(res: &mut Tensor2<N>, alpha: f64, aa: &Tensor2<N>) -> Result<(), StrError> {
+    if !alpha.is_finite() {
+        return Err("alpha must be finite");
+    }
+    isotropic_fn_t2(res, aa, |x| (alpha * x).exp())
+}
+
 /// Computes the tensor exponential `exp(A)` and its exact fourth-order Fréchet derivative
 ///
 /// Evaluates `exp(A)` into `res` and assembles `α ∂exp(A)/∂A` into `dd` using a
@@ -713,7 +765,8 @@ pub fn deriv_t2_pow<const N: usize>(
 #[cfg(test)]
 mod tests {
     use super::{
-        dd_exp, dd_ln, deriv_isotropic_fn_t2, deriv_t2_exp, deriv_t2_ln, deriv_t2_pow, deriv_t2_sqrt, isotropic_fn_t2, t2_exp, t2_ln, t2_pow, t2_sqrt,
+        dd_exp, dd_ln, deriv_isotropic_fn_t2, deriv_t2_exp, deriv_t2_ln, deriv_t2_pow, deriv_t2_sqrt, isotropic_fn_t2, t2_exp, t2_exp_scaled, t2_ln,
+        t2_pow, t2_sqrt,
     };
     use crate::testing::similarity_transform;
     use crate::{
@@ -1223,6 +1276,7 @@ mod tests {
                 Err("alpha must be finite")
             );
             assert_eq!(deriv_t2_exp(&mut res6, &mut dd6, SET, bad_alpha, &eye6), Err("alpha must be finite"));
+            assert_eq!(t2_exp_scaled(&mut res6, bad_alpha, &eye6), Err("alpha must be finite"));
             assert_eq!(deriv_t2_ln(&mut res6, &mut dd6, SET, bad_alpha, &eye6), Err("alpha must be finite"));
             assert_eq!(deriv_t2_sqrt(&mut res6, &mut dd6, SET, bad_alpha, &eye6), Err("alpha must be finite"));
             assert_eq!(deriv_t2_pow(&mut res6, &mut dd6, SET, bad_alpha, &eye6, 0.5), Err("alpha must be finite"));
@@ -1255,5 +1309,37 @@ mod tests {
         deriv_t2_ln(&mut res6, &mut dd6, SET, 1.0, &large).unwrap();
         let exact_shear = 1.2_f64.ln() / 0.2e308;
         assert!((dd6.get(3, 3) - exact_shear).abs() <= 1e-13 * exact_shear);
+    }
+
+    #[test]
+    fn t2_exp_scaled_matches_t2_exp_across_regimes() {
+        // Distinct, 2-fold coalescent, and 3-fold isotropic spectra for N = 6 and N = 4
+        let cases_6 = [
+            [[0.3, 0.2, -0.1], [0.2, -0.4, 0.15], [-0.1, 0.15, 0.5]],
+            [[0.5, 0.0, 0.0], [0.0, 0.5, 0.0], [0.0, 0.0, -0.2]],
+            [[-0.3, 0.0, 0.0], [0.0, -0.3, 0.0], [0.0, 0.0, -0.3]],
+        ];
+        for m in &cases_6 {
+            let aa = Tensor2::<6>::from_std_matrix(m).unwrap();
+            for &alpha in &[-1.5, 0.0, 1.0, 2.0] {
+                let mut res = Tensor2::<6>::new();
+                t2_exp_scaled(&mut res, alpha, &aa).unwrap();
+
+                let mut scaled = Tensor2::<6>::new();
+                scaled.set_tensor(alpha, &aa);
+                let mut expected = Tensor2::<6>::new();
+                t2_exp(&mut expected, &scaled).unwrap();
+                t2_approx_eq(&res, &expected, 1e-13);
+            }
+        }
+
+        let aa4 = Tensor2::<4>::from_std_matrix(&[[0.25, -0.1, 0.0], [-0.1, 0.4, 0.0], [0.0, 0.0, -0.3]]).unwrap();
+        let mut res4 = Tensor2::<4>::new();
+        t2_exp_scaled(&mut res4, 2.0, &aa4).unwrap();
+        let mut scaled4 = Tensor2::<4>::new();
+        scaled4.set_tensor(2.0, &aa4);
+        let mut exp4 = Tensor2::<4>::new();
+        t2_exp(&mut exp4, &scaled4).unwrap();
+        t2_approx_eq(&res4, &exp4, 1e-13);
     }
 }

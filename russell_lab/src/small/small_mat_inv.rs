@@ -77,7 +77,7 @@ where
     // Analytical solution for a 1×1 matrix
     if n == 1 {
         let det = a[0][0];
-        if det.abs() <= zero_determinant {
+        if !det.is_finite() || det.abs() <= zero_determinant {
             return Err("matrix is singular");
         }
         ai[0][0] = T::one() / det;
@@ -87,7 +87,7 @@ where
     // Analytical solution for a 2×2 matrix
     if n == 2 {
         let det = a[0][0] * a[1][1] - a[0][1] * a[1][0];
-        if det.abs() <= zero_determinant {
+        if !det.is_finite() || det.abs() <= zero_determinant {
             return Err("matrix is singular");
         }
         ai[0][0] = a[1][1] / det;
@@ -101,7 +101,7 @@ where
     if n == 3 {
         let det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
             + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
-        if det.abs() <= zero_determinant {
+        if !det.is_finite() || det.abs() <= zero_determinant {
             return Err("matrix is singular");
         }
         ai[0][0] = (a[1][1] * a[2][2] - a[1][2] * a[2][1]) / det;
@@ -144,7 +144,7 @@ where
         }
 
         // Check for singularity
-        if max_value <= zero_determinant {
+        if !max_value.is_finite() || max_value <= zero_determinant {
             return Err("matrix is singular");
         }
 
@@ -526,6 +526,41 @@ mod tests {
                 }
             }
         };
+    }
+
+    #[test]
+    fn inverse_fails_on_non_finite() {
+        let mut ai1 = [[0.0; 1]; 1];
+        assert_eq!(small_mat_inv(&mut ai1, &[[f64::NAN]], 1).err(), Some("matrix is singular"));
+        assert_eq!(small_mat_inv(&mut ai1, &[[f64::INFINITY]], 1).err(), Some("matrix is singular"));
+
+        let mut ai2 = [[0.0; 2]; 2];
+        assert_eq!(
+            small_mat_inv(&mut ai2, &[[f64::NAN, 0.0], [0.0, 1.0]], 2).err(),
+            Some("matrix is singular")
+        );
+        assert_eq!(
+            small_mat_inv(&mut ai2, &[[f64::INFINITY, 0.0], [0.0, 1.0]], 2).err(),
+            Some("matrix is singular")
+        );
+
+        let mut ai3 = [[0.0; 3]; 3];
+        assert_eq!(
+            small_mat_inv(&mut ai3, &[[f64::NAN, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], 3).err(),
+            Some("matrix is singular")
+        );
+        assert_eq!(
+            small_mat_inv(&mut ai3, &[[f64::INFINITY, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], 3).err(),
+            Some("matrix is singular")
+        );
+
+        let mut ai4 = [[0.0; 4]; 4];
+        let mut a4 = [[0.0; 4]; 4];
+        a4[0][0] = f64::NAN;
+        a4[1][1] = 1.0;
+        a4[2][2] = 1.0;
+        a4[3][3] = 1.0;
+        assert_eq!(small_mat_inv(&mut ai4, &a4, 4).err(), Some("matrix is singular"));
     }
 
     // Automatically expand and generate test cases for multiple dimensions

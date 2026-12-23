@@ -527,6 +527,55 @@ fn test_gbs_dense_output_f_error_at_endpoint() {
 }
 
 #[test]
+fn test_gbs_dense_output_non_finite_coefficient_returns_error() {
+    let make_params = || {
+        let mut params = Params::new(Method::Gbs);
+        params.set_tolerances(1e-8, 1e-8, None).unwrap();
+        params
+    };
+
+    // Calibrate total calls so the NaN occurs only at the dense endpoint derivative
+    let calls = Arc::new(AtomicUsize::new(0));
+    let calls_cb = calls.clone();
+    let system = System::new(1, move |f: &mut Vector, x: f64, y: &Vector, _args: &mut NoArgs| {
+        calls_cb.fetch_add(1, Ordering::Relaxed);
+        f[0] = x + y[0];
+        Ok(())
+    });
+    let mut solver = OdeSolver::new(make_params(), system).unwrap();
+    let mut y = Vector::from(&[0.0]);
+    let mut args = 0;
+    let mut out = Output::new();
+    out.set_dense_h_out(0.2).unwrap().set_dense_recording(&[0]);
+    solver.solve(&mut y, 0.0, 1.0, None, &mut args, Some(&mut out)).unwrap();
+    let total = calls.load(Ordering::Relaxed);
+    let stats_ref = *solver.stats();
+    assert!(total > 0);
+
+    let calls2 = Arc::new(AtomicUsize::new(0));
+    let calls2_cb = calls2.clone();
+    let system2 = System::new(1, move |f: &mut Vector, x: f64, y: &Vector, _args: &mut NoArgs| {
+        let n = calls2_cb.fetch_add(1, Ordering::Relaxed) + 1;
+        if n == total {
+            f[0] = f64::NAN;
+        } else {
+            f[0] = x + y[0];
+        }
+        Ok(())
+    });
+    let mut solver2 = OdeSolver::new(make_params(), system2).unwrap();
+    let mut y2 = Vector::from(&[0.0]);
+    let mut args2 = 0;
+    let mut out2 = Output::new();
+    out2.set_dense_h_out(0.2).unwrap().set_dense_recording(&[0]);
+    let res = solver2.solve(&mut y2, 0.0, 1.0, None, &mut args2, Some(&mut out2));
+    assert_eq!(res.err(), Some("an element of the vector is either infinite or NaN"));
+    assert_eq!(calls2.load(Ordering::Relaxed), total);
+    assert_eq!(solver2.stats().n_steps, stats_ref.n_steps);
+    assert_eq!(solver2.stats().n_accepted, stats_ref.n_accepted);
+}
+
+#[test]
 fn test_gbs_mass_matrix_is_rejected() {
     let (system, _, _, _, _) = Samples::simple_system_with_mass_matrix(false, Genie::Iterative);
     let params = Params::new(Method::Gbs);

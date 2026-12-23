@@ -400,19 +400,12 @@ impl<'a, A> Extrapolation<'a, A> {
         }
 
         // Explicit finiteness check: never publish non-finite dense coefficients
-        let mut finite = true;
-        'outer: for idx in 0..=degree {
-            for i in 0..ndim {
-                if !self.dense_poly[idx][i].is_finite() {
-                    finite = false;
-                    break 'outer;
-                }
+        for idx in 0..=degree {
+            if let Err(err) = vec_all_finite(&self.dense_poly[idx], self.params.debug) {
+                self.dense_valid = false;
+                self.dense_degree = 0;
+                return Err(err);
             }
-        }
-        if !finite {
-            self.dense_valid = false;
-            self.dense_degree = 0;
-            return Ok(());
         }
 
         self.dense_degree = degree;
@@ -1081,7 +1074,7 @@ mod tests {
     }
 
     #[test]
-    fn dense_build_invalidates_non_finite_coefficients() {
+    fn dense_build_rejects_non_finite_coefficients() {
         let system = System::new(1, |f: &mut Vector, x: f64, y: &Vector, _: &mut u8| {
             f[0] = x + y[0];
             Ok(())
@@ -1098,9 +1091,11 @@ mod tests {
         work.reset(h, 1.0e-4);
         solver.step(&mut work, x, &y, h, &mut 0).unwrap();
         solver.f0[0] = f64::NAN;
-        solver.accept(&mut work, &mut x, &mut y, h, &mut 0).unwrap();
+        let err = solver.accept(&mut work, &mut x, &mut y, h, &mut 0).err();
+        assert_eq!(err, Some("an element of the vector is either infinite or NaN"));
         assert_eq!(solver.dense_valid, false);
         assert_eq!(solver.dense_degree, 0);
+        assert_eq!(x, 0.0);
         let mut y_out = Vector::from(&[5.0]);
         solver.dense_output(&mut y_out, 0.05, x, &y, h);
         approx_eq(y_out[0], 5.0, 1e-15);

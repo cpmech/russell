@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `russell_ode`: GBS dense output now returns an error when dense coefficients are
+  non-finite instead of continuing with stale output values.
+
+### Changed
+
+- `russell_ode`: GBS dense output now collects derivative and midpoint grids only for
+  even columns.
+
 ## [6.2.0] - 2026-12-23
 
 All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `russell_stat`,

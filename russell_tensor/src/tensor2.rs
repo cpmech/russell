@@ -625,11 +625,80 @@ impl<const N: usize> Tensor2<N> {
         }
     }
 
-    /// Converts this tensor to a 3x3 matrix with the standard components (internal slice version)
-    pub(crate) fn to_std_matrix_array(&self, mat: &mut [[f64; 3]; 3]) {
-        for i in 0..3 {
-            for j in 0..3 {
-                mat[i][j] = self.get_std(i, j);
+    /// Converts this tensor to a 3×3 array with the standard components
+    ///
+    /// # Output
+    ///
+    /// * `mat` -- the resulting 3×3 stack array receiving the standard Cartesian components `T_ij`
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_lab::approx_eq;
+    /// use russell_tensor::{Tensor2, StrError};
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let a = Tensor2::<6>::from_std_matrix(&[
+    ///         [1.0, 2.0, 3.0],
+    ///         [2.0, 4.0, 5.0],
+    ///         [3.0, 5.0, 6.0],
+    ///     ])?;
+    ///     let mut mat = [[0.0; 3]; 3];
+    ///     a.to_std_matrix_array(&mut mat);
+    ///     approx_eq(mat[0][1], 2.0, 1e-15);
+    ///     approx_eq(mat[1][2], 5.0, 1e-15);
+    ///     Ok(())
+    /// }
+    /// ```
+    #[inline]
+    pub fn to_std_matrix_array(&self, mat: &mut [[f64; 3]; 3]) {
+        *mat = self.as_std_matrix_array();
+    }
+
+    /// Returns a 3×3 stack array with the standard Cartesian components (zero heap allocation)
+    ///
+    /// Uses specialized unrolled paths for `N = 4`, `N = 6`, and `N = 9`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_lab::approx_eq;
+    /// use russell_tensor::{Tensor2, StrError};
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let a = Tensor2::<9>::from_std_matrix(&[
+    ///         [1.0, 2.0, 3.0],
+    ///         [4.0, 5.0, 6.0],
+    ///         [7.0, 8.0, 9.0],
+    ///     ])?;
+    ///     let arr = a.as_std_matrix_array();
+    ///     approx_eq(arr[0][1], 2.0, 1e-15);
+    ///     approx_eq(arr[1][0], 4.0, 1e-15);
+    ///     approx_eq(arr[2][1], 8.0, 1e-15);
+    ///     Ok(())
+    /// }
+    /// ```
+    #[inline]
+    pub fn as_std_matrix_array(&self) -> [[f64; 3]; 3] {
+        match N {
+            4 => {
+                let s01 = self.vec[3] / SQRT_2;
+                [[self.vec[0], s01, 0.0], [s01, self.vec[1], 0.0], [0.0, 0.0, self.vec[2]]]
+            }
+            6 => {
+                let s01 = self.vec[3] / SQRT_2;
+                let s12 = self.vec[4] / SQRT_2;
+                let s02 = self.vec[5] / SQRT_2;
+                [[self.vec[0], s01, s02], [s01, self.vec[1], s12], [s02, s12, self.vec[2]]]
+            }
+            _ => {
+                let a01 = (self.vec[3] + self.vec[6]) / SQRT_2;
+                let a10 = (self.vec[3] - self.vec[6]) / SQRT_2;
+                let a12 = (self.vec[4] + self.vec[7]) / SQRT_2;
+                let a21 = (self.vec[4] - self.vec[7]) / SQRT_2;
+                let a02 = (self.vec[5] + self.vec[8]) / SQRT_2;
+                let a20 = (self.vec[5] - self.vec[8]) / SQRT_2;
+                [[self.vec[0], a01, a02], [a10, self.vec[1], a12], [a20, a21, self.vec[2]]]
             }
         }
     }
@@ -2049,6 +2118,111 @@ impl<const N: usize> Tensor2<N> {
         writeln!(&mut buf, " │").unwrap();
         writeln!(&mut buf, "└{:1$}┘", " ", width + 1).unwrap();
         buf
+    }
+}
+
+impl Tensor2<6> {
+    /// Constructs a symmetric 3D `Tensor2<6>` from the upper triangle of a symmetric 3×3 stack array
+    ///
+    /// Reads the diagonal entries `m[0][0]`, `m[1][1]`, `m[2][2]` and the upper-triangular shear
+    /// entries `m[0][1]`, `m[1][2]`, `m[0][2]` without validating symmetry or heap allocation.
+    /// The caller is responsible for passing a symmetric matrix.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_tensor::{Tensor2, t2_approx_eq, StrError};
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let m = [[1.0, 2.0, 3.0], [2.0, 4.0, 5.0], [3.0, 5.0, 6.0]];
+    ///     let t = Tensor2::<6>::from_std_sym_array(&m);
+    ///     let t_ref = Tensor2::<6>::from_std_matrix(&m)?;
+    ///     t2_approx_eq(&t, &t_ref, 1e-15);
+    ///     Ok(())
+    /// }
+    /// ```
+    #[inline]
+    pub fn from_std_sym_array(m: &[[f64; 3]; 3]) -> Self {
+        let mut res = Tensor2::<6>::new();
+        res.vec[0] = m[0][0];
+        res.vec[1] = m[1][1];
+        res.vec[2] = m[2][2];
+        res.vec[3] = m[0][1] * SQRT_2;
+        res.vec[4] = m[1][2] * SQRT_2;
+        res.vec[5] = m[0][2] * SQRT_2;
+        res
+    }
+}
+
+impl Tensor2<9> {
+    /// Constructs a general 3D `Tensor2<9>` from a 3×3 stack array of standard Cartesian components
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_tensor::{Tensor2, t2_approx_eq, StrError};
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let m = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]];
+    ///     let t = Tensor2::<9>::from_std_gen_array(&m);
+    ///     let t_ref = Tensor2::<9>::from_std_matrix(&m)?;
+    ///     t2_approx_eq(&t, &t_ref, 1e-15);
+    ///     Ok(())
+    /// }
+    /// ```
+    #[inline]
+    pub fn from_std_gen_array(m: &[[f64; 3]; 3]) -> Self {
+        let mut res = Tensor2::<9>::new();
+        res.vec[0] = m[0][0];
+        res.vec[1] = m[1][1];
+        res.vec[2] = m[2][2];
+        res.vec[3] = (m[0][1] + m[1][0]) / SQRT_2;
+        res.vec[4] = (m[1][2] + m[2][1]) / SQRT_2;
+        res.vec[5] = (m[0][2] + m[2][0]) / SQRT_2;
+        res.vec[6] = (m[0][1] - m[1][0]) / SQRT_2;
+        res.vec[7] = (m[1][2] - m[2][1]) / SQRT_2;
+        res.vec[8] = (m[0][2] - m[2][0]) / SQRT_2;
+        res
+    }
+
+    /// Splits a general `Tensor2<9>` into its symmetric `Tensor2<6>` and standard 3×3 skew array
+    ///
+    /// ```text
+    /// S = ½ (A + Aᵀ)   (returned as Tensor2<6>)
+    /// W = ½ (A - Aᵀ)   (returned as standard [[f64; 3]; 3])
+    /// ```
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use russell_lab::approx_eq;
+    /// use russell_tensor::{Tensor2, StrError};
+    ///
+    /// fn main() -> Result<(), StrError> {
+    ///     let m = [[1.0, 5.0, -2.0], [-1.0, 4.0, 6.0], [4.0, 2.0, 3.0]];
+    ///     let a = Tensor2::<9>::from_std_gen_array(&m);
+    ///     let (sym, skew) = a.sym_skew();
+    ///     let s_arr = sym.as_std_matrix_array();
+    ///     for i in 0..3 {
+    ///         for j in 0..3 {
+    ///             approx_eq(s_arr[i][j] + skew[i][j], m[i][j], 1e-14);
+    ///             approx_eq(skew[i][j], -skew[j][i], 1e-15);
+    ///         }
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    #[inline]
+    pub fn sym_skew(&self) -> (Tensor2<6>, [[f64; 3]; 3]) {
+        let mut sym = Tensor2::<6>::new();
+        for m in 0..6 {
+            sym.vec[m] = self.vec[m];
+        }
+        let w01 = self.vec[6] / SQRT_2;
+        let w12 = self.vec[7] / SQRT_2;
+        let w02 = self.vec[8] / SQRT_2;
+        let skew = [[0.0, w01, w02], [-w01, 0.0, w12], [-w02, -w12, 0.0]];
+        (sym, skew)
     }
 }
 
@@ -4183,5 +4357,68 @@ mod tests {
         let mut ss = Tensor2::<4>::new();
         tt.deviator(&mut ss);
         assert_eq!(ss.trace(), 0.0, "the trace of the deviator must be exactly zero");
+    }
+
+    #[test]
+    fn stack_array_bridges_and_sym_skew_work() {
+        // N = 4 generalized plane
+        let m4 = [[1.5, -0.7, 0.0], [-0.7, 2.3, 0.0], [0.0, 0.0, -4.1]];
+        let t4 = Tensor2::<4>::from_std_matrix(&m4).unwrap();
+        let arr4 = t4.as_std_matrix_array();
+        let mut out4 = [[0.0; 3]; 3];
+        t4.to_std_matrix_array(&mut out4);
+        assert_eq!(arr4, out4);
+        let mat4 = t4.as_std_matrix();
+        for i in 0..3 {
+            for j in 0..3 {
+                approx_eq(arr4[i][j], mat4.get(i, j), 1e-15);
+                approx_eq(arr4[i][j], m4[i][j], 1e-15);
+            }
+        }
+
+        // N = 6 symmetric 3D (from_std_sym_array reads upper triangle)
+        let m6 = [[1.2, -0.5, 0.8], [-0.5, 3.4, -1.1], [0.8, -1.1, 2.7]];
+        let t6 = Tensor2::<6>::from_std_sym_array(&m6);
+        let t6_ref = Tensor2::<6>::from_std_matrix(&m6).unwrap();
+        for m in 0..6 {
+            approx_eq(t6.get(m), t6_ref.get(m), 1e-15);
+        }
+        let arr6 = t6.as_std_matrix_array();
+        let mut out6 = [[0.0; 3]; 3];
+        t6.to_std_matrix_array(&mut out6);
+        assert_eq!(arr6, out6);
+        for i in 0..3 {
+            for j in 0..3 {
+                approx_eq(arr6[i][j], m6[i][j], 1e-15);
+            }
+        }
+
+        // N = 9 general 3D + sym_skew decomposition
+        let m9 = [[1.0, 2.5, -3.0], [-1.5, 4.0, 5.5], [2.0, -0.5, -2.0]];
+        let t9 = Tensor2::<9>::from_std_gen_array(&m9);
+        let t9_ref = Tensor2::<9>::from_std_matrix(&m9).unwrap();
+        for m in 0..9 {
+            approx_eq(t9.get(m), t9_ref.get(m), 1e-15);
+        }
+        let arr9 = t9.as_std_matrix_array();
+        let mut out9 = [[0.0; 3]; 3];
+        t9.to_std_matrix_array(&mut out9);
+        assert_eq!(arr9, out9);
+        for i in 0..3 {
+            for j in 0..3 {
+                approx_eq(arr9[i][j], m9[i][j], 1e-15);
+            }
+        }
+
+        let (sym, skew) = t9.sym_skew();
+        let s_arr = sym.as_std_matrix_array();
+        for i in 0..3 {
+            for j in 0..3 {
+                approx_eq(s_arr[i][j], 0.5 * (m9[i][j] + m9[j][i]), 1e-15);
+                approx_eq(skew[i][j], 0.5 * (m9[i][j] - m9[j][i]), 1e-15);
+                approx_eq(s_arr[i][j] + skew[i][j], m9[i][j], 1e-15);
+                approx_eq(skew[i][j], -skew[j][i], 1e-15);
+            }
+        }
     }
 }

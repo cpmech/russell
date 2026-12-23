@@ -17,6 +17,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `russell_ode`: GBS dense output now collects derivative and midpoint grids only for
   even columns.
 
+## [6.2.1] - 2026-12-24
+
+Patch release of `russell_lab` and `russell_tensor` adding zero-allocation inline math primitives,
+regularized cardinal scalar functions, and stack-allocated Kelvin-Mandel/polar bridges.
+
+### Added
+
+- `russell_lab`: added cardinal and regularized scalar functions in `math` (`sinhc`, `tanhc`,
+  `tanhc_deriv_over_z`, `tanhc_and_deriv_over_z`, `sinc`, `cosc2`, `expm1c`).
+- `russell_lab`: added the `inline` module (`pub mod inline;`, not glob-re-exported at the crate
+  root) with zero-allocation `#[inline]` primitives for const-generic `[f64; D]` and 3D vectors
+  (`dot_d`, `norm_sq_d`, `norm_d`, `add_d`, `sub_d`, `scale_d`, `dot3`, `cross3`, `add3`, `sub3`,
+  `scale3`, `norm3_sq`, `norm3`, `normalize3`, `skew3`, `axial3`, `sym_quad_form3`), 2×2 and 3×3
+  matrices (`mat2_*`, `mat3_*`, `mat2_sym_eigen`, `mat3_sym_eigen`, Rodrigues `mat3_exp_skew`),
+  and re-exports of the cardinal scalar functions.
+- `russell_lab`: added `small_mat_mat_t_mul` (`C := α A Bᵀ + β C`) in `small` and
+  `mat_symmetrize` / `mat_validate_and_symmetrize` in `matrix`.
+- `russell_tensor`: promoted `Tensor2::to_std_matrix_array` to `pub` and added zero-allocation
+  stack-array bridges (`Tensor2::as_std_matrix_array`, `Tensor2::<6>::from_std_sym_array`,
+  `Tensor2::<9>::from_std_gen_array`, `Tensor2::<9>::sym_skew`), Kelvin-Mandel helpers
+  (`mandel_scale`, `km4_idx_weight`, `km6_idx_weight`, `t2_reconstruct_sym`, `t2_rotate_sym`),
+  scaled tensor exponential `t2_exp_scaled`, and Higham-Noferini stack polar rotation
+  `polar_rotation_3d`.
+
+### Fixed
+
+- `russell_lab`: guarded `!det.is_finite()` in `small_mat_inv` so `NaN`/`Inf` matrices return
+  `Err("matrix is singular")` instead of propagating non-finite inverses.
+
 ## [6.2.0] - 2026-12-23
 
 All seven workspace crates (`russell_lab`, `russell_sparse`, `russell_tensor`, `russell_stat`,

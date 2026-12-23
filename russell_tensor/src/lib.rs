@@ -22,10 +22,10 @@
 //! * [Tensor3] — Third-order tensors R³×R³×R³. Allows minor-symmetric specialization. Includes functions such as the permutation (Levi-Civita) tensor
 //! * [Tensor4] — Fourth-order tensors R³×R³×R³×R³. Allows minor-symmetric specialization. Includes functions to generate isotropic tensors.
 //! * [EigenValuesT2], [eigen_projectors], [eigen_projectors_sorted], [spectral_hessian_t2] — Eigenvalues, rank-one orthonormal eigenprojectors, and fourth-order spectral Hessians for symmetric second-order tensors.
-//! * Isotropic tensor functions — Evaluates general ([isotropic_fn_t2]) and finite-strain ([t2_exp], [t2_ln], [t2_sqrt], [t2_pow]) isotropic functions of symmetric second-order tensors together with their exact fourth-order Fréchet derivatives ([deriv_isotropic_fn_t2], [deriv_t2_exp], [deriv_t2_ln], [deriv_t2_sqrt], [deriv_t2_pow]).
+//! * Isotropic tensor functions — Evaluates general ([isotropic_fn_t2]) and finite-strain ([t2_exp], [t2_exp_scaled], [t2_ln], [t2_sqrt], [t2_pow]) isotropic functions of symmetric second-order tensors together with their exact fourth-order Fréchet derivatives ([deriv_isotropic_fn_t2], [deriv_t2_exp], [deriv_t2_ln], [deriv_t2_sqrt], [deriv_t2_pow]).
 //! * [LinElasticity] — The linear elasticity equations for small-strain problems (Generalized Hooke's law)
 //! * [analysis::PiezoDatabase] — A database of piezoelectric materials (dielectric permittivity, piezoelectric, and stiffness tensors) loaded from JSON.
-//! * Polar decomposition — Computes the polar decomposition `F = R U = V R` of a general [Tensor2] using the classic Eigen/SVD algorithms, the iterative Brannon algorithm, or the quaternion-based Higham & Noferini algorithm (see [PolarAlgo] and [polar_decomp_mx]).
+//! * Polar decomposition — Computes the polar decomposition `F = R U = V R` of a general [Tensor2] using the classic Eigen/SVD algorithms, the iterative Brannon algorithm, or the quaternion-based Higham & Noferini algorithm (see [PolarAlgo], [polar_decomp_mx], and the stack-array helper [polar_rotation_3d]).
 //! * Constants — Includes identity, transposition, and projector tensors, as well as the [TensorOp] ([ADD]/[SET]) operation selectors.
 //! * Operations between tensors — Includes addition, single and double contractions (dot and ddot), and dyadic products. Most operations support both overwriting ([TensorOp::Set] / [SET]) and accumulation ([TensorOp::Add] / [ADD]) semantics.
 //! * Derivatives — Implements first and second derivatives of invariants and tensor functions (e.g., the inverse and squared tensors)
@@ -78,8 +78,10 @@
 //! * Accessors dealing with **standard components** carry the `std` qualifier
 //!   in their names:
 //!   * [Tensor2] — [Tensor2::set_std_matrix], [Tensor2::from_std_matrix],
+//!     [Tensor2::from_std_sym_array], [Tensor2::from_std_gen_array],
 //!     [Tensor2::get_std], [Tensor2::as_std_matrix], [Tensor2::to_std_matrix],
-//!     [Tensor2::as_std_matrix_2d], [Tensor2::sym_set_std], [Tensor2::sym_add_std]
+//!     [Tensor2::as_std_matrix_array], [Tensor2::to_std_matrix_array],
+//!     [Tensor2::as_std_matrix_2d], [Tensor2::sym_skew], [Tensor2::sym_set_std], [Tensor2::sym_add_std]
 //!   * [Tensor3] — [Tensor3::from_std_array], [Tensor3::from_std_matrix],
 //!     [Tensor3::get_std], [Tensor3::as_std_array], [Tensor3::to_std_array],
 //!     [Tensor3::as_std_matrix], [Tensor3::to_std_matrix], [Tensor3::sym_set_std]
@@ -181,6 +183,7 @@ mod eigen_auxiliary;
 mod eigen_projectors;
 mod eigen_values;
 mod isotropic_functions;
+mod kelvin_mandel;
 mod lin_elasticity;
 mod operators;
 mod polar_brannon;
@@ -206,6 +209,7 @@ pub use eigen_auxiliary::*;
 pub use eigen_projectors::*;
 pub use eigen_values::*;
 pub use isotropic_functions::*;
+pub use kelvin_mandel::*;
 pub use lin_elasticity::*;
 pub use operators::*;
 pub use polar_decomp::*;

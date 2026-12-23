@@ -162,7 +162,7 @@ where
                         ls[column_index].to_string()
                     }
                     None => {
-                        if header_labels.contains(&s.to_string()) {
+                        if header_labels.iter().any(|h| h == s) {
                             return Err("found duplicate column label");
                         }
                         s.to_string()

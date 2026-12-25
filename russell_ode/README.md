@@ -711,7 +711,7 @@ The results are plotted below:
 
 ### Arenstorf orbit with Gbs
 
-This example solves the Arenstorf orbit problem with the Gragg-Bulirsch-Stoer (GBS) extrapolation method. The order and the step size are selected automatically, and the solution is recorded at uniform dense-output stations.
+This example solves the Arenstorf orbit problem with the Gragg-Bulirsch-Stoer (GBS) extrapolation method. The order and the step size are selected automatically, and the solution is recorded at uniform dense-output stations. When dense output is enabled, the solver also estimates the interpolation error using the ODEX/HNW Eq. 9.45 estimator and controls variable step sizes (rejecting a step or limiting the next step) so the dense output meets the requested tolerance; fixed-step solves do not apply this control.
 
 See the code [arenstorf_gbs.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/arenstorf_gbs.rs); reproduced below:
 
@@ -769,22 +769,22 @@ fn main() -> Result<(), StrError> {
 The code output is:
 
 ```text
-y_gbs         = [0.9939999999852869, -2.8359480398165556e-11, -4.715554529019979e-9, -2.001585108664223]
+y_gbs         = [0.9940000000010007, 5.573280309455253e-12, 8.959056851861745e-10, -2.001585106223923]
 y_mathematica = [0.9939999999999928, 2.4228439406717e-14, 3.6631563591513e-12, -2.0015851063802006]
-max error     = 4.719e-9
+max error     = 8.922e-10
 dense points  = 18
 dense[ 0]    = x=0.000000, y=[9.940000000000e-1, 0.000000000000e0, 0.000000000000e0, -2.001585106379e0]
-dense[ 4]    = x=4.000000, y=[-1.983328832129e-1, 1.137637823630e0, 4.486517962318e-1, -6.688587654190e-2]
-dense[ 8]    = x=8.000000, y=[-1.174553507318e0, -2.759450769641e-1, -2.531707499075e-1, 4.473767479211e-1]
-dense[12]    = x=12.000000, y=[1.314377268270e-2, -8.385747018682e-1, 1.752755004479e-1, -4.358676419802e-1]
-dense[16]    = x=16.000000, y=[2.427044375166e-1, -3.899991215408e-1, 1.118821254295e0, 6.095761609832e-1]
-dense[17]    = x=17.065217, y=[9.939999999853e-1, -2.835948039817e-11, -4.715554529020e-9, -2.001585108664e0]
+dense[ 4]    = x=4.000000, y=[-1.983328832001e-1, 1.137637823561e0, 4.486517961168e-1, -6.688587657323e-2]
+dense[ 8]    = x=8.000000, y=[-1.174553507277e0, -2.759450770166e-1, -2.531707499695e-1, 4.473767478612e-1]
+dense[12]    = x=12.000000, y=[1.314377269636e-2, -8.385747018723e-1, 1.752755004524e-1, -4.358676419694e-1]
+dense[16]    = x=16.000000, y=[2.427044375949e-1, -3.899991214964e-1, 1.118821254122e0, 6.095761610135e-1]
+dense[17]    = x=17.065217, y=[9.940000000010e-1, 5.573280309455e-12, 8.959056851862e-10, -2.001585106224e0]
 Gbs: Gragg-Bulirsch-Stoer extrapolation method (explicit, adaptive order, adaptive step)
-Number of function evaluations   = 5736
-Number of performed steps        = 100
-Number of accepted steps         = 81
-Number of rejected steps         = 19
-Last accepted/suggested stepsize = 0.0008440804175489905
+Number of function evaluations   = 8993
+Number of performed steps        = 200
+Number of accepted steps         = 192
+Number of rejected steps         = 8
+Last accepted/suggested stepsize = 0.0007275085195977625
 ```
 
 

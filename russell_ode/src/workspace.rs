@@ -11,6 +11,9 @@ pub(crate) struct Workspace {
     /// Indicates that the iterations (in an implicit method) are diverging
     pub(crate) iterations_diverging: bool,
 
+    /// Indicates that the solver requests rejection of the current step before accept
+    pub(crate) reject_requested: bool,
+
     /// Holds a multiplier to the stepsize when the iterations are diverging
     pub(crate) h_multiplier_diverging: f64,
 
@@ -49,6 +52,7 @@ impl Workspace {
             stats: Stats::new(method),
             follows_reject_step: false,
             iterations_diverging: false,
+            reject_requested: false,
             h_multiplier_diverging: 1.0,
             h_prev: 0.0,
             h_new: 0.0,
@@ -67,6 +71,7 @@ impl Workspace {
         self.stats.reset(h);
         self.follows_reject_step = false;
         self.iterations_diverging = false;
+        self.reject_requested = false;
         self.h_multiplier_diverging = 1.0;
         self.h_prev = h;
         self.h_new = h;

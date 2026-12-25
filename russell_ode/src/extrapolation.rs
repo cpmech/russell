@@ -17,6 +17,9 @@ const STABILITY_REDUCTION: f64 = 0.5;
 /// Interpolation order control parameter of the ODEX dense output (HNW: mudif = 4)
 const MUDIF: usize = 4;
 
+/// Threshold of the dense-output interpolation error for rejecting the current step (ODEX)
+const DENSE_ERROR_REJECT_THRESHOLD: f64 = 10.0;
+
 /// Returns the largest MOD4 dense-output column index needed for selected_k
 fn dense_last_index(selected_k: usize) -> usize {
     selected_k / 2 + 1
@@ -25,6 +28,55 @@ fn dense_last_index(selected_k: usize) -> usize {
 /// Returns the number of high-order midpoint derivative terms (mu) for last_dense
 fn dense_mu(last_dense: usize) -> usize {
     2 * last_dense + 3 - MUDIF
+}
+
+/// Factor of the ODEX/HNW interpolation error estimate (HNW Eq. 9.45)
+fn dense_error_factor(mu: usize) -> f64 {
+    let mu_f = mu as f64;
+    let errx = 0.5 * f64::sqrt(mu_f / (mu_f + 4.0));
+    let mut prod = 1.0 / ((mu_f + 4.0) * (mu_f + 4.0));
+    for j in 1..=mu {
+        prod *= errx / (j as f64);
+    }
+    prod
+}
+
+/// Returns the scaled RMS norm of a dense-output coefficient vector
+fn dense_scaled_rms(coeff: &Vector, y_start: &Vector, y_end: &Vector, abs_tol: f64, rel_tol: f64) -> f64 {
+    let ndim = coeff.dim();
+    if ndim == 0 {
+        return 0.0;
+    }
+    let mut sum = 0.0;
+    for i in 0..ndim {
+        let sk = abs_tol + rel_tol * f64::max(f64::abs(y_start[i]), f64::abs(y_end[i]));
+        let value = coeff[i];
+        if !sk.is_finite() || sk <= 0.0 || !value.is_finite() {
+            return f64::INFINITY;
+        }
+        let ratio = value / sk;
+        sum += ratio * ratio;
+    }
+    if !sum.is_finite() {
+        return f64::INFINITY;
+    }
+    f64::sqrt(sum / (ndim as f64))
+}
+
+/// Returns the step-size multiplier for the dense-output interpolation error
+///
+/// Implements the ODEX/HNW dense step estimate `h_dense = h / max(errint^(1/degree), 0.01)`
+/// clamped to the configured step-size limits; invalid estimates fall back to STABILITY_REDUCTION.
+fn dense_step_factor(errint: f64, degree: usize, m_min: f64, m_max: f64) -> f64 {
+    let factor = if errint.is_finite() {
+        let denom = if errint <= 0.0 { 0.0 } else { errint.powf(1.0 / (degree as f64)) };
+        let denom = f64::max(denom, 0.01);
+        let f = 1.0 / denom;
+        if f.is_finite() && f > 0.0 { f } else { STABILITY_REDUCTION }
+    } else {
+        STABILITY_REDUCTION
+    };
+    factor.clamp(m_min, m_max)
 }
 
 /// Returns the number of sub-steps of column k: n_k = 2 (k + 1)
@@ -142,6 +194,24 @@ pub(crate) struct Extrapolation<'a, A> {
 
     /// Coefficients of the dense output interpolation polynomial
     dense_poly: Vec<Vector>,
+
+    /// Staging coefficients built in step() and committed in accept()
+    dense_poly_try: Vec<Vector>,
+
+    /// Indicates that dense staging coefficients are ready for the current step
+    dense_ready: bool,
+
+    /// Degree of the staged dense interpolation polynomial
+    dense_degree_try: usize,
+
+    /// Interpolation error estimate of the current/last dense build
+    dense_errint: f64,
+
+    /// Step size limited by the dense interpolation error estimate
+    dense_h_opt: f64,
+
+    /// Error deferred from step() to accept() when dense build failed
+    dense_build_error: Option<StrError>,
 }
 
 impl<'a, A> Extrapolation<'a, A> {
@@ -179,6 +249,12 @@ impl<'a, A> Extrapolation<'a, A> {
             dense_f: Vec::new(),
             dense_mid: Vec::new(),
             dense_poly: Vec::new(),
+            dense_poly_try: Vec::new(),
+            dense_ready: false,
+            dense_degree_try: 0,
+            dense_errint: 0.0,
+            dense_h_opt: f64::INFINITY,
+            dense_build_error: None,
         })
     }
 
@@ -190,8 +266,14 @@ impl<'a, A> Extrapolation<'a, A> {
         self.dense_f = (0..k_max + 2).map(|k| vec![Vector::new(ndim); n_substeps(k) + 1]).collect();
         self.dense_mid = vec![Vector::new(ndim); k_max + 2];
         self.dense_poly = vec![Vector::new(ndim); 2 * k_max + 2];
+        self.dense_poly_try = vec![Vector::new(ndim); 2 * k_max + 2];
         self.dense_valid = false;
         self.dense_degree = 0;
+        self.dense_ready = false;
+        self.dense_degree_try = 0;
+        self.dense_errint = 0.0;
+        self.dense_h_opt = f64::INFINITY;
+        self.dense_build_error = None;
     }
 
     /// Computes the optimal stepsize for column k, clamped to the ParamsStep limits
@@ -268,13 +350,24 @@ impl<'a, A> Extrapolation<'a, A> {
     /// The main GBS solver uses n_k = 2 (k + 1), but high-order dense output
     /// requires the MOD4 sequence (HNW Eq. 9.34). The dense formula therefore
     /// uses only the even columns n_s = 4 s + 2 (2, 6, 10, 14, ...) and, when
-    /// dense output is enabled, computes one extra even column in accept()
-    /// solely for interpolation. This does not change the accepted step, the
-    /// order selection, or the step-size control. The state at the midpoint and
+    /// dense output is enabled, computes one extra even column solely for
+    /// interpolation. When dense output is enabled, the interpolation error
+    /// estimate (HNW Eq. 9.45, ODEX) also controls variable step sizes: steps
+    /// with errint > 10 are rejected and otherwise the next step is limited by
+    /// the dense step-size estimate. Order selection is not changed, and
+    /// fixed-step solves are not affected. The state at the midpoint and
     /// the scaled midpoint derivatives are extrapolated with the incremental
     /// Aitken-Neville recursion (HNW Eq. 9.10). The accepted solution is
     /// y_end = self.w with y_start given by the caller before it is overwritten.
-    fn build_dense_coefficients(&mut self, work: &mut Workspace, x_start: f64, h: f64, y_start: &Vector, args: &mut A) -> Result<(), StrError> {
+    fn build_dense_coefficients_into(
+        &mut self,
+        poly: &mut [Vector],
+        work: &mut Workspace,
+        x_start: f64,
+        h: f64,
+        y_start: &Vector,
+        args: &mut A,
+    ) -> Result<usize, StrError> {
         let ndim = self.ndim;
         let last_dense = dense_last_index(self.selected_k);
         let mu = dense_mu(last_dense);
@@ -297,10 +390,10 @@ impl<'a, A> Extrapolation<'a, A> {
             let ydiff = y1 - y0;
             let aspl = ydiff - yp1;
             let bspl = yp0 - ydiff;
-            self.dense_poly[0][i] = y0;
-            self.dense_poly[1][i] = ydiff;
-            self.dense_poly[2][i] = aspl;
-            self.dense_poly[3][i] = bspl;
+            poly[0][i] = y0;
+            poly[1][i] = ydiff;
+            poly[2][i] = aspl;
+            poly[3][i] = bspl;
         }
 
         // Extrapolate the state at the midpoint of the step (yMidDots[0])
@@ -317,8 +410,8 @@ impl<'a, A> Extrapolation<'a, A> {
 
         // p4 = 16 (y_mid - ph0)
         for i in 0..ndim {
-            let ph0 = 0.5 * (y_start[i] + self.w[i]) + 0.125 * (self.dense_poly[2][i] + self.dense_poly[3][i]);
-            self.dense_poly[4][i] = 16.0 * (self.z_curr[i] - ph0);
+            let ph0 = 0.5 * (y_start[i] + self.w[i]) + 0.125 * (poly[2][i] + poly[3][i]);
+            poly[4][i] = 16.0 * (self.z_curr[i] - ph0);
         }
 
         // High-order terms: l = 0 .. mu computes yMidDots[l+1] and p[l+5]
@@ -351,22 +444,22 @@ impl<'a, A> Extrapolation<'a, A> {
             if j == 1 {
                 // p5 = 16 (yMidDots[1] - ph1)
                 for i in 0..ndim {
-                    let ph1 = self.dense_poly[1][i] + 0.25 * (self.dense_poly[2][i] - self.dense_poly[3][i]);
-                    self.dense_poly[p_idx][i] = 16.0 * (self.z_curr[i] - ph1);
+                    let ph1 = poly[1][i] + 0.25 * (poly[2][i] - poly[3][i]);
+                    poly[p_idx][i] = 16.0 * (self.z_curr[i] - ph1);
                 }
             } else if j == 2 {
                 // p6 = 16 (yMidDots[2] - ph2 + p4), with ph2 = yp1 - yp0
                 for i in 0..ndim {
                     let ph2 = h * (self.zf[i] - self.f0[i]);
-                    let p4 = self.dense_poly[4][i];
-                    self.dense_poly[p_idx][i] = 16.0 * (self.z_curr[i] - ph2 + p4);
+                    let p4 = poly[4][i];
+                    poly[p_idx][i] = 16.0 * (self.z_curr[i] - ph2 + p4);
                 }
             } else if j == 3 {
                 // p7 = 16 (yMidDots[3] - ph3 + 3 p5), with ph3 = 6 (bspl - aspl)
                 for i in 0..ndim {
-                    let ph3 = 6.0 * (self.dense_poly[3][i] - self.dense_poly[2][i]);
-                    let p5 = self.dense_poly[5][i];
-                    self.dense_poly[p_idx][i] = 16.0 * (self.z_curr[i] - ph3 + 3.0 * p5);
+                    let ph3 = 6.0 * (poly[3][i] - poly[2][i]);
+                    let p5 = poly[5][i];
+                    poly[p_idx][i] = 16.0 * (self.z_curr[i] - ph3 + 3.0 * p5);
                 }
             } else {
                 // p[j+4] = 16 (yMidDots[j] + fac1 p[j+2] - fac2 p[j])
@@ -374,9 +467,9 @@ impl<'a, A> Extrapolation<'a, A> {
                 let fac1 = 0.5 * jf * (jf - 1.0);
                 let fac2 = 2.0 * fac1 * (jf - 2.0) * (jf - 3.0);
                 for i in 0..ndim {
-                    let p_plus = self.dense_poly[j + 2][i];
-                    let p_base = self.dense_poly[j][i];
-                    self.dense_poly[p_idx][i] = 16.0 * (self.z_curr[i] + fac1 * p_plus - fac2 * p_base);
+                    let p_plus = poly[j + 2][i];
+                    let p_base = poly[j][i];
+                    poly[p_idx][i] = 16.0 * (self.z_curr[i] + fac1 * p_plus - fac2 * p_base);
                 }
             }
 
@@ -401,16 +494,49 @@ impl<'a, A> Extrapolation<'a, A> {
 
         // Explicit finiteness check: never publish non-finite dense coefficients
         for idx in 0..=degree {
-            if let Err(err) = vec_all_finite(&self.dense_poly[idx], self.params.debug) {
+            vec_all_finite(&poly[idx], self.params.debug)?;
+        }
+        Ok(degree)
+    }
+
+    /// Builds staging dense coefficients in step() and computes the interpolation error estimate
+    fn build_dense_staging(
+        &mut self,
+        work: &mut Workspace,
+        x_start: f64,
+        h: f64,
+        y_start: &Vector,
+        args: &mut A,
+    ) -> Result<(usize, f64, f64), StrError> {
+        let last_dense = dense_last_index(self.selected_k);
+        let mu = dense_mu(last_dense);
+        let mut poly = std::mem::take(&mut self.dense_poly_try);
+        let result = self.build_dense_coefficients_into(&mut poly, work, x_start, h, y_start, args);
+        self.dense_poly_try = poly;
+        let degree = result?;
+        let rms = dense_scaled_rms(&self.dense_poly_try[degree], y_start, &self.w, self.params.tol.abs, self.params.tol.rel);
+        let errint = if rms.is_finite() { rms * dense_error_factor(mu) } else { f64::INFINITY };
+        let factor = dense_step_factor(errint, degree, self.params.step.m_min, self.params.step.m_max);
+        Ok((degree, errint, h * factor))
+    }
+
+    /// Builds dense coefficients directly into the committed polynomial (fixed-step fallback)
+    fn build_dense_direct(&mut self, work: &mut Workspace, x_start: f64, h: f64, y_start: &Vector, args: &mut A) -> Result<(), StrError> {
+        let mut poly = std::mem::take(&mut self.dense_poly);
+        let result = self.build_dense_coefficients_into(&mut poly, work, x_start, h, y_start, args);
+        self.dense_poly = poly;
+        match result {
+            Ok(degree) => {
+                self.dense_degree = degree;
+                self.dense_valid = true;
+                Ok(())
+            }
+            Err(err) => {
                 self.dense_valid = false;
                 self.dense_degree = 0;
-                return Err(err);
+                Err(err)
             }
         }
-
-        self.dense_degree = degree;
-        self.dense_valid = true;
-        Ok(())
     }
 }
 
@@ -483,11 +609,20 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
     /// Enables dense output
     fn enable_dense_output(&mut self) -> Result<(), StrError> {
         let k_max = self.params.gbs.k_max;
-        if self.dense_f.len() != k_max + 2 || self.dense_mid.len() != k_max + 2 || self.dense_poly.len() != 2 * k_max + 2 {
+        if self.dense_f.len() != k_max + 2
+            || self.dense_mid.len() != k_max + 2
+            || self.dense_poly.len() != 2 * k_max + 2
+            || self.dense_poly_try.len() != 2 * k_max + 2
+        {
             self.rebuild_dense_buffers();
         } else {
             self.dense_valid = false;
             self.dense_degree = 0;
+            self.dense_ready = false;
+            self.dense_degree_try = 0;
+            self.dense_errint = 0.0;
+            self.dense_h_opt = f64::INFINITY;
+            self.dense_build_error = None;
         }
         self.dense_enabled = true;
         Ok(())
@@ -495,6 +630,12 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
 
     /// Calculates the quantities required to update x and y
     fn step(&mut self, work: &mut Workspace, x: f64, y: &Vector, h: f64, args: &mut A) -> Result<(), StrError> {
+        work.reject_requested = false;
+        self.dense_ready = false;
+        self.dense_degree_try = 0;
+        self.dense_errint = 0.0;
+        self.dense_h_opt = f64::INFINITY;
+        self.dense_build_error = None;
         let k_max = self.params.gbs.k_max;
         let max_target = max_target_k(k_max);
         let target = self.target_k.clamp(1, max_target);
@@ -606,6 +747,28 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
             self.step_rejected = false;
             self.k_last = k;
             vec_all_finite(&self.w, self.params.debug)?;
+            if self.dense_enabled {
+                match self.build_dense_staging(work, x, h, y, args) {
+                    Ok((degree, errint, h_opt)) => {
+                        self.dense_ready = true;
+                        self.dense_degree_try = degree;
+                        self.dense_errint = errint;
+                        self.dense_h_opt = h_opt;
+                        if errint > DENSE_ERROR_REJECT_THRESHOLD {
+                            self.reject_h_new = h_opt;
+                            work.reject_requested = true;
+                        }
+                    }
+                    Err(err) => {
+                        self.dense_valid = false;
+                        self.dense_degree = 0;
+                        self.dense_ready = false;
+                        self.dense_errint = f64::INFINITY;
+                        self.dense_h_opt = f64::INFINITY;
+                        self.dense_build_error = Some(err);
+                    }
+                }
+            }
             return Ok(());
         }
 
@@ -636,9 +799,24 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
 
     /// Updates x and y and computes the next stepsize
     fn accept(&mut self, work: &mut Workspace, x: &mut f64, y: &mut Vector, h: f64, args: &mut A) -> Result<(), StrError> {
-        // Build the dense output polynomial for the accepted step before x and y are updated
+        // Commit staged dense coefficients or build them directly for the fixed-step fallback
+        let mut dense_h_opt = f64::INFINITY;
         if self.dense_enabled {
-            self.build_dense_coefficients(work, *x, h, y, args)?;
+            if let Some(err) = self.dense_build_error.take() {
+                self.dense_ready = false;
+                self.dense_valid = false;
+                self.dense_degree = 0;
+                return Err(err);
+            }
+            if self.dense_ready {
+                std::mem::swap(&mut self.dense_poly, &mut self.dense_poly_try);
+                self.dense_degree = self.dense_degree_try;
+                self.dense_valid = true;
+                self.dense_ready = false;
+                dense_h_opt = self.dense_h_opt;
+            } else {
+                self.build_dense_direct(work, *x, h, y, args)?;
+            }
         }
 
         // update x and y
@@ -698,6 +876,9 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
             }
             self.target_k = optimal;
         }
+        if dense_h_opt.is_finite() {
+            work.h_new = f64::min(work.h_new, dense_h_opt);
+        }
 
         // print debug messages
         if self.params.debug {
@@ -713,7 +894,8 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
         work.h_new = self.reject_h_new;
         if self.params.debug {
             let (n, k) = (work.stats.n_steps, self.selected_k);
-            let (err, h_new) = (format_fortran(work.rel_error), format_fortran(work.h_new));
+            let err_value = if work.reject_requested { self.dense_errint } else { work.rel_error };
+            let (err, h_new) = (format_fortran(err_value), format_fortran(work.h_new));
             println!("step(R) ={:>5}, k ={:>3}, err ={}, h_new ={}", n, k, err, h_new);
         }
     }
@@ -772,6 +954,11 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
         self.dense_enabled = false;
         self.dense_valid = false;
         self.dense_degree = 0;
+        self.dense_ready = false;
+        self.dense_degree_try = 0;
+        self.dense_errint = 0.0;
+        self.dense_h_opt = f64::INFINITY;
+        self.dense_build_error = None;
     }
 
     /// Update the parameters (e.g., for sensitive analyses)
@@ -794,6 +981,11 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
         } else {
             self.dense_valid = false;
             self.dense_degree = 0;
+            self.dense_ready = false;
+            self.dense_degree_try = 0;
+            self.dense_errint = 0.0;
+            self.dense_h_opt = f64::INFINITY;
+            self.dense_build_error = None;
         }
         Ok(())
     }
@@ -804,7 +996,7 @@ impl<'a, A> OdeSolverTrait<A> for Extrapolation<'a, A> {
 #[cfg(test)]
 mod tests {
     use super::dense_last_index;
-    use super::{Extrapolation, dense_mu, scaled_rms_diff};
+    use super::{Extrapolation, dense_error_factor, dense_mu, dense_scaled_rms, dense_step_factor, scaled_rms_diff};
     use crate::{Method, OdeSolverTrait, Params, System};
     use russell_lab::{Vector, approx_eq};
 
@@ -1089,8 +1281,16 @@ mod tests {
         let h = 0.1;
         let mut work = crate::Workspace::new(Method::Gbs);
         work.reset(h, 1.0e-4);
-        solver.step(&mut work, x, &y, h, &mut 0).unwrap();
-        solver.f0[0] = f64::NAN;
+        solver.selected_k = 1;
+        solver.w = Vector::from(&[0.0]);
+        solver.f0 = Vector::from(&[f64::NAN]);
+        let err = solver.build_dense_staging(&mut work, x, h, &y0, &mut 0).err();
+        assert_eq!(err, Some("an element of the vector is either infinite or NaN"));
+
+        // Pending build errors are reported by accept before x/y are updated
+        solver.dense_valid = true;
+        solver.dense_degree = 5;
+        solver.dense_build_error = err;
         let err = solver.accept(&mut work, &mut x, &mut y, h, &mut 0).err();
         assert_eq!(err, Some("an element of the vector is either infinite or NaN"));
         assert_eq!(solver.dense_valid, false);
@@ -1259,5 +1459,263 @@ mod tests {
         assert!(!solver.step_rejected);
         assert!(solver.dense_valid);
         assert!(solver.dense_degree >= 5);
+    }
+
+    #[test]
+    fn dense_step_stages_and_accept_commits() {
+        let system = System::new(1, |f: &mut Vector, x: f64, y: &Vector, _: &mut u8| {
+            f[0] = x + y[0];
+            Ok(())
+        });
+        let mut params = Params::new(Method::Gbs);
+        params.set_tolerances(1.0e-10, 1.0e-10, None).unwrap();
+        let mut solver = Extrapolation::new(params, system).unwrap();
+        assert_eq!(solver.dense_ready, false);
+        assert_eq!(solver.dense_errint, 0.0);
+        assert_eq!(solver.dense_h_opt, f64::INFINITY);
+        assert_eq!(solver.dense_build_error, None);
+        solver.enable_dense_output().unwrap();
+        let y0 = Vector::from(&[0.0]);
+        let mut y = y0.clone();
+        let mut x = 0.0;
+        let h = 0.1;
+        let mut work = crate::Workspace::new(Method::Gbs);
+        work.reset(h, 1.0e-4);
+        solver.step(&mut work, x, &y, h, &mut 0).unwrap();
+        assert!(solver.dense_ready);
+        assert!(!solver.dense_valid);
+        assert_eq!(solver.dense_degree, 0);
+        let expected_degree = dense_mu(dense_last_index(solver.selected_k)) + 4;
+        assert_eq!(solver.dense_degree_try, expected_degree);
+        assert!(solver.dense_errint.is_finite() && solver.dense_errint >= 0.0);
+        assert!(solver.dense_h_opt.is_finite() && solver.dense_h_opt > 0.0);
+        assert_eq!(solver.dense_build_error, None);
+        // Staging must not overwrite the committed polynomial before accept
+        assert_eq!(solver.dense_poly[0][0], 0.0);
+        solver.accept(&mut work, &mut x, &mut y, h, &mut 0).unwrap();
+        assert!(solver.dense_valid);
+        assert_eq!(solver.dense_degree, expected_degree);
+        assert!(!solver.dense_ready);
+        assert_eq!(x, h);
+        approx_eq(solver.dense_poly[0][0], 0.0, 1.0e-15);
+        assert!(solver.dense_poly[1][0] != 0.0);
+    }
+
+    #[test]
+    fn dense_error_factor_matches_odex_reference() {
+        let expected: [(usize, f64); 5] = [
+            (1, 0.00894427190999916),
+            (3, 0.00011928820530393167),
+            (5, 7.396095223550401e-7),
+            (9, 6.087325272458579e-12),
+            (11, 9.873921158055867e-15),
+        ];
+        for &(mu, want) in &expected {
+            let got = dense_error_factor(mu);
+            assert!(got.is_finite() && got > 0.0);
+            let rel = (got - want).abs() / want.abs();
+            assert!(rel < 1.0e-12, "mu={} got={:.17e} want={:.17e} rel={:.3e}", mu, got, want, rel);
+        }
+        for mu in 2..=11 {
+            assert!(dense_error_factor(mu) < dense_error_factor(mu - 1));
+        }
+    }
+
+    #[test]
+    fn dense_scaled_rms_scales_and_handles_invalid_inputs() {
+        let empty = Vector::new(0);
+        assert_eq!(dense_scaled_rms(&empty, &empty, &empty, 1.0e-4, 1.0e-4), 0.0);
+
+        let coeff = Vector::from(&[2.0]);
+        let y0 = Vector::from(&[1.0]);
+        let y1 = Vector::from(&[-3.0]);
+        approx_eq(dense_scaled_rms(&coeff, &y0, &y1, 1.0e-4, 1.0e-4), 5000.0, 1.0e-9);
+
+        let coeff2 = Vector::from(&[3.0, 4.0]);
+        let one = Vector::from(&[1.0, 1.0]);
+        approx_eq(dense_scaled_rms(&coeff2, &one, &one, 1.0, 0.0), 12.5_f64.sqrt(), 1.0e-14);
+
+        // No 1e-10 floor for the dense estimator
+        let tiny = Vector::from(&[1.0e-12]);
+        let zero = Vector::from(&[0.0]);
+        let r = dense_scaled_rms(&tiny, &zero, &zero, 1.0, 0.0);
+        assert!((r - 1.0e-12).abs() < 1.0e-24, "r={:.17e}", r);
+
+        let nan = Vector::from(&[f64::NAN]);
+        assert!(dense_scaled_rms(&nan, &zero, &zero, 1.0, 0.0).is_infinite());
+        let inf = Vector::from(&[f64::INFINITY]);
+        assert!(dense_scaled_rms(&inf, &zero, &zero, 1.0, 0.0).is_infinite());
+
+        // Zero or non-finite scale factors must not be masked
+        assert!(dense_scaled_rms(&tiny, &zero, &zero, 0.0, 0.0).is_infinite());
+        let huge = Vector::from(&[1.0e200]);
+        let neg = Vector::from(&[-1.0e200]);
+        assert!(dense_scaled_rms(&huge, &zero, &neg, 1.0e-300, 1.0e-300).is_infinite());
+
+        // Sum overflow
+        let big = Vector::from(&[1.0e308, 1.0e308]);
+        let z2 = Vector::from(&[0.0, 0.0]);
+        assert!(dense_scaled_rms(&big, &z2, &z2, 1.0e-308, 0.0).is_infinite());
+    }
+
+    #[test]
+    fn dense_step_factor_clamps_and_guards() {
+        approx_eq(dense_step_factor(1.0, 5, 0.001, 4.0), 1.0, 1.0e-15);
+        approx_eq(dense_step_factor(32.0, 5, 0.001, 4.0), 0.5, 1.0e-15);
+        approx_eq(dense_step_factor(0.0, 5, 0.001, 4.0), 4.0, 1.0e-15);
+        approx_eq(dense_step_factor(-1.0, 5, 0.001, 4.0), 4.0, 1.0e-15);
+        approx_eq(dense_step_factor(1.0e300, 5, 0.001, 4.0), 0.001, 1.0e-15);
+        approx_eq(dense_step_factor(f64::INFINITY, 5, 0.001, 4.0), 0.5, 1.0e-15);
+        approx_eq(dense_step_factor(f64::NAN, 5, 0.001, 4.0), 0.5, 1.0e-15);
+        approx_eq(dense_step_factor(f64::INFINITY, 5, 0.001, 0.2), 0.2, 1.0e-15);
+    }
+
+    #[test]
+    fn dense_step_rejects_large_interpolation_error() {
+        let system = System::new(1, |f: &mut Vector, x: f64, y: &Vector, _: &mut u8| {
+            f[0] = x + y[0];
+            Ok(())
+        });
+        let mut params = Params::new(Method::Gbs);
+        params.set_tolerances(1.0e-10, 1.0e-10, None).unwrap();
+        let mut solver = Extrapolation::new(params, system).unwrap();
+        solver.enable_dense_output().unwrap();
+        let y = Vector::from(&[0.0]);
+        let mut work = crate::Workspace::new(Method::Gbs);
+        work.reset(2.0, 1.0e-4);
+        solver.step(&mut work, 0.0, &y, 2.0, &mut 0).unwrap();
+        assert!(work.rel_error < 1.0);
+        assert!(work.reject_requested);
+        assert!(!solver.step_rejected);
+        assert!(solver.dense_ready);
+        assert!(solver.dense_errint > 10.0);
+        assert!(solver.dense_h_opt.is_finite() && solver.dense_h_opt > 0.0 && solver.dense_h_opt < 2.0);
+        assert_eq!(solver.reject_h_new, solver.dense_h_opt);
+        solver.reject(&mut work, 2.0);
+        assert_eq!(work.h_new, solver.dense_h_opt);
+    }
+
+    #[test]
+    fn dense_step_caps_next_step_without_rejecting_for_small_error() {
+        let make = || {
+            let system = System::new(1, |f: &mut Vector, x: f64, y: &Vector, _: &mut u8| {
+                f[0] = x + y[0];
+                Ok(())
+            });
+            let mut params = Params::new(Method::Gbs);
+            params.set_tolerances(1.0e-6, 1.0e-6, None).unwrap();
+            Extrapolation::new(params, system).unwrap()
+        };
+        let y0 = Vector::from(&[0.0]);
+        let h = 0.1;
+
+        let mut plain = make();
+        let mut plain_work = crate::Workspace::new(Method::Gbs);
+        plain_work.reset(h, 1.0e-4);
+        plain.step(&mut plain_work, 0.0, &y0, h, &mut 0).unwrap();
+        let mut x_plain = 0.0;
+        let mut y_plain = y0.clone();
+        plain.accept(&mut plain_work, &mut x_plain, &mut y_plain, h, &mut 0).unwrap();
+
+        let mut dense = make();
+        dense.enable_dense_output().unwrap();
+        let mut dense_work = crate::Workspace::new(Method::Gbs);
+        dense_work.reset(h, 1.0e-4);
+        dense.step(&mut dense_work, 0.0, &y0, h, &mut 0).unwrap();
+        assert!(!dense_work.reject_requested);
+        assert!(dense.dense_errint < 1.0);
+        assert!(dense.dense_h_opt > 0.0);
+        let mut x_dense = 0.0;
+        let mut y_dense = y0.clone();
+        dense.accept(&mut dense_work, &mut x_dense, &mut y_dense, h, &mut 0).unwrap();
+        assert!(dense_work.h_new <= dense.dense_h_opt);
+        assert!(dense_work.h_new < plain_work.h_new);
+        approx_eq(dense_work.h_new, dense.dense_h_opt, 1.0e-15);
+    }
+
+    #[test]
+    fn dense_staging_state_resets_and_handles_non_finite_scale() {
+        let system = System::new(1, |f: &mut Vector, x: f64, y: &Vector, _: &mut u8| {
+            f[0] = x + y[0];
+            Ok(())
+        });
+        let params = Params::new(Method::Gbs);
+        let mut solver = Extrapolation::new(params, system).unwrap();
+        solver.enable_dense_output().unwrap();
+        let y = Vector::from(&[0.0]);
+        let mut work = crate::Workspace::new(Method::Gbs);
+        work.reset(0.1, 1.0e-4);
+        solver.step(&mut work, 0.0, &y, 0.1, &mut 0).unwrap();
+        assert!(solver.dense_ready);
+        solver.reset();
+        assert_eq!(solver.dense_ready, false);
+        assert_eq!(solver.dense_degree_try, 0);
+        assert_eq!(solver.dense_errint, 0.0);
+        assert_eq!(solver.dense_h_opt, f64::INFINITY);
+        assert_eq!(solver.dense_build_error, None);
+
+        solver.enable_dense_output().unwrap();
+        solver.step(&mut work, 0.0, &y, 0.1, &mut 0).unwrap();
+        assert!(solver.dense_ready);
+        let mut params = Params::new(Method::Gbs);
+        params.gbs.k_max = 2;
+        solver.update_params(params).unwrap();
+        assert_eq!(solver.dense_ready, false);
+        assert_eq!(solver.dense_poly_try.len(), 6);
+        assert_eq!(solver.dense_errint, 0.0);
+        assert_eq!(solver.dense_h_opt, f64::INFINITY);
+        assert_eq!(solver.dense_build_error, None);
+
+        // Zero tolerances make the dense scale invalid: errint becomes infinity and h_opt falls back
+        solver.enable_dense_output().unwrap();
+        solver.params.tol.abs = 0.0;
+        solver.params.tol.rel = 0.0;
+        solver.selected_k = 1;
+        solver.w = Vector::from(&[0.0]);
+        solver.f0 = Vector::from(&[0.0]);
+        let mut w2 = crate::Workspace::new(Method::Gbs);
+        w2.reset(0.1, 1.0e-4);
+        let (degree, errint, h_opt) = solver.build_dense_staging(&mut w2, 0.0, 0.1, &y, &mut 0).unwrap();
+        assert!(degree >= 5);
+        assert!(errint.is_infinite());
+        approx_eq(h_opt, 0.05, 1.0e-15);
+    }
+
+    #[test]
+    fn reject_debug_with_requested_dense_rejection() {
+        let system = dummy_system();
+        let mut params = Params::new(Method::Gbs);
+        params.debug = true;
+        let mut solver = Extrapolation::new(params, system).unwrap();
+        let mut work = crate::Workspace::new(Method::Gbs);
+        work.reject_requested = true;
+        solver.dense_errint = 42.0;
+        solver.reject_h_new = 0.05;
+        solver.reject(&mut work, 0.1);
+        assert_eq!(work.h_new, 0.05);
+    }
+
+    #[test]
+    fn dense_direct_build_error_clears_state() {
+        let system = System::new(1, |f: &mut Vector, x: f64, y: &Vector, _: &mut u8| {
+            f[0] = x + y[0];
+            Ok(())
+        });
+        let mut params = Params::new(Method::Gbs);
+        params.set_tolerances(1.0e-10, 1.0e-10, None).unwrap();
+        let mut solver = Extrapolation::new(params, system).unwrap();
+        solver.enable_dense_output().unwrap();
+        solver.selected_k = 1;
+        solver.w = Vector::from(&[0.0]);
+        solver.f0 = Vector::from(&[f64::NAN]);
+        solver.dense_valid = true;
+        solver.dense_degree = 5;
+        let y = Vector::from(&[0.0]);
+        let mut work = crate::Workspace::new(Method::Gbs);
+        work.reset(0.1, 1.0e-4);
+        let err = solver.build_dense_direct(&mut work, 0.0, 0.1, &y, &mut 0).err();
+        assert_eq!(err, Some("an element of the vector is either infinite or NaN"));
+        assert_eq!(solver.dense_valid, false);
+        assert_eq!(solver.dense_degree, 0);
     }
 }

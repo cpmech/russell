@@ -340,17 +340,90 @@ fn test_gbs_dense_output_with_rejections() {
     assert_eq!(*ys1.last().unwrap(), y0[1]);
     vec_approx_eq(&y0, &y_ref, 1e-7);
 
-    // Dense-only evaluations must not change the accepted trajectory or final solution
+    // Dense output may tighten steps via interpolation-error control, so compare within tolerance
     let (system_plain, x0_plain, mut y0_plain, mut args_plain, _) = Samples::brusselator_ode();
     let mut params_plain = Params::new(Method::Gbs);
     params_plain.set_tolerances(1e-10, 1e-10, None).unwrap();
     let mut solver_plain = OdeSolver::new(params_plain, system_plain).unwrap();
     solver_plain.solve(&mut y0_plain, x0_plain, 20.0, None, &mut args_plain, None).unwrap();
-    assert_eq!(y0[0], y0_plain[0]);
-    assert_eq!(y0[1], y0_plain[1]);
-    assert_eq!(solver_plain.stats().n_steps, stats_dense.n_steps);
-    assert_eq!(solver_plain.stats().n_accepted, stats_dense.n_accepted);
-    assert_eq!(solver_plain.stats().n_rejected, stats_dense.n_rejected);
+    assert!((y0[0] - y0_plain[0]).abs() < 1e-8);
+    assert!((y0[1] - y0_plain[1]).abs() < 1e-8);
+    assert!(stats_dense.n_steps >= solver_plain.stats().n_steps);
+}
+
+#[test]
+fn test_gbs_dense_output_interpolation_error_control() {
+    let exact = |x: f64| f64::exp(x) - x - 1.0;
+
+    // Plain solve accepts the large initial step
+    let mut params_plain = Params::new(Method::Gbs);
+    params_plain.set_tolerances(1e-10, 1e-10, None).unwrap();
+    params_plain.step.h_ini = 2.0;
+    let mut solver_plain = OdeSolver::new(params_plain, simple_system()).unwrap();
+    let mut y_plain = Vector::from(&[0.0]);
+    let mut args_plain = 0;
+    solver_plain.solve(&mut y_plain, 0.0, 2.0, None, &mut args_plain, None).unwrap();
+    let stats_plain = *solver_plain.stats();
+    assert_eq!(stats_plain.n_rejected, 0);
+
+    // Dense solve rejects the first step because the interpolation error is too large
+    let mut params_dense = Params::new(Method::Gbs);
+    params_dense.set_tolerances(1e-10, 1e-10, None).unwrap();
+    params_dense.step.h_ini = 2.0;
+    let mut solver_dense = OdeSolver::new(params_dense, simple_system()).unwrap();
+    let mut y_dense = Vector::from(&[0.0]);
+    let mut args_dense = 0;
+    let mut out = Output::new();
+    out.set_dense_h_out(0.1).unwrap().set_dense_recording(&[0]);
+    out.set_step_recording(&[0]);
+    solver_dense.solve(&mut y_dense, 0.0, 2.0, None, &mut args_dense, Some(&mut out)).unwrap();
+    let stats_dense = *solver_dense.stats();
+    assert!(
+        stats_dense.n_steps > stats_plain.n_steps,
+        "dense steps={} plain steps={}",
+        stats_dense.n_steps,
+        stats_plain.n_steps
+    );
+    assert!(stats_dense.n_accepted > stats_plain.n_accepted);
+    // First-step dense rejection uses h_dense, not the m_first_reject=0.1 shortcut
+    assert!(out.step_x()[1] > 0.2, "first accepted step={}", out.step_x()[1]);
+    // Dense output accuracy is controlled
+    let max_err = out
+        .dense_x()
+        .iter()
+        .zip(out.dense_y(0).iter())
+        .map(|(&x, &v)| (v - exact(x)).abs())
+        .fold(0.0_f64, f64::max);
+    println!(
+        "GBS dense error control: rejected={}, first_h={}, max_err={:.3e}, final_err={:.3e}",
+        stats_dense.n_rejected,
+        out.step_x()[1],
+        max_err,
+        (y_dense[0] - exact(2.0)).abs()
+    );
+    assert!(max_err < 5e-8, "max dense error={:.3e}", max_err);
+    assert!(out.dense_y(0).iter().all(|v| v.is_finite()));
+    assert_eq!(*out.dense_y(0).last().unwrap(), y_dense[0]);
+    assert!((y_dense[0] - exact(2.0)).abs() < 1e-8);
+    assert!((y_dense[0] - y_plain[0]).abs() < 1e-8);
+}
+
+#[test]
+fn test_gbs_dense_output_fixed_step_ignores_interpolation_error_control() {
+    let mut params = Params::new(Method::Gbs);
+    params.set_tolerances(1e-10, 1e-10, None).unwrap();
+    let mut solver = OdeSolver::new(params, simple_system()).unwrap();
+    let mut y = Vector::from(&[0.0]);
+    let mut args = 0;
+    let mut out = Output::new();
+    out.set_dense_h_out(0.5).unwrap().set_dense_recording(&[0]);
+    solver.solve(&mut y, 0.0, 2.0, Some(2.0), &mut args, Some(&mut out)).unwrap();
+    let stats = *solver.stats();
+    assert_eq!(stats.n_accepted, 1);
+    assert_eq!(stats.n_rejected, 0);
+    assert_eq!(out.dense_x().len(), 5);
+    assert!(out.dense_y(0).iter().all(|v| v.is_finite()));
+    assert_eq!(*out.dense_y(0).last().unwrap(), y[0]);
 }
 
 #[test]
@@ -455,10 +528,7 @@ fn test_gbs_dense_output_repeat_and_toggle() {
     solver.solve(&mut y, 0.0, 1.0, None, &mut args, Some(&mut out_plain)).unwrap();
     let y_plain = y[0];
     let stats_plain = *solver.stats();
-    assert_eq!(y_plain, y_dense1);
-    assert_eq!(stats_plain.n_steps, stats_dense1.n_steps);
-    assert_eq!(stats_plain.n_accepted, stats_dense1.n_accepted);
-    assert_eq!(stats_plain.n_rejected, stats_dense1.n_rejected);
+    assert!((y_plain - y_dense1).abs() < 1e-10, "plain={:.16e} dense={:.16e}", y_plain, y_dense1);
     assert!(stats_plain.n_function < stats_dense1.n_function);
     assert_eq!(out_plain.step_x().len(), stats_plain.n_accepted + 1);
 

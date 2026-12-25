@@ -247,6 +247,7 @@ impl<'a, A> OdeSolver<'a, A> {
 
                 // step
                 self.work.stats.n_steps += 1;
+                self.work.reject_requested = false;
                 self.actual.step(&mut self.work, x, y, h, args)?;
 
                 // update x and y
@@ -298,6 +299,7 @@ impl<'a, A> OdeSolver<'a, A> {
 
             // step
             self.work.stats.n_steps += 1;
+            self.work.reject_requested = false;
             self.actual.step(&mut self.work, x, y, h, args)?;
 
             // handle diverging iterations
@@ -311,7 +313,7 @@ impl<'a, A> OdeSolver<'a, A> {
             }
 
             // accept step
-            if self.work.rel_error < 1.0 {
+            if self.work.rel_error < 1.0 && !self.work.reject_requested {
                 // update x and y
                 self.work.stats.n_accepted += 1;
                 self.actual.accept(&mut self.work, &mut x, y, h, args)?;
@@ -362,7 +364,7 @@ impl<'a, A> OdeSolver<'a, A> {
                 last_step = false;
 
                 // recompute stepsize
-                if self.work.stats.n_accepted == 0 && self.params.step.m_first_reject > 0.0 {
+                if self.work.stats.n_accepted == 0 && self.params.step.m_first_reject > 0.0 && !self.work.reject_requested {
                     self.work.h_new = h * self.params.step.m_first_reject;
                 } else {
                     self.actual.reject(&mut self.work, h);

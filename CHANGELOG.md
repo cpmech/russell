@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `russell_ode`: GBS dense output now implements the ODEX/HNW Eq. 9.45 interpolation-error
+  estimator, rejecting variable steps with `errint > 10` and limiting the next step size by
+  the dense-output estimate; fixed-step solves are unaffected.
+
 ### Fixed
 
 - `russell_ode`: GBS dense output now returns an error when dense coefficients are
@@ -16,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `russell_ode`: GBS dense output now collects derivative and midpoint grids only for
   even columns.
+- `russell_ode`: dense-enabled GBS variable-step solves may take different steps because
+  interpolation error now influences step-size control; solves without dense output are unchanged.
 
 ## [6.2.1] - 2026-12-24
 

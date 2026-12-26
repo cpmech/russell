@@ -673,16 +673,54 @@ where
         if v.dim() != self.nrow {
             return Err("v vector is incompatible");
         }
-        let mirror_required = self.symmetric.triangular();
-        v.fill(T::zero());
-        for i in 0..self.nrow {
-            for p in self.row_pointers[i]..self.row_pointers[i + 1] {
-                let j = self.col_indices[p as usize] as usize;
-                let aij = self.values[p as usize];
-                v[i] += alpha * aij * u[j];
-                if mirror_required && i != j {
-                    v[j] += alpha * aij * u[i];
+        let u_data = u.as_data().as_slice();
+        let v_data = v.as_mut_data().as_mut_slice();
+        let row_pointers = &self.row_pointers[..=self.nrow];
+        let nnz = row_pointers[self.nrow] as usize;
+        let col_indices = &self.col_indices[..nnz];
+        let values = &self.values[..nnz];
+        if self.symmetric.triangular() {
+            v_data.fill(T::zero());
+            for (i, w) in row_pointers.windows(2).enumerate() {
+                let start = w[0] as usize;
+                let end = w[1] as usize;
+                let cols = &col_indices[start..end];
+                let vals = &values[start..end];
+                let mut sum = v_data[i];
+                let ui = u_data[i];
+                for (&col, &aij) in cols.iter().zip(vals.iter()) {
+                    let j = col as usize;
+                    let alpha_aij = alpha * aij;
+                    sum += alpha_aij * u_data[j];
+                    if i != j {
+                        v_data[j] += alpha_aij * ui;
+                    }
                 }
+                v_data[i] = sum;
+            }
+        } else {
+            for (vi, w) in v_data.iter_mut().zip(row_pointers.windows(2)) {
+                let start = w[0] as usize;
+                let end = w[1] as usize;
+                let cols = &col_indices[start..end];
+                let vals = &values[start..end];
+                let mut sum = T::zero();
+                let mut col_chunks = cols.chunks_exact(4);
+                let mut val_chunks = vals.chunks_exact(4);
+                for (cc, vv) in col_chunks.by_ref().zip(val_chunks.by_ref()) {
+                    let p0 = alpha * vv[0] * u_data[cc[0] as usize];
+                    let p1 = alpha * vv[1] * u_data[cc[1] as usize];
+                    let p2 = alpha * vv[2] * u_data[cc[2] as usize];
+                    let p3 = alpha * vv[3] * u_data[cc[3] as usize];
+                    sum += p0;
+                    sum += p1;
+                    sum += p2;
+                    sum += p3;
+                }
+                for (&col, &aij) in col_chunks.remainder().iter().zip(val_chunks.remainder().iter()) {
+                    sum += alpha * aij * u_data[col as usize];
+                }
+                *vi = sum;
             }
         }
         Ok(())
@@ -1207,6 +1245,40 @@ mod tests {
         // call mat_vec_mul again to make sure the vector is filled with zeros before the sum
         csr.mat_vec_mul(&mut v, cpx!(2.0, 4.0), &u).unwrap();
         complex_vec_approx_eq(&v, correct, 1e-15);
+    }
+
+    #[test]
+    fn mat_vec_mul_bit_exact_across_row_lengths() {
+        // Exercise empty rows and row lengths 1..=13 (covering 4-wide chunks and all remainders)
+        let nrow = 14;
+        let ncol = 14;
+        let mut row_pointers = Vec::with_capacity(nrow + 1);
+        let mut col_indices = Vec::new();
+        let mut values = Vec::new();
+        row_pointers.push(0);
+        for i in 0..nrow {
+            for j in 0..i {
+                col_indices.push(j as i32);
+                values.push(((i * 7 + j * 3) as f64) * 0.125 - 1.5);
+            }
+            row_pointers.push(col_indices.len() as i32);
+        }
+        let csr = NumCsrMatrix::<f64>::new(nrow, ncol, row_pointers.clone(), col_indices.clone(), values.clone(), Sym::No).unwrap();
+        let u_data: Vec<f64> = (0..ncol).map(|j| 0.75 + (j as f64) * 0.3125).collect();
+        let u = Vector::from(&u_data);
+        let alpha = 1.375;
+        let mut v = Vector::from(&vec![99.0; nrow]);
+        csr.mat_vec_mul(&mut v, alpha, &u).unwrap();
+        let mut expected = vec![0.0; nrow];
+        for i in 0..nrow {
+            for p in row_pointers[i]..row_pointers[i + 1] {
+                let j = col_indices[p as usize] as usize;
+                expected[i] += alpha * values[p as usize] * u_data[j];
+            }
+        }
+        for i in 0..nrow {
+            assert_eq!(v[i].to_bits(), expected[i].to_bits());
+        }
     }
 
     #[test]

@@ -480,24 +480,31 @@ fn fixed_step_terminal_endpoint_root_is_reported_without_extra_step() {
     approx_eq(events.hits()[0].x, 0.5, 1e-12);
     approx_eq(y[0], 0.5, 1e-12);
     assert_eq!(solver.stats().n_accepted, 2);
+    assert_eq!(solver.stats().n_rejected, 1);
+    assert_eq!(solver.stats().n_steps, 3);
     assert_eq!(out.step_x().len(), 3);
     approx_eq(*out.step_x().last().unwrap(), 0.5, 1e-12);
     approx_eq(*out.step_y(0).last().unwrap(), 0.5, 1e-12);
 }
 
 #[test]
-fn final_endpoint_root_is_reported() {
-    let mut solver = new_solver(Method::DoPri5, linear_system());
-    let mut y = Vector::from(&[0.0]);
-    let mut args: u8 = 0;
-    let mut events: Events<u8> = Events::new();
-    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 1.0));
-    solver
-        .solve_with_events(&mut y, 0.0, 1.0, Some(0.25), &mut args, None, &mut events)
-        .unwrap();
-    assert_eq!(events.hits().len(), 1);
-    approx_eq(events.hits()[0].x, 1.0, 1e-12);
-    approx_eq(events.hits()[0].y[0], 1.0, 1e-12);
+fn final_endpoint_zero_is_not_reported() {
+    for crossing in [true, false] {
+        let mut solver = new_solver(Method::DoPri5, linear_system());
+        let mut y = Vector::from(&[0.0]);
+        let mut args: u8 = 0;
+        let mut events: Events<u8> = Events::new();
+        events.add(Event::new(
+            move |x: f64, _y: &Vector, _args: &u8| {
+                if crossing { x - 1.0 } else { (x - 1.0) * (x - 1.0) }
+            },
+        ));
+        solver
+            .solve_with_events(&mut y, 0.0, 1.0, Some(0.25), &mut args, None, &mut events)
+            .unwrap();
+        assert!(events.hits().is_empty());
+        approx_eq(y[0], 1.0, 1e-12);
+    }
 }
 
 #[test]
@@ -520,6 +527,8 @@ fn variable_step_boundary_terminal_event_rolls_back_stats() {
     approx_eq(events.hits()[0].x, first_step_end, 1e-14);
     approx_eq(y[0], first_step_end, 1e-14);
     assert_eq!(solver.stats().n_accepted, 1);
+    assert_eq!(solver.stats().n_rejected, 1);
+    assert_eq!(solver.stats().n_steps, solver.stats().n_accepted + solver.stats().n_rejected);
     assert!(events.terminated());
 }
 
@@ -549,19 +558,85 @@ fn pending_boundary_survives_zero_plateau_step() {
 
 #[test]
 fn extreme_asymmetric_scaled_event_function_is_supported() {
+    for huge_left in [true, false] {
+        let mut solver = new_solver(Method::DoPri5, linear_system());
+        let mut y = Vector::from(&[0.0]);
+        let mut args: u8 = 0;
+        let mut events: Events<u8> = Events::new();
+        events.add(
+            Event::new(move |x: f64, _y: &Vector, _args: &u8| {
+                let d = x - 0.5;
+                let scale = if (x < 0.5) == huge_left { 1e300 } else { 1e-300 };
+                scale * d
+            })
+            .with_terminal(true),
+        );
+        solver.solve_with_events(&mut y, 0.0, 1.0, None, &mut args, None, &mut events).unwrap();
+        assert_eq!(events.hits().len(), 1);
+        approx_eq(events.hits()[0].x, 0.5, 1e-10);
+        approx_eq(y[0], 0.5, 1e-10);
+    }
+}
+
+#[test]
+fn nonfinite_event_at_step_start_errors() {
     let mut solver = new_solver(Method::DoPri5, linear_system());
     let mut y = Vector::from(&[0.0]);
     let mut args: u8 = 0;
     let mut events: Events<u8> = Events::new();
-    events.add(
-        Event::new(|x: f64, _y: &Vector, _args: &u8| {
-            let d = x - 0.5;
-            if d < 0.0 { 1e-300 * d } else { 1e300 * d }
-        })
-        .with_terminal(true),
-    );
-    solver.solve_with_events(&mut y, 0.0, 1.0, None, &mut args, None, &mut events).unwrap();
+    events.add(Event::new(|_x: f64, _y: &Vector, _args: &u8| f64::NAN));
+    let err = solver.solve_with_events(&mut y, 0.0, 1.0, Some(0.5), &mut args, None, &mut events).err();
+    assert_eq!(err, Some("event function returned a non-finite value"));
+}
+
+#[test]
+fn near_start_interior_terminal_root_is_not_rolled_back() {
+    let target = 0.25 + 1e-16;
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(move |x: f64, _y: &Vector, _args: &u8| x - target).with_terminal(true));
+    let mut out = Output::new();
+    out.set_step_recording(&[0]);
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, Some(0.25), &mut args, Some(&mut out), &mut events)
+        .unwrap();
     assert_eq!(events.hits().len(), 1);
-    approx_eq(events.hits()[0].x, 0.5, 1e-10);
-    approx_eq(y[0], 0.5, 1e-10);
+    approx_eq(events.hits()[0].x, target, 1e-15);
+    approx_eq(y[0], target, 1e-15);
+    assert_eq!(solver.stats().n_accepted, 2);
+    assert_eq!(out.step_x().len(), 3);
+    approx_eq(*out.step_x().last().unwrap(), target, 1e-15);
+}
+
+#[test]
+fn nonfinite_event_after_terminal_root_is_ignored() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.25).with_terminal(true));
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| if x > 0.4 { f64::NAN } else { x - 0.1 }));
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, Some(0.5), &mut args, None, &mut events)
+        .unwrap();
+    assert_eq!(events.hits().len(), 2);
+    assert_eq!(events.hits()[0].index, 1);
+    approx_eq(events.hits()[0].x, 0.1, 1e-12);
+    assert_eq!(events.hits()[1].index, 0);
+    approx_eq(events.hits()[1].x, 0.25, 1e-12);
+    approx_eq(y[0], 0.25, 1e-12);
+}
+
+#[test]
+fn nonfinite_event_before_terminal_root_still_errors() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.75).with_terminal(true));
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| if x > 0.4 { f64::NAN } else { 1.0 }));
+    let err = solver.solve_with_events(&mut y, 0.0, 1.0, Some(1.0), &mut args, None, &mut events).err();
+    assert_eq!(err, Some("event function returned a non-finite value"));
 }

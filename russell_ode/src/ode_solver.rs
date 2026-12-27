@@ -1,17 +1,9 @@
 use crate::constants::N_EQUAL_STEPS;
-use crate::events::{Events, detect_events_in_step};
+use crate::events::{EventStop, Events, detect_events_in_step};
 use crate::{EulerBackward, EulerForward, ExplicitRungeKutta, Extrapolation, Radau5};
 use crate::{Method, OdeSolverTrait, Params, Stats, System, Workspace};
 use crate::{Output, StrError};
 use russell_lab::{Vector, vec_all_finite};
-
-/// Outcome of applying a terminal event to an accepted step.
-enum TerminalEventOutcome {
-    /// The accepted step was truncated at a root inside the step.
-    Truncated,
-    /// The terminal root occurred at the previous accepted step boundary; the tentative step is rolled back.
-    Boundary,
-}
 
 /// Implements a numerical solver for systems of ODEs
 ///
@@ -229,29 +221,32 @@ impl<'a, A> OdeSolver<'a, A> {
         self.solve_impl(y0, x0, x1, h_equal, args, output, Some(events))
     }
 
-    /// Applies a terminal event to the current accepted step, updating x/y and running Output when
-    /// the step is truncated. Boundary events belong to the previous accepted step, so no extra
-    /// Output step is emitted for them and the caller rolls back the tentative accepted step.
+    /// Applies an explicit terminal event stop to the current accepted step. Inside-step roots
+    /// truncate the step and run Output with the full-step dense context; boundary roots belong to
+    /// the previous accepted step, so no extra Output step is emitted and the caller rolls back the
+    /// tentative accepted step.
     fn finish_terminal_event(
         &mut self,
         x: &mut f64,
         y: &mut Vector,
         h_full: f64,
-        event_x: f64,
-        event_y: Vector,
+        stop: EventStop,
         output: Option<&mut Output<'a, A>>,
         args: &mut A,
-    ) -> Result<TerminalEventOutcome, StrError> {
-        let accepted_x = *x;
-        let h_truncated = event_x - (accepted_x - h_full);
-        let boundary_tol = 10.0 * f64::EPSILON * f64::max(1.0, accepted_x.abs());
-        if h_truncated <= boundary_tol {
+    ) -> Result<bool, StrError> {
+        let (event_x, event_y, is_boundary) = match stop {
+            EventStop::Inside { x, y } => (x, y, false),
+            EventStop::Boundary { x, y } => (x, y, true),
+        };
+        if is_boundary {
             *x = event_x;
             *y = event_y;
             self.work.stats.stop_sw_step();
             self.work.stats.stop_sw_total();
-            return Ok(TerminalEventOutcome::Boundary);
+            return Ok(true);
         }
+        let accepted_x = *x;
+        let h_truncated = event_x - (accepted_x - h_full);
         let accepted_y = y.clone();
         *x = event_x;
         *y = event_y;
@@ -262,7 +257,7 @@ impl<'a, A> OdeSolver<'a, A> {
         }
         self.work.stats.stop_sw_step();
         self.work.stats.stop_sw_total();
-        Ok(TerminalEventOutcome::Truncated)
+        Ok(false)
     }
 
     fn solve_impl<'e>(
@@ -337,8 +332,7 @@ impl<'a, A> OdeSolver<'a, A> {
 
         // equal-stepping loop
         if let Some(nstep) = nstep_equal {
-            for step_idx in 0..nstep {
-                let is_final_step = step_idx + 1 == nstep;
+            for _ in 0..nstep {
                 self.work.stats.sw_step.reset();
 
                 // step
@@ -355,10 +349,11 @@ impl<'a, A> OdeSolver<'a, A> {
 
                 // event detection
                 if let Some(evs) = events.as_deref_mut() {
-                    if let Some((event_x, event_y)) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args, is_final_step)? {
-                        let outcome = self.finish_terminal_event(&mut x, y, h, event_x, event_y, output.as_deref_mut(), args)?;
-                        if matches!(outcome, TerminalEventOutcome::Boundary) {
+                    if let Some(stop) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args)? {
+                        let boundary = self.finish_terminal_event(&mut x, y, h, stop, output.as_deref_mut(), args)?;
+                        if boundary {
                             self.work.stats.n_accepted -= 1;
+                            self.work.stats.n_rejected += 1;
                         }
                         return Ok(());
                     }
@@ -446,11 +441,11 @@ impl<'a, A> OdeSolver<'a, A> {
 
                 // event detection
                 if let Some(evs) = events.as_deref_mut() {
-                    let is_final_step = last_step || x >= x1 - 10.0 * f64::EPSILON;
-                    if let Some((event_x, event_y)) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args, is_final_step)? {
-                        let outcome = self.finish_terminal_event(&mut x, y, h, event_x, event_y, output.as_deref_mut(), args)?;
-                        if matches!(outcome, TerminalEventOutcome::Boundary) {
+                    if let Some(stop) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args)? {
+                        let boundary = self.finish_terminal_event(&mut x, y, h, stop, output.as_deref_mut(), args)?;
+                        if boundary {
                             self.work.stats.n_accepted -= 1;
+                            self.work.stats.n_rejected += 1;
                             self.work.h_prev = prev_h_prev;
                             self.work.rel_error_prev = prev_rel_error_prev;
                             self.work.stats.h_accepted = prev_h_accepted;

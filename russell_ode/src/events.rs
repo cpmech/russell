@@ -1,6 +1,6 @@
 use crate::OdeSolverTrait;
 use crate::StrError;
-use russell_lab::{RootFinder, Vector, vec_copy};
+use russell_lab::{RootFinder, Vector};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
@@ -130,6 +130,8 @@ pub struct Events<'a, A> {
     pub(crate) hits: Vec<EventHit>,
     /// Pending step-boundary zeros, one per event definition.
     pending: Vec<Option<PendingBoundary>>,
+    /// Reusable dense-state samples at the scan nodes, shared by all events.
+    sample_y: Vec<Vector>,
 }
 
 impl<'a, A> Default for Events<'a, A> {
@@ -145,6 +147,7 @@ impl<'a, A> Events<'a, A> {
             definitions: Vec::new(),
             hits: Vec::new(),
             pending: Vec::new(),
+            sample_y: Vec::new(),
         }
     }
 
@@ -201,6 +204,7 @@ impl<'a, A> Events<'a, A> {
 struct Candidate {
     hit: EventHit,
     tol: f64,
+    boundary: bool,
 }
 
 /// Computes an automatic event-time tolerance scaled by machine precision and time scale.
@@ -268,6 +272,7 @@ fn refine_root<A>(
 }
 
 /// Records one candidate crossing with an already interpolated event state.
+#[allow(clippy::too_many_arguments)]
 fn push_candidate_with_y<A>(
     candidates: &mut Vec<Candidate>,
     event_index: usize,
@@ -275,6 +280,7 @@ fn push_candidate_with_y<A>(
     x_root: f64,
     y_hit: Vector,
     effective_tol: f64,
+    boundary: bool,
 ) {
     candidates.push(Candidate {
         hit: EventHit {
@@ -286,6 +292,7 @@ fn push_candidate_with_y<A>(
             terminal: event.terminal,
         },
         tol: effective_tol,
+        boundary,
     });
 }
 
@@ -303,18 +310,34 @@ fn push_candidate<A>(
     effective_tol: f64,
 ) {
     let mut y_hit = Vector::new(y_end.dim());
-    if x_root == x_end {
-        vec_copy(&mut y_hit, y_end).unwrap();
-    } else {
-        solver.dense_output(&mut y_hit, x_root, x_end, y_end, h);
-    }
-    push_candidate_with_y(candidates, event_index, event, x_root, y_hit, effective_tol);
+    solver.dense_output(&mut y_hit, x_root, x_end, y_end, h);
+    push_candidate_with_y(candidates, event_index, event, x_root, y_hit, effective_tol, false);
+}
+
+/// Result of a terminal event stop returned by step detection.
+pub(crate) enum EventStop {
+    /// Terminal root inside the current accepted step.
+    Inside {
+        /// Event time.
+        x: f64,
+        /// State at the event time.
+        y: Vector,
+    },
+    /// Terminal root at the previous accepted step boundary, confirmed by outgoing sign.
+    Boundary {
+        /// Event time.
+        x: f64,
+        /// State at the event time.
+        y: Vector,
+    },
 }
 
 /// Scans one accepted step for event crossings.
 ///
-/// Returns `Some((x_event, y_event))` when a terminal event is hit; all hits up to and including
-/// simultaneous terminal hits are appended to `events.hits` in chronological/registration order.
+/// Returns a terminal stop when a terminal event is hit; all hits up to and including
+/// simultaneous terminal hits are appended to events.hits in chronological/registration order.
+/// Non-finite event values are deferred until after the earliest terminal root is known: they
+/// are ignored only when a terminal root occurs strictly before the failing sample time.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn detect_events_in_step<A>(
     events: &mut Events<'_, A>,
@@ -323,15 +346,17 @@ pub(crate) fn detect_events_in_step<A>(
     y_end: &Vector,
     h: f64,
     args: &A,
-    is_final_step: bool,
-) -> Result<Option<(f64, Vector)>, StrError> {
+) -> Result<Option<EventStop>, StrError> {
     let x_start = x_end - h;
     let mut candidates: Vec<Candidate> = Vec::new();
+    let n_samples = EVENT_SCAN_SUBDIVISIONS + 1;
 
-    // Dense states at the scan nodes are shared by all events on this step.
-    let mut xs = Vec::with_capacity(EVENT_SCAN_SUBDIVISIONS + 1);
-    let mut sample_y = Vec::with_capacity(EVENT_SCAN_SUBDIVISIONS + 1);
-    let mut y_buf = Vector::new(y_end.dim());
+    // Reusable dense-state sample cache shared by all events on every step.
+    let dim = y_end.dim();
+    if events.sample_y.len() != n_samples || events.sample_y.iter().any(|v| v.dim() != dim) {
+        events.sample_y = (0..n_samples).map(|_| Vector::new(dim)).collect();
+    }
+    let mut xs = [0.0; EVENT_SCAN_SUBDIVISIONS + 1];
     for j in 0..=EVENT_SCAN_SUBDIVISIONS {
         let xj = if j == 0 {
             x_start
@@ -340,24 +365,37 @@ pub(crate) fn detect_events_in_step<A>(
         } else {
             x_start + h * (j as f64) / (EVENT_SCAN_SUBDIVISIONS as f64)
         };
-        solver.dense_output(&mut y_buf, xj, x_end, y_end, h);
-        xs.push(xj);
-        sample_y.push(y_buf.clone());
+        xs[j] = xj;
+        solver.dense_output(&mut events.sample_y[j], xj, x_end, y_end, h);
     }
 
+    let mut nonfinite_x: Option<f64> = None;
     for event_index in 0..events.definitions.len() {
         let event = &events.definitions[event_index];
         let effective_tol = event.tol.unwrap_or_else(|| auto_event_tol(x_end, h));
         let mut gvals = [0.0; EVENT_SCAN_SUBDIVISIONS + 1];
-        for j in 0..=EVENT_SCAN_SUBDIVISIONS {
-            gvals[j] = event.eval(xs[j], &sample_y[j], args)?;
+        let mut valid_len = n_samples;
+        for j in 0..n_samples {
+            match event.eval(xs[j], &events.sample_y[j], args) {
+                Ok(value) => gvals[j] = value,
+                Err(_) => {
+                    if nonfinite_x.is_none_or(|x0| xs[j] < x0) {
+                        nonfinite_x = Some(xs[j]);
+                    }
+                    valid_len = j;
+                    break;
+                }
+            }
+        }
+        if valid_len == 0 {
+            continue;
         }
 
         let mut pending_old = events.pending[event_index].take();
         let mut keep_pending = false;
         if let Some(pending) = pending_old.as_ref() {
             // Resolve a zero at the previous step's endpoint using the first outgoing non-zero sample.
-            if let Some(&first) = gvals.iter().find(|&&g| g != 0.0) {
+            if let Some(&first) = gvals[..valid_len].iter().find(|&&g| g != 0.0) {
                 let outgoing_positive = first > 0.0;
                 if outgoing_positive != pending.incoming_positive {
                     let crossing = if pending.incoming_positive {
@@ -366,7 +404,7 @@ pub(crate) fn detect_events_in_step<A>(
                         EventDirection::Rising
                     };
                     if direction_matches(event.direction, crossing) {
-                        push_candidate_with_y(&mut candidates, event_index, event, pending.x, pending.y.clone(), effective_tol);
+                        push_candidate_with_y(&mut candidates, event_index, event, pending.x, pending.y.clone(), effective_tol, true);
                     }
                 }
             } else {
@@ -376,27 +414,21 @@ pub(crate) fn detect_events_in_step<A>(
 
         let mut new_pending: Option<PendingBoundary> = None;
         let mut prev: Option<(f64, f64)> = None;
-        for j in 0..=EVENT_SCAN_SUBDIVISIONS {
+        for j in 0..valid_len {
             let xj = xs[j];
             let gj = gvals[j];
             if gj == 0.0 {
                 // Initial-point zeros are ignored; interior zeros are resolved by the surrounding
-                // non-zero samples. Endpoint zeros are resolved on the next accepted step, unless
-                // this is the final step of the solve.
+                // non-zero samples. Endpoint zeros are deferred to the next accepted step; a zero
+                // at the final solve endpoint remains unresolved and is not reported, avoiding
+                // false events for tangencies where the outgoing sign cannot be observed.
                 if j == EVENT_SCAN_SUBDIVISIONS {
                     if let Some((_, gp)) = prev {
-                        if is_final_step {
-                            let crossing = if gp < 0.0 { EventDirection::Rising } else { EventDirection::Falling };
-                            if direction_matches(event.direction, crossing) {
-                                push_candidate(&mut candidates, event_index, event, solver, x_end, x_end, y_end, h, effective_tol);
-                            }
-                        } else {
-                            new_pending = Some(PendingBoundary {
-                                x: x_end,
-                                y: y_end.clone(),
-                                incoming_positive: gp > 0.0,
-                            });
-                        }
+                        new_pending = Some(PendingBoundary {
+                            x: x_end,
+                            y: y_end.clone(),
+                            incoming_positive: gp > 0.0,
+                        });
                     }
                 }
                 continue;
@@ -433,7 +465,8 @@ pub(crate) fn detect_events_in_step<A>(
 
     let n = candidates.len();
     let mut used = vec![false; n];
-    let mut stop: Option<(f64, Vector)> = None;
+    let mut new_hits: Vec<EventHit> = Vec::new();
+    let mut stop: Option<EventStop> = None;
 
     for i in 0..n {
         if used[i] {
@@ -458,13 +491,29 @@ pub(crate) fn detect_events_in_step<A>(
         // Simultaneous hits are recorded in registration order.
         group.sort_by_key(|&idx| candidates[idx].hit.index);
         for &idx in &group {
-            events.hits.push(candidates[idx].hit.clone());
+            new_hits.push(candidates[idx].hit.clone());
         }
         if let Some(&term_idx) = group.iter().find(|&&idx| candidates[idx].hit.terminal) {
-            stop = Some((candidates[term_idx].hit.x, candidates[term_idx].hit.y.clone()));
+            let hit = &candidates[term_idx].hit;
+            stop = Some(if candidates[term_idx].boundary {
+                EventStop::Boundary { x: hit.x, y: hit.y.clone() }
+            } else {
+                EventStop::Inside { x: hit.x, y: hit.y.clone() }
+            });
             break;
         }
     }
 
+    if let Some(err_x) = nonfinite_x {
+        let stop_before_error = match &stop {
+            Some(EventStop::Inside { x, .. }) | Some(EventStop::Boundary { x, .. }) => *x < err_x,
+            None => false,
+        };
+        if !stop_before_error {
+            return Err("event function returned a non-finite value");
+        }
+    }
+
+    events.hits.extend(new_hits);
     Ok(stop)
 }

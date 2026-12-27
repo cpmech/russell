@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `russell_ode`: added scalar event detection (`Events`, `Event`, `solve_with_events`)
+  for dense-output methods (DoPri5, DoPri8, Gbs, Radau5), supporting rising/falling/any
+  crossings, optional names and time tolerances, terminal early stopping, and non-terminal
+  event recording.
 - `russell_ode`: GBS dense output now implements the ODEX/HNW Eq. 9.45 interpolation-error
   estimator, rejecting variable steps with `errint > 10` and limiting the next step size by
   the dense-output estimate; fixed-step solves are unaffected.

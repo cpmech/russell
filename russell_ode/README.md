@@ -50,6 +50,12 @@ The recommended methods are:
 
 Dense output is available for `DoPri5`, `DoPri8`, `Gbs`, and `Radau5`.
 
+Event detection is available for the same four dense-output methods through `Events`,
+`Event`, and `OdeSolver::solve_with_events`. Scalar events `g(x, y) = 0` are scanned inside
+accepted steps using dense output and Brent's method; events may be rising, falling, or any
+direction, and may be terminal (stopping at the event point) or non-terminal (recorded while
+integration continues). See `examples/events_threshold.rs`.
+
 The ODE/DAE system can be easily defined using the System data structure; [see the examples below](#-examples).
 
 ### Documentation

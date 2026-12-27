@@ -504,6 +504,24 @@ impl<'a, A> Output<'a, A> {
         solver: &(dyn OdeSolverTrait<A> + 'a),
         args: &mut A,
     ) -> Result<bool, StrError> {
+        self.execute_with_dense_context(work, h, x, y, x, y, h, solver, args)
+    }
+
+    /// Executes the output at an accepted step, using a separate full-step context for dense
+    /// interpolation when a terminal event truncates the accepted step.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn execute_with_dense_context(
+        &mut self,
+        work: &Workspace,
+        h: f64,
+        x: f64,
+        y: &Vector,
+        dense_x: f64,
+        dense_y: &Vector,
+        dense_h: f64,
+        solver: &(dyn OdeSolverTrait<A> + 'a),
+        args: &mut A,
+    ) -> Result<bool, StrError> {
         assert!(self.initialized);
 
         // --- step --------------------------------------------------------------------------------------------
@@ -592,7 +610,7 @@ impl<'a, A> Output<'a, A> {
                     }
 
                     // interpolate y_out
-                    solver.dense_output(y_out, x_out, x, y, h);
+                    solver.dense_output(y_out, x_out, dense_x, dense_y, dense_h);
 
                     // subsequent dense output: callback
                     if let Some(cb) = self.dense_callback.as_ref() {

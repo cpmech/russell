@@ -1,8 +1,17 @@
 use crate::constants::N_EQUAL_STEPS;
+use crate::events::{Events, detect_events_in_step};
 use crate::{EulerBackward, EulerForward, ExplicitRungeKutta, Extrapolation, Radau5};
 use crate::{Method, OdeSolverTrait, Params, Stats, System, Workspace};
 use crate::{Output, StrError};
 use russell_lab::{Vector, vec_all_finite};
+
+/// Outcome of applying a terminal event to an accepted step.
+enum TerminalEventOutcome {
+    /// The accepted step was truncated at a root inside the step.
+    Truncated,
+    /// The terminal root occurred at the previous accepted step boundary; the tentative step is rolled back.
+    Boundary,
+}
 
 /// Implements a numerical solver for systems of ODEs
 ///
@@ -184,7 +193,87 @@ impl<'a, A> OdeSolver<'a, A> {
         x1: f64,
         h_equal: Option<f64>,
         args: &mut A,
+        output: Option<&mut Output<'a, A>>,
+    ) -> Result<(), StrError> {
+        self.solve_impl(y0, x0, x1, h_equal, args, output, None)
+    }
+
+    /// Solves the ODE system with scalar event detection and optional early termination.
+    ///
+    /// Events are evaluated during accepted steps using the method's dense output. Event detection
+    /// requires a method with dense output: [Method::DoPri5], [Method::DoPri8], [Method::Gbs], or
+    /// [Method::Radau5]. Methods without dense output reject non-empty event collections.
+    ///
+    /// Recorded hits are cleared at the start of every call while event definitions are kept.
+    /// Event functions receive read-only access to `args`. When a terminal event is detected, the
+    /// current accepted step is truncated at the event time, `y0` is updated to the event state,
+    /// normal output sees that truncated state, and the function returns `Ok(())`.
+    pub fn solve_with_events<'e>(
+        &mut self,
+        y0: &mut Vector,
+        x0: f64,
+        x1: f64,
+        h_equal: Option<f64>,
+        args: &mut A,
+        output: Option<&mut Output<'a, A>>,
+        events: &mut Events<'e, A>,
+    ) -> Result<(), StrError> {
+        events.reset_hits();
+        if events.is_empty() {
+            return self.solve_impl(y0, x0, x1, h_equal, args, output, None);
+        }
+        if !matches!(self.params.method, Method::DoPri5 | Method::DoPri8 | Method::Gbs | Method::Radau5) {
+            return Err("event detection requires dense output (use DoPri5, DoPri8, Gbs, or Radau5)");
+        }
+        events.validate()?;
+        self.solve_impl(y0, x0, x1, h_equal, args, output, Some(events))
+    }
+
+    /// Applies a terminal event to the current accepted step, updating x/y and running Output when
+    /// the step is truncated. Boundary events belong to the previous accepted step, so no extra
+    /// Output step is emitted for them and the caller rolls back the tentative accepted step.
+    fn finish_terminal_event(
+        &mut self,
+        x: &mut f64,
+        y: &mut Vector,
+        h_full: f64,
+        event_x: f64,
+        event_y: Vector,
+        output: Option<&mut Output<'a, A>>,
+        args: &mut A,
+    ) -> Result<TerminalEventOutcome, StrError> {
+        let accepted_x = *x;
+        let h_truncated = event_x - (accepted_x - h_full);
+        let boundary_tol = 10.0 * f64::EPSILON * f64::max(1.0, accepted_x.abs());
+        if h_truncated <= boundary_tol {
+            *x = event_x;
+            *y = event_y;
+            self.work.stats.stop_sw_step();
+            self.work.stats.stop_sw_total();
+            return Ok(TerminalEventOutcome::Boundary);
+        }
+        let accepted_y = y.clone();
+        *x = event_x;
+        *y = event_y;
+        self.work.h_prev = h_truncated;
+        self.work.stats.h_accepted = h_truncated;
+        if let Some(out) = output {
+            out.execute_with_dense_context(&self.work, h_truncated, *x, y, accepted_x, &accepted_y, h_full, &*self.actual, args)?;
+        }
+        self.work.stats.stop_sw_step();
+        self.work.stats.stop_sw_total();
+        Ok(TerminalEventOutcome::Truncated)
+    }
+
+    fn solve_impl<'e>(
+        &mut self,
+        y0: &mut Vector,
+        x0: f64,
+        x1: f64,
+        h_equal: Option<f64>,
+        args: &mut A,
         mut output: Option<&mut Output<'a, A>>,
+        mut events: Option<&mut Events<'e, A>>,
     ) -> Result<(), StrError> {
         // check data
         if y0.dim() != self.ndim {
@@ -226,11 +315,17 @@ impl<'a, A> OdeSolver<'a, A> {
         // current values
         let mut x = x0; // will become x1 at the end
         let y = y0; // will become y1 at the end
+        let events_active = events.is_some();
+
+        // Event detection needs dense output even when Output does not request it.
+        if events_active {
+            self.actual.enable_dense_output()?;
+        }
 
         // first output
         if let Some(out) = output.as_deref_mut() {
             out.initialize(x0, x1, self.params.stiffness.save_results)?;
-            if out.with_dense_output() {
+            if out.with_dense_output() && !events_active {
                 self.actual.enable_dense_output()?;
             }
             let stop_gracefully = out.execute(&self.work, h, x, y, &*self.actual, args)?;
@@ -242,7 +337,8 @@ impl<'a, A> OdeSolver<'a, A> {
 
         // equal-stepping loop
         if let Some(nstep) = nstep_equal {
-            for _ in 0..nstep {
+            for step_idx in 0..nstep {
+                let is_final_step = step_idx + 1 == nstep;
                 self.work.stats.sw_step.reset();
 
                 // step
@@ -256,6 +352,17 @@ impl<'a, A> OdeSolver<'a, A> {
 
                 // check for anomalies
                 vec_all_finite(y, self.params.debug)?;
+
+                // event detection
+                if let Some(evs) = events.as_deref_mut() {
+                    if let Some((event_x, event_y)) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args, is_final_step)? {
+                        let outcome = self.finish_terminal_event(&mut x, y, h, event_x, event_y, output.as_deref_mut(), args)?;
+                        if matches!(outcome, TerminalEventOutcome::Boundary) {
+                            self.work.stats.n_accepted -= 1;
+                        }
+                        return Ok(());
+                    }
+                }
 
                 // output
                 if let Some(out) = output.as_deref_mut() {
@@ -321,6 +428,11 @@ impl<'a, A> OdeSolver<'a, A> {
                 // check for anomalies
                 vec_all_finite(y, self.params.debug)?;
 
+                // snapshot step bookkeeping for possible boundary-event rollback
+                let prev_h_prev = self.work.h_prev;
+                let prev_rel_error_prev = self.work.rel_error_prev;
+                let prev_h_accepted = self.work.stats.h_accepted;
+
                 // do not allow h to grow if previous step was a reject
                 if self.work.follows_reject_step {
                     self.work.h_new = f64::min(self.work.h_new, h);
@@ -331,6 +443,21 @@ impl<'a, A> OdeSolver<'a, A> {
                 self.work.h_prev = h;
                 self.work.rel_error_prev = f64::max(self.params.step.rel_error_prev_min, self.work.rel_error);
                 self.work.stats.h_accepted = self.work.h_new;
+
+                // event detection
+                if let Some(evs) = events.as_deref_mut() {
+                    let is_final_step = last_step || x >= x1 - 10.0 * f64::EPSILON;
+                    if let Some((event_x, event_y)) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args, is_final_step)? {
+                        let outcome = self.finish_terminal_event(&mut x, y, h, event_x, event_y, output.as_deref_mut(), args)?;
+                        if matches!(outcome, TerminalEventOutcome::Boundary) {
+                            self.work.stats.n_accepted -= 1;
+                            self.work.h_prev = prev_h_prev;
+                            self.work.rel_error_prev = prev_rel_error_prev;
+                            self.work.stats.h_accepted = prev_h_accepted;
+                        }
+                        return Ok(());
+                    }
+                }
 
                 // output
                 if let Some(out) = output.as_deref_mut() {

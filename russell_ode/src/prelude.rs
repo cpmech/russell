@@ -4,6 +4,7 @@
 //! access to commonly used functionality.
 
 pub use crate::enums::*;
+pub use crate::events::*;
 pub use crate::ode_solver::*;
 pub use crate::output::*;
 pub use crate::params::*;

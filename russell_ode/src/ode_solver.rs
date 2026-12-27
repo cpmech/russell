@@ -200,6 +200,19 @@ impl<'a, A> OdeSolver<'a, A> {
     /// Event functions receive read-only access to `args`. When a terminal event is detected, the
     /// current accepted step is truncated at the event time, `y0` is updated to the event state,
     /// normal output sees that truncated state, and the function returns `Ok(())`.
+    ///
+    /// # Semantics and limitations
+    ///
+    /// * Each accepted step is scanned at 17 nodes (16 fixed equal subintervals); narrow crossings
+    ///   inside one subinterval and tangencies without a strict sign change may be missed.
+    /// * A zero at the initial point `(x0, y0)` is ignored; the event must leave zero and cross again.
+    /// * A zero at an accepted step endpoint is resolved on the next accepted step from the outgoing
+    ///   sign. Boundary terminal events roll back the tentative step and count it as rejected.
+    /// * A zero at the final solve endpoint `x1` is not reported by default. Use
+    ///   [`crate::Event::with_report_final_endpoint`] to opt in using the incoming sign (which may report a
+    ///   tangency as a crossing).
+    /// * Non-finite event values return an error unless a terminal root occurs strictly before the
+    ///   failing sample; valid hits before the failing sample are preserved.
     pub fn solve_with_events<'e>(
         &mut self,
         y0: &mut Vector,
@@ -332,7 +345,8 @@ impl<'a, A> OdeSolver<'a, A> {
 
         // equal-stepping loop
         if let Some(nstep) = nstep_equal {
-            for _ in 0..nstep {
+            for step_idx in 0..nstep {
+                let is_final_step = step_idx + 1 == nstep;
                 self.work.stats.sw_step.reset();
 
                 // step
@@ -349,7 +363,7 @@ impl<'a, A> OdeSolver<'a, A> {
 
                 // event detection
                 if let Some(evs) = events.as_deref_mut() {
-                    if let Some(stop) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args)? {
+                    if let Some(stop) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args, is_final_step)? {
                         let boundary = self.finish_terminal_event(&mut x, y, h, stop, output.as_deref_mut(), args)?;
                         if boundary {
                             self.work.stats.n_accepted -= 1;
@@ -441,7 +455,8 @@ impl<'a, A> OdeSolver<'a, A> {
 
                 // event detection
                 if let Some(evs) = events.as_deref_mut() {
-                    if let Some(stop) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args)? {
+                    let is_final_step = last_step || x >= x1 - 10.0 * f64::EPSILON;
+                    if let Some(stop) = detect_events_in_step(evs, &*self.actual, x, y, h, &*args, is_final_step)? {
                         let boundary = self.finish_terminal_event(&mut x, y, h, stop, output.as_deref_mut(), args)?;
                         if boundary {
                             self.work.stats.n_accepted -= 1;

@@ -579,6 +579,52 @@ fn extreme_asymmetric_scaled_event_function_is_supported() {
 }
 
 #[test]
+fn events_reuse_across_dimensions_resizes_cache_and_resets_hits() {
+    let mut solver1 = new_solver(Method::DoPri5, linear_system());
+    let mut y1 = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|_x: f64, y: &Vector, _args: &u8| y[0] - 0.5).with_terminal(true));
+    solver1.solve_with_events(&mut y1, 0.0, 1.0, None, &mut args, None, &mut events).unwrap();
+    assert_eq!(events.hits().len(), 1);
+    approx_eq(events.hits()[0].x, 0.5, 1e-11);
+
+    let system2 = System::new(2, |f: &mut Vector, _x: f64, _y: &Vector, _args: &mut u8| {
+        f[0] = 1.0;
+        f[1] = 1.0;
+        Ok(())
+    });
+    let mut solver2 = new_solver(Method::DoPri5, system2);
+    let mut y2 = Vector::from(&[0.0, 0.0]);
+    solver2.solve_with_events(&mut y2, 0.0, 1.0, None, &mut args, None, &mut events).unwrap();
+    assert_eq!(events.hits().len(), 1);
+    approx_eq(events.hits()[0].x, 0.5, 1e-11);
+    approx_eq(events.hits()[0].y[1], 0.5, 1e-11);
+    approx_eq(y2[1], 0.5, 1e-11);
+}
+
+#[test]
+fn final_endpoint_zero_can_be_reported_by_opt_in() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(
+        Event::new(|x: f64, _y: &Vector, _args: &u8| x - 1.0)
+            .with_terminal(true)
+            .with_report_final_endpoint(true),
+    );
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, Some(0.25), &mut args, None, &mut events)
+        .unwrap();
+    assert_eq!(events.hits().len(), 1);
+    approx_eq(events.hits()[0].x, 1.0, 1e-12);
+    approx_eq(events.hits()[0].y[0], 1.0, 1e-12);
+    approx_eq(y[0], 1.0, 1e-12);
+    assert!(events.terminated());
+}
+
+#[test]
 fn nonfinite_event_at_step_start_errors() {
     let mut solver = new_solver(Method::DoPri5, linear_system());
     let mut y = Vector::from(&[0.0]);

@@ -29,7 +29,9 @@
 //! * [Params] holds numeric parameters needed by all methods
 //! * (optional) [Output] holds the results from accepted steps (all methods) or the *dense output* (DoPri5, DoPri8, Gbs, and Radau5)
 //! * (optional) [Events] defines scalar events `g(x, y) = 0` and records detected hits through
-//!   [OdeSolver::solve_with_events] (DoPri5, DoPri8, Gbs, and Radau5)
+//!   [OdeSolver::solve_with_events] (DoPri5, DoPri8, Gbs, and Radau5); each accepted step is
+//!   scanned at 16 equal dense-output subintervals, initial zeros are ignored, and final-endpoint
+//!   zeros require `Event::with_report_final_endpoint(true)` (see [OdeSolver::solve_with_events])
 //! * (optional) [Stats] holds statistics and benchmarking data
 //!
 //!

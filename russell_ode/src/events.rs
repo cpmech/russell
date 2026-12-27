@@ -35,6 +35,8 @@ pub struct Event<'a, A> {
     pub(crate) name: Option<String>,
     /// Optional absolute time tolerance for root bracketing.
     pub(crate) tol: Option<f64>,
+    /// Whether a zero at the final solve endpoint is reported using the incoming crossing direction.
+    pub(crate) report_final_endpoint: bool,
 }
 
 impl<'a, A> Event<'a, A> {
@@ -52,6 +54,7 @@ impl<'a, A> Event<'a, A> {
             terminal: false,
             name: None,
             tol: None,
+            report_final_endpoint: false,
         }
     }
 
@@ -79,6 +82,17 @@ impl<'a, A> Event<'a, A> {
     /// When omitted, an automatic machine/scale-aware tolerance is used.
     pub fn with_tol(mut self, tol: f64) -> Self {
         self.tol = Some(tol);
+        self
+    }
+
+    /// Controls whether a zero at the final solve endpoint is reported.
+    ///
+    /// By default, an endpoint zero on the final solve step is left unresolved and not reported because
+    /// there is no outgoing sample to distinguish a crossing from a tangency. Set this to `true` to
+    /// report such a zero using the incoming crossing direction; this opt-in can report a tangency at
+    /// the final endpoint as a crossing.
+    pub fn with_report_final_endpoint(mut self, report: bool) -> Self {
+        self.report_final_endpoint = report;
         self
     }
 
@@ -346,6 +360,7 @@ pub(crate) fn detect_events_in_step<A>(
     y_end: &Vector,
     h: f64,
     args: &A,
+    is_final_step: bool,
 ) -> Result<Option<EventStop>, StrError> {
     let x_start = x_end - h;
     let mut candidates: Vec<Candidate> = Vec::new();
@@ -424,11 +439,18 @@ pub(crate) fn detect_events_in_step<A>(
                 // false events for tangencies where the outgoing sign cannot be observed.
                 if j == EVENT_SCAN_SUBDIVISIONS {
                     if let Some((_, gp)) = prev {
-                        new_pending = Some(PendingBoundary {
-                            x: x_end,
-                            y: y_end.clone(),
-                            incoming_positive: gp > 0.0,
-                        });
+                        if is_final_step && event.report_final_endpoint {
+                            let crossing = if gp < 0.0 { EventDirection::Rising } else { EventDirection::Falling };
+                            if direction_matches(event.direction, crossing) {
+                                push_candidate(&mut candidates, event_index, event, solver, x_end, x_end, y_end, h, effective_tol);
+                            }
+                        } else {
+                            new_pending = Some(PendingBoundary {
+                                x: x_end,
+                                y: y_end.clone(),
+                                incoming_positive: gp > 0.0,
+                            });
+                        }
                     }
                 }
                 continue;

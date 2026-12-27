@@ -11,28 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `russell_ode`: added scalar event detection (`Events`, `Event`, `solve_with_events`)
   for dense-output methods (DoPri5, DoPri8, Gbs, Radau5), supporting rising/falling/any
-  crossings, optional names and time tolerances, terminal early stopping, and non-terminal
-  event recording.
-- `russell_ode`: GBS dense output now implements the ODEX/HNW Eq. 9.45 interpolation-error
-  estimator, rejecting variable steps with `errint > 10` and limiting the next step size by
-  the dense-output estimate; fixed-step solves are unaffected.
+  crossings, optional names and time tolerances, terminal early stopping, non-terminal
+  event recording, and opt-in final-endpoint zero reporting.
 
-### Fixed
+## [6.2.1] - 2026-12-27
 
-- `russell_ode`: GBS dense output now returns an error when dense coefficients are
-  non-finite instead of continuing with stale output values.
-
-### Changed
-
-- `russell_ode`: GBS dense output now collects derivative and midpoint grids only for
-  even columns.
-- `russell_ode`: dense-enabled GBS variable-step solves may take different steps because
-  interpolation error now influences step-size control; solves without dense output are unchanged.
-
-## [6.2.1] - 2026-12-24
-
-Patch release of `russell_lab` and `russell_tensor` adding zero-allocation inline math primitives,
-regularized cardinal scalar functions, and stack-allocated Kelvin-Mandel/polar bridges.
+Patch release of `russell_lab` and `russell_tensor` (2026-12-24) plus `russell_sparse` and
+`russell_ode` (2026-12-27).
 
 ### Added
 
@@ -52,11 +37,27 @@ regularized cardinal scalar functions, and stack-allocated Kelvin-Mandel/polar b
   (`mandel_scale`, `km4_idx_weight`, `km6_idx_weight`, `t2_reconstruct_sym`, `t2_rotate_sym`),
   scaled tensor exponential `t2_exp_scaled`, and Higham-Noferini stack polar rotation
   `polar_rotation_3d`.
+- `russell_ode`: GBS dense output now implements the ODEX/HNW Eq. 9.45 interpolation-error
+  estimator, rejecting variable steps with `errint > 10` and limiting the next step size by
+  the dense-output estimate; fixed-step solves are unaffected (`#297`).
 
 ### Fixed
 
 - `russell_lab`: guarded `!det.is_finite()` in `small_mat_inv` so `NaN`/`Inf` matrices return
   `Err("matrix is singular")` instead of propagating non-finite inverses.
+- `russell_ode`: GBS dense output now returns an error when dense coefficients are
+  non-finite instead of continuing with stale output values (`#295`).
+
+### Changed
+
+- `russell_sparse`: separated triangular and general CSR/CSC `mat_vec_mul` loops with slice
+  iteration, local register accumulation, and 4-wide unrolling for general CSR rows, preserving
+  bit-exact results (`#298`).
+- `russell_ode`: GBS dense output now collects derivative and midpoint grids only for
+  even columns (`#295`).
+- `russell_ode`: dense-enabled GBS variable-step solves may take different steps because
+  interpolation error now influences step-size control; solves without dense output are unchanged
+  (`#297`).
 
 ## [6.2.0] - 2026-12-23
 

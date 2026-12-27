@@ -735,15 +735,42 @@ where
         if v.dim() != self.nrow {
             return Err("v vector is incompatible");
         }
-        let mirror_required = self.symmetric.triangular();
-        v.fill(T::zero());
-        for j in 0..self.ncol {
-            for p in self.col_pointers[j]..self.col_pointers[j + 1] {
-                let i = self.row_indices[p as usize] as usize;
-                let aij = self.values[p as usize];
-                v[i] += alpha * aij * u[j];
-                if mirror_required && i != j {
-                    v[j] += alpha * aij * u[i];
+        let u_data = u.as_data().as_slice();
+        let v_data = v.as_mut_data().as_mut_slice();
+        let col_pointers = &self.col_pointers[..=self.ncol];
+        let nnz = col_pointers[self.ncol] as usize;
+        let row_indices = &self.row_indices[..nnz];
+        let values = &self.values[..nnz];
+        v_data.fill(T::zero());
+        if self.symmetric.triangular() {
+            for (j, w) in col_pointers.windows(2).enumerate() {
+                let start = w[0] as usize;
+                let end = w[1] as usize;
+                let rows = &row_indices[start..end];
+                let vals = &values[start..end];
+                let uj = u_data[j];
+                let mut sum_j = v_data[j];
+                for (&row, &aij) in rows.iter().zip(vals.iter()) {
+                    let i = row as usize;
+                    let alpha_aij = alpha * aij;
+                    if i != j {
+                        v_data[i] += alpha_aij * uj;
+                        sum_j += alpha_aij * u_data[i];
+                    } else {
+                        sum_j += alpha_aij * uj;
+                    }
+                }
+                v_data[j] = sum_j;
+            }
+        } else {
+            for (j, w) in col_pointers.windows(2).enumerate() {
+                let start = w[0] as usize;
+                let end = w[1] as usize;
+                let rows = &row_indices[start..end];
+                let vals = &values[start..end];
+                let uj = u_data[j];
+                for (&row, &aij) in rows.iter().zip(vals.iter()) {
+                    v_data[row as usize] += alpha * aij * uj;
                 }
             }
         }
@@ -1214,6 +1241,29 @@ mod tests {
         let mut v = Vector::new(5);
         csc.mat_vec_mul(&mut v, 2.0, &u).unwrap();
         vec_approx_eq(&v, &[-4.0, 8.0, 6.0, -10.0, 2.0], 1e-14);
+    }
+
+    #[test]
+    fn mat_vec_mul_symmetric_upper_bit_exact() {
+        let (_, csc, _, _) = Samples::mkl_symmetric_5x5_upper(false, false);
+        let u = Vector::from(&[1.25, -2.5, 3.75, -0.5, 4.125]);
+        let alpha = 1.5;
+        let mut v = Vector::from(&[99.0; 5]);
+        csc.mat_vec_mul(&mut v, alpha, &u).unwrap();
+        let mut expected = [0.0; 5];
+        for j in 0..csc.ncol {
+            for p in csc.col_pointers[j]..csc.col_pointers[j + 1] {
+                let i = csc.row_indices[p as usize] as usize;
+                let aij = csc.values[p as usize];
+                expected[i] += alpha * aij * u[j];
+                if i != j {
+                    expected[j] += alpha * aij * u[i];
+                }
+            }
+        }
+        for i in 0..5 {
+            assert_eq!(v[i].to_bits(), expected[i].to_bits());
+        }
     }
 
     #[test]

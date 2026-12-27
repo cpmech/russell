@@ -1,5 +1,6 @@
 use figsvg::{Figure, STEEL_BLUE, TERRACOTTA};
-use russell_ode::{Method, OdeSolver, Params, Samples};
+use russell_ode::{Method, OdeSolver, Params};
+use russell_pde::ProblemSamples;
 use serde::Deserialize;
 use std::{
     env,
@@ -17,7 +18,7 @@ fn main() {
     let alpha = 0.1;
     let npoint = 101;
     let second_book = true;
-    let (system, t0, yy0, mut args) = Samples::brusselator_pde(alpha, npoint, second_book, false);
+    let (system, t0, yy0, mut args) = ProblemSamples::brusselator_pde(alpha, npoint, second_book, false);
 
     // final t
     let t1 = 11.5;
@@ -42,7 +43,7 @@ fn main() {
     let dat_t1 = ReferenceData::read("data/reference/brusselator_pde_2d_n9_t1_math.json");
 
     // generate plots
-    fs::create_dir_all("/tmp/russell_ode").unwrap();
+    fs::create_dir_all("/tmp/russell_pde").unwrap();
     let stride = 5;
     let nsub = (npoint - 1) / stride + 1;
     let mut grid_x = vec![vec![0.0; nsub]; nsub];
@@ -93,7 +94,7 @@ fn main() {
                 .camera(28.0, -52.0)
                 .title(&format!("{} @ t = {}", field_upper, t));
         }
-        let path = format!("/tmp/russell_ode/brusselator_pde_2nd_comparison_{}_{}.svg", st, field);
+        let path = format!("/tmp/russell_pde/brusselator_pde_2nd_comparison_{}_{}.svg", st, field);
         fig.save(Path::new(&path)).unwrap();
     };
     do_plot(true, true);

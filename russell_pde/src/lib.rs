@@ -127,6 +127,7 @@ mod problem_samples;
 mod spc_1d;
 mod spc_2d;
 mod spc_map_2d;
+mod time_samples;
 mod transfinite_2d;
 mod transfinite_3d;
 mod transfinite_samples;

@@ -7,4 +7,4 @@ if [ "${OPENBLAS}" = "1" ]; then
     FEAT="--features open_blas,umfpack,mumps"
 fi
 
-cargo run --release $FEAT --bin brusselator_pde
+cargo run --release $FEAT --example brusselator_pde

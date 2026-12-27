@@ -17,6 +17,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
   - [Example 2: Solving 1D problems with Spectral Collocation](#example-2-solving-1d-problems-with-spectral-collocation)
   - [Example 3: Spectral collocation in 2D with transfinite mapping](#example-3-spectral-collocation-in-2d-with-transfinite-mapping)
   - [Example 4: Steady-state heat conduction on a curved quarter-ring](#example-4-steady-state-heat-conduction-on-a-curved-quarter-ring)
+  - [Example 5: Brusselator PDE with an ODE solver](#example-5-brusselator-pde-with-an-ode-solver)
 - [Test Problems](#test-problems)
   - [Problem 01 — 2D Poisson with mixed BCs](#problem-01--2d-poisson-with-mixed-bcs)
   - [Problem 02 — 2D Poisson `ϕ = y·sin(πx)`](#problem-02--2d-poisson-ϕ--ysinπx)
@@ -39,7 +40,7 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
 
 This library implements essential tools to solve partial differential equations (PDEs). It does not implement full-fledged PDE solvers for general problems and, hence, this library is quite limited.
 
-A goal is to provide tools to test other crates such as `russell_ode` and `russell_nonlin` because they employ PDE problems as **testing** platforms.
+A goal is to provide tools to test other crates such as `russell_ode` and `russell_nonlin` because they employ PDE problems as **testing** platforms. The crate also depends on `russell_ode` for the time-dependent Brusselator PDE example and for future time-stepping features.
 
 Currently, simple finite difference operators are implemented, in addition to spectral collocation methods in 1D and 2D. The library also implements the transfinite mapping method to generate meshes on non-rectangular domains.
 
@@ -73,6 +74,8 @@ The default build needs no external library: `russell_lab` ships pure-Rust BLAS/
 [dependencies]
 russell_pde = "*"
 ```
+
+The ODE-coupled example (`ProblemSamples::brusselator_pde`) returns a `russell_ode::System`; add `russell_ode` to your dependencies (for example, `russell_ode = "*"`) to solve it.
 
 ### Optional features
 
@@ -264,6 +267,225 @@ This example solves Laplace's equation `-k ∇²T = 0` on a quarter-annulus (`r 
 [See the code](https://github.com/cpmech/russell/tree/main/russell_pde/examples/heat_ring_spc_map.rs)
 
 ![Quarter-ring heat conduction](data/figures/heat_ring_spc_map.svg)
+
+### Example 5: Brusselator PDE with an ODE solver
+
+> **References for this example**: #1 = Hairer, Nørsett & Wanner (2008), Solving Ordinary Differential Equations I; #2 = Hairer & Wanner (2002), Solving Ordinary Differential Equations II.
+
+
+This example corresponds to Fig 10.4(a,b) on pages 250 and 251 of Reference #1.
+The problem is defined in Eqs (10.10-10.14) on pages 248 and 249 of Reference #1.
+
+If `second_book` is true, this example corresponds to Fig 10.7 on page 151 of Reference #2.
+Also, in this case, the problem is defined in Eqs (10.15-10.16) on pages 151 and 152 of Reference #2.
+
+While in the first book the boundary conditions are Neumann-type, in the second book the
+boundary conditions are periodic. Also the initial values in the second book are different
+from those in the first book.
+
+The model is given by:
+
+```text
+∂u                         ⎛ ∂²u   ∂²u ⎞
+——— = 1 - 4.4 u + u² v + α ⎜ ——— + ——— ⎟ + I(t,x,y)
+∂t                         ⎝ ∂x²   ∂y² ⎠
+
+∂v                         ⎛ ∂²v   ∂²v ⎞
+——— =     3.4 u - u² v + α ⎜ ——— + ——— ⎟
+∂t                         ⎝ ∂x²   ∂y² ⎠
+
+with:  t ≥ 0,  0 ≤ x ≤ 1,  0 ≤ y ≤ 1
+```
+
+where `I(t,x,y)` is the inhomogeneity function (second book) given by:
+
+```text
+            ⎧ 5  if (x-0.3)²+(y-0.6)² ≤ 0.1² and t ≥ 1.1
+I(t,x,y) =  ⎨
+            ⎩ 0  otherwise
+```
+
+The first book considers the following Neumann boundary conditions:
+
+```text
+∂u          ∂v     
+——— = 0     ——— = 0
+ →           →
+∂n          ∂n     
+```
+
+and the following initial conditions (first book):
+
+```text
+u(t=0,x,y) = 0.5 + y    v(t=0,x,y) = 1 + 5 x
+```
+
+The second book considers periodic boundary conditions on `u`.
+However, here we assume periodic on `u` and `v`:
+
+```text
+u(t, 0, y) = u(t, 1, y)
+u(t, x, 0) = u(t, x, 1)
+v(t, 0, y) = v(t, 1, y)   ← Not in the book
+v(t, x, 0) = v(t, x, 1)   ← Not in the book
+```
+
+The second book considers the following initial conditions:
+
+```text
+u(0, x, y) = 22 y pow(1 - y, 1.5)
+v(0, x, y) = 27 x pow(1 - x, 1.5)
+```
+
+The scalar fields u(x, y) and v(x, y) are mapped over a rectangular grid with
+their discrete counterparts represented by:
+
+```text
+pᵢⱼ(t) := u(t, xᵢ, yⱼ)
+qᵢⱼ(t) := v(t, xᵢ, yⱼ)
+```
+
+Thus `ndim = 2 npoint²` with npoint being the number of points along the x or y line.
+
+The second partial derivatives over x and y (Laplacian) are approximated using the
+Finite Differences Method (FDM).
+
+The pᵢⱼ and qᵢⱼ values are mapped onto the vectors `U` and `V` as follows:
+
+```text
+pᵢⱼ → Uₘ
+qᵢⱼ → Vₘ
+
+with m = i + j nx
+```
+
+Then, they are stored in a single vector `Y`:
+
+```text
+    ┌   ┐
+    │ U │
+Y = │   │
+    │ V │
+    └   ┘
+```
+
+Thus:
+
+```text
+Uₘ = Yₘ  and  Vₘ = Yₛ₊ₘ
+
+where  0 ≤ m ≤ s - 1  and (shift)  s = npoint²
+```
+
+In terms of components, we can write:
+
+```text
+      ⎧ Uₐ    if a < s
+Yₐ =  ⎨
+      ⎩ Vₐ₋ₛ  if a ≥ s
+
+where  0 ≤ a ≤ ndim - 1  and  ndim = 2 s
+```
+
+The components of the resulting system of equations are defined by:
+(the prime indicates time-derivative; no summation over repeated indices):
+
+```text
+Uₘ' = 1 - 4.4 Uₘ + Uₘ² Vₘ + Σ Aₘₖ Uₖ
+                           k
+Vₘ' =     3.4 Uₘ - Uₘ² Vₘ + Σ Aₘₖ Vₖ
+                           k
+
+where Aₘₖ are the elements of the discrete Laplacian matrix
+```
+
+The components to build the Jacobian matrix are:
+(no summation over repeated indices):
+
+```text
+∂Uₘ'
+———— = -4.4 δₘₙ + 2 Uₘ δₘₙ Vₘ + Aₘₙ
+∂Uₙ
+
+∂Uₘ'
+———— = Uₘ² δₘₙ
+∂Vₙ
+
+∂Vₘ'
+———— = 3.4 δₘₙ - 2 Uₘ δₘₙ Vₘ
+∂Uₙ
+
+∂Vₘ'
+———— = -Uₘ² δₘₙ + Aₘₙ
+∂Vₙ
+
+where δₘₙ is the Kronecker delta
+```
+
+With `Fₐ := ∂Yₐ/∂t`, the components of the Jacobian matrix can be "assembled" as follows:
+
+```text
+      ⎧  ⎧ ∂Uₐ'/∂Uₑ      if e < s
+      │  ⎨                          if a < s
+∂Fₐ   │  ⎩ ∂Uₐ'/∂Vₑ₋ₛ    if e ≥ s
+——— = ⎨
+∂Yₑ   │  ⎧ ∂Vₐ₋ₛ'/∂Uₑ    if e < s
+      │  ⎨                          if a ≥ s
+      ⎩  ⎩ ∂Vₐ₋ₛ'/∂Vₑ₋ₛ  if e ≥ s
+
+where  0 ≤ a ≤ ndim - 1  and  0 ≤ e ≤ ndim - 1
+```
+
+#### First book
+
+We solve this problem with Radau5. The approximated solution is generated with `npoint = 21` and is implemented in [brusselator_pde_radau5.rs](https://github.com/cpmech/russell/tree/main/russell_pde/examples/brusselator_pde_radau5.rs). This code will generate a series of files, one for each (dense) output time with `h_out = 0.5`.
+
+The results can then be plotted with [brusselator_pde_plot.rs](https://github.com/cpmech/russell/tree/main/russell_pde/examples/brusselator_pde_plot.rs)
+
+The results are shown below for the `U` field:
+
+![brusselator_pde_radau5_u.svg](data/figures/brusselator_pde_radau5_u.svg)
+
+And below for the `V` field:
+
+![brusselator_pde_radau5_v.svg](data/figures/brusselator_pde_radau5_v.svg)
+
+These figures compare well with the corresponding ones on pages 250 and 251 of Reference #1.
+
+The computations with `russell` are also compared with values obtained with Mathematica. The verification is implemented in [test_radau5_brusselator_pde](https://github.com/cpmech/russell/tree/main/russell_pde/tests/test_radau5_brusselator_pde.rs).
+
+The figure below shows the `russell` (blue lines) and Mathematica (red lines) results for the `U` field:
+
+![test_radau5_brusselator_pde_u.svg](data/figures/test_radau5_brusselator_pde_u.svg)
+
+The figure below shows the `russell` (blue lines) and Mathematica (red lines) results for the `V` field:
+
+![test_radau5_brusselator_pde_v.svg](data/figures/test_radau5_brusselator_pde_v.svg)
+
+#### Second book
+
+For the problem in the second book, we run [brusselator_pde_radau5_2nd.rs](https://github.com/cpmech/russell/tree/main/russell_pde/examples/brusselator_pde_radau5_2nd.rs) with `npoint = 129` and `h_out = 1.0`.
+
+The results are shown below for the `U` field:
+
+![brusselator_pde_radau5_2nd_u.svg](data/figures/brusselator_pde_radau5_2nd_u.svg)
+
+And below for the `V` field:
+
+![brusselator_pde_radau5_2nd_v.svg](data/figures/brusselator_pde_radau5_2nd_v.svg)
+
+The code [brusselator_pde_2nd_comparison.rs](https://github.com/cpmech/russell/tree/main/russell_pde/examples/brusselator_pde_2nd_comparison.rs) compares `russell` results with Mathematica results.
+
+The figure below shows the `russell` (blue lines) and Mathematica (red lines) results for the `U` field:
+
+![comparison U](data/figures/brusselator_pde_2nd_comparison_t1_u.svg)
+
+The figure below shows the `russell` (blue lines) and Mathematica (red lines) results for the `V` field:
+
+![comparison V](data/figures/brusselator_pde_2nd_comparison_t1_v.svg)
+
+
+
 
 ## Test Problems
 

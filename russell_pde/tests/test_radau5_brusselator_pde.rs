@@ -1,6 +1,7 @@
 use figsvg::{Figure, STEEL_BLUE, TERRACOTTA};
 use russell_lab::approx_eq;
-use russell_ode::{Method, OdeSolver, Params, Samples};
+use russell_ode::{Method, OdeSolver, Params};
+use russell_pde::ProblemSamples;
 use serde::Deserialize;
 use std::{
     env,
@@ -16,7 +17,7 @@ fn test_radau5_brusselator_pde() {
     // get ODE system
     let alpha = 2e-3;
     let npoint = 9;
-    let (system, t0, mut yy0, mut args) = Samples::brusselator_pde(alpha, npoint, false, false);
+    let (system, t0, mut yy0, mut args) = ProblemSamples::brusselator_pde(alpha, npoint, false, false);
 
     // final time
     let t1 = 0.1;
@@ -49,7 +50,7 @@ fn test_radau5_brusselator_pde() {
     approx_eq(vv[m_mid], math.vv[ij_mid][ij_mid], 1e-7);
 
     if SAVE_FIGURE {
-        fs::create_dir_all("/tmp/russell_ode").unwrap();
+        fs::create_dir_all("/tmp/russell_pde").unwrap();
         let plot = |v_field: bool| {
             let mut grid_x = vec![vec![0.0; npoint]; npoint];
             let mut grid_y = vec![vec![0.0; npoint]; npoint];
@@ -81,7 +82,7 @@ fn test_radau5_brusselator_pde() {
                     .camera(28.0, 225.0)
                     .title(&format!("{} @ t = {}", field_upper, t1));
             }
-            let path = format!("/tmp/russell_ode/test_radau5_brusselator_pde_{}.svg", field);
+            let path = format!("/tmp/russell_pde/test_radau5_brusselator_pde_{}.svg", field);
             fig.save(Path::new(&path)).unwrap();
         };
         plot(false);

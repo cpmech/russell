@@ -1,10 +1,11 @@
-use russell_lab::StrError;
+use russell_ode::StrError;
 use russell_ode::prelude::*;
+use russell_pde::ProblemSamples;
 use serde::Serialize;
 use std::fs::{self, File};
 use std::path::Path;
 
-const PATH_KEY: &str = "/tmp/russell_ode/brusselator_pde_radau5_2nd";
+const PATH_KEY: &str = "/tmp/russell_pde/brusselator_pde_radau5";
 
 #[derive(Serialize)]
 pub struct ProblemData {
@@ -14,13 +15,12 @@ pub struct ProblemData {
 
 fn main() -> Result<(), StrError> {
     // ODE system
-    let alpha = 0.1;
-    let npoint = 129;
-    let second_book = true;
-    let (system, t0, mut yy0, mut args) = Samples::brusselator_pde(alpha, npoint, second_book, false);
+    let alpha = 2e-3;
+    let npoint = 21;
+    let (system, t0, mut yy0, mut args) = ProblemSamples::brusselator_pde(alpha, npoint, false, false);
 
     // final t
-    let t1 = 11.0;
+    let t1 = 11.5;
 
     // set configuration parameters
     let mut params = Params::new(Method::Radau5);
@@ -30,7 +30,7 @@ fn main() -> Result<(), StrError> {
     let mut solver = OdeSolver::new(params, system)?;
 
     // output
-    let h_out = 1.0;
+    let h_out = 0.5;
     let mut out = Output::new();
     out.set_dense_h_out(h_out)?.set_dense_file_writing(PATH_KEY)?;
 

@@ -8,7 +8,7 @@ use std::io::BufReader;
 use std::path::Path;
 use structopt::StructOpt;
 
-const OUT_DIR: &str = "/tmp/russell_ode/";
+const OUT_DIR: &str = "/tmp/russell_pde/";
 
 /// Command line options
 #[derive(StructOpt)]

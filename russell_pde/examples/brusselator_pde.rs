@@ -1,5 +1,6 @@
 use russell_lab::{StrError, format_scientific, get_num_threads, set_num_threads};
 use russell_ode::prelude::*;
+use russell_pde::ProblemSamples;
 use russell_sparse::{Genie, LinSolParams, Ordering, Scaling};
 use structopt::StructOpt;
 
@@ -70,7 +71,7 @@ fn main() -> Result<(), StrError> {
 
     // ODE system
     let alpha = if opt.first_book { 2e-3 } else { 0.1 };
-    let (system, t0, mut yy0, mut args) = Samples::brusselator_pde(alpha, opt.npoint, !opt.first_book, false);
+    let (system, t0, mut yy0, mut args) = ProblemSamples::brusselator_pde(alpha, opt.npoint, !opt.first_book, false);
 
     // final t
     let t1 = 1.5;

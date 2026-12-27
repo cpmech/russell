@@ -73,7 +73,7 @@
   - [(sparse) Warm-start iterative solves and multiple RHS](#sparse-warm-start-iterative-solves-and-multiple-rhs)
   - [(sparse) Solution of a complex sparse linear system](#sparse-solution-of-a-complex-sparse-linear-system)
   - [(ode) Solution of the Brusselator ODE](#ode-solution-of-the-brusselator-ode)
-  - [(ode) Solution of the Brusselator PDE](#ode-solution-of-the-brusselator-pde)
+  - [(pde) Solution of the Brusselator PDE](#pde-solution-of-the-brusselator-pde)
   - [(ode) Lotka-Volterra predator-prey phase portrait](#ode-lotka-volterra-predator-prey-phase-portrait)
   - [(pde) Spectral collocation in 2D with transfinite mapping](#pde-spectral-collocation-in-2d-with-transfinite-mapping)
   - [(pde) Steady-state heat conduction on a curved quarter-ring](#pde-steady-state-heat-conduction-on-a-curved-quarter-ring)
@@ -657,29 +657,29 @@ A plot of the (dense) solution is shown below:
 
 
 
-### (ode) Solution of the Brusselator PDE
+### (pde) Solution of the Brusselator PDE
 
 This example solves the Brusselator PDE described in (Hairer E, Wanner G (2002) Solving Ordinary Differential Equations II Stiff and Differential-Algebraic Problems. Second Revised Edition. Corrected 2nd printing 2002. Springer Series in Computational Mathematics, 614p).
 
-[See the code: brusselator_pde_radau5_2nd.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_pde_radau5_2nd.rs).
+[See the code: brusselator_pde_radau5_2nd.rs](https://github.com/cpmech/russell/tree/main/russell_pde/examples/brusselator_pde_radau5_2nd.rs).
 
 The results are shown below for the `U` field:
 
-![brusselator_pde_radau5_2nd_u.svg](russell_ode/data/figures/brusselator_pde_radau5_2nd_u.svg)
+![brusselator_pde_radau5_2nd_u.svg](russell_pde/data/figures/brusselator_pde_radau5_2nd_u.svg)
 
 And below for the `V` field:
 
-![brusselator_pde_radau5_2nd_v.svg](russell_ode/data/figures/brusselator_pde_radau5_2nd_v.svg)
+![brusselator_pde_radau5_2nd_v.svg](russell_pde/data/figures/brusselator_pde_radau5_2nd_v.svg)
 
-[See the code: brusselator_pde_2nd_comparison.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_pde_2nd_comparison.rs) compares `russell` results with Mathematica results.
+[See the code: brusselator_pde_2nd_comparison.rs](https://github.com/cpmech/russell/tree/main/russell_pde/examples/brusselator_pde_2nd_comparison.rs) compares `russell` results with Mathematica results.
 
 The figure below shows the `russell` (black dashed lines) and Mathematica (red solid lines) results for the `U` field:
 
-![comparison U](russell_ode/data/figures/brusselator_pde_2nd_comparison_t1_u.svg)
+![comparison U](russell_pde/data/figures/brusselator_pde_2nd_comparison_t1_u.svg)
 
 The figure below shows the `russell` (black dashed lines) and Mathematica (red solid lines) results for the `V` field:
 
-![comparison V](russell_ode/data/figures/brusselator_pde_2nd_comparison_t1_v.svg)
+![comparison V](russell_pde/data/figures/brusselator_pde_2nd_comparison_t1_v.svg)
 
 ### (ode) Lotka-Volterra predator-prey phase portrait
 

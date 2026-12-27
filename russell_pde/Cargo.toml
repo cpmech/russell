@@ -22,10 +22,14 @@ mumps = ["russell_sparse/mumps"]
 
 [dependencies]
 russell_lab = { path = "../russell_lab", version = "6.2.0" }
+russell_ode = { path = "../russell_ode", version = "6.2.0" }
 russell_sparse = { path = "../russell_sparse", version = "6.2.0" }
 
 [dev-dependencies]
 figsvg = "2.3.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+structopt = "0.3"
 
 [lints]
 workspace = true

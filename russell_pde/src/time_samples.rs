@@ -346,13 +346,34 @@ mod tests {
     }
 
     #[test]
-    fn brusselator_pde_2nd_works() {
-        let (system, t0, mut yy0, mut args) = ProblemSamples::brusselator_pde(0.1, 9, true, true);
+    fn brusselator_pde_second_book_inhomogeneity_works() {
+        let (system, _t0, yy0, mut args) = ProblemSamples::brusselator_pde(0.1, 9, true, true);
         assert_eq!(system.get_ndim(), 162);
         assert_eq!(system.get_jac_nnz(), 324);
-        let params = Params::new(Method::Rk4);
+
+        // One explicit Euler step from t=1.1 to t=1.2 checks the second-book
+        // periodic setup and the inhomogeneity applied at t >= 1.1.
+        let s = 81;
+        let mut yy = yy0.clone();
+        let mut expected = yy0.clone();
+        args.for_each_coord(|m, x, y| {
+            let u = yy0[m];
+            let v = yy0[s + m];
+            let u2v = u * u * v;
+            let mut du = 1.0 - 4.4 * u + u2v;
+            let dv = 3.4 * u - u2v;
+            let dx = x - 0.3;
+            let dy = y - 0.6;
+            if dx * dx + dy * dy <= 0.01 {
+                du += 5.0;
+            }
+            expected[m] = u + 0.1 * du;
+            expected[s + m] = v + 0.1 * dv;
+        });
+
+        let params = Params::new(Method::FwEuler);
         let mut solver = OdeSolver::new(params, system).unwrap();
-        solver.solve(&mut yy0, t0, 1.2, Some(0.1), &mut args, None).unwrap();
-        assert!(yy0.as_data().iter().all(|v| v.is_finite()));
+        solver.solve(&mut yy, 1.1, 1.2, Some(0.1), &mut args, None).unwrap();
+        russell_lab::vec_approx_eq(&yy, &expected, 1e-13);
     }
 }

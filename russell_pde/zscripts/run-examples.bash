@@ -14,6 +14,13 @@ fi
 for example in examples/*.rs; do
     filename="$(basename "$example")"
     filekey="${filename%%.*}"
+    # The Brusselator PDE series is heavy and order-dependent; use the dedicated
+    # run-brusselator-pde.bash and run-ex-brusselator-pde.bash scripts instead.
+    case "$filekey" in
+        brusselator_pde*)
+            continue
+            ;;
+    esac
     if [ -n "$FEATURES" ]; then
         cargo run --features "$FEATURES" --example "$filekey"
     else

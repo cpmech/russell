@@ -103,8 +103,11 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check russell_ode does not depend on russell_pde
+        shell: bash
         run: |
-          if cargo tree -p russell_ode -e all --prefix none | grep -q '^russell_pde '; then
+          set -euo pipefail
+          tree="$(cargo tree -p russell_ode -e all --prefix none)"
+          if grep -q '^russell_pde ' <<< "$tree"; then
             echo "russell_ode must not depend on russell_pde" >&2
             exit 1
           fi

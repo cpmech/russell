@@ -441,6 +441,7 @@ And the convergence plot is:
 ### Brusselator PDE
 
 The coupled Brusselator PDE example now lives in `russell_pde`: see [ProblemSamples::brusselator_pde](https://github.com/cpmech/russell/tree/main/russell_pde#example-5-brusselator-pde-with-an-ode-solver).
+
 ### Arenstorf orbits
 
 This example corresponds to Fig 0.1 on page 130 of Reference #1. The problem is defined in Eqs (0.1) and (0.2) on pages 129 and 130 of Reference #1.

@@ -286,15 +286,25 @@ fn output_sees_truncated_terminal_event_step_and_dense_values() {
 
 #[test]
 fn output_writes_count_files_on_terminal_event() {
-    // Use a relative directory under the crate root because WASI has no host temp directory.
-    let dir = "target/tmp/russell_ode_events_count";
-    std::fs::create_dir_all(dir).unwrap();
-    let step_key = format!("{}/step", dir);
-    let dense_key = format!("{}/dense", dir);
-    for suffix in ["_count.json", "_0.json", "_1.json", "_2.json"] {
-        let _ = std::fs::remove_file(format!("{}{}", step_key, suffix));
-        let _ = std::fs::remove_file(format!("{}{}", dense_key, suffix));
+    struct RemoveDirOnDrop(std::path::PathBuf);
+    impl Drop for RemoveDirOnDrop {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
     }
+
+    // Use the OS temp directory on native targets and a cleaned-up relative path on WASI
+    // (where only the current directory is preopened).
+    #[cfg(not(target_os = "wasi"))]
+    let dir = std::env::temp_dir().join("russell_ode_events_count");
+    #[cfg(target_os = "wasi")]
+    let dir = std::path::PathBuf::from(".tmp_russell_ode_events_count");
+
+    let _cleanup = RemoveDirOnDrop(dir.clone());
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let step_key = dir.join("step").to_string_lossy().into_owned();
+    let dense_key = dir.join("dense").to_string_lossy().into_owned();
 
     let mut solver = new_solver(Method::DoPri5, linear_system());
     let mut y = Vector::from(&[0.0]);
@@ -855,4 +865,52 @@ fn output_truncates_dense_values_on_boundary_terminal_event() {
     assert_eq!(out.dense_y(0).len(), 3);
     approx_eq(out.dense_x()[2], 0.5, 1e-12);
     approx_eq(out.dense_y(0)[2], 0.5, 1e-9);
+}
+
+#[test]
+fn nonfinite_during_refinement_before_terminal_root_in_same_bracket_errors() {
+    // Single step [0, 1] has scan subinterval [0.5, 0.5625].
+    // Event 0 has a terminal root at x = 0.55.
+    // Event 1 brackets [0.5, 0.5625] with opposite signs at the scan endpoints, but returns NaN
+    // at x = 0.53125 (< 0.55) during Brent refinement, so the solve must return an error.
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.55).with_terminal(true));
+    events.add(Event::new(
+        |x: f64, _y: &Vector, _args: &u8| {
+            if (x - 0.53125).abs() < 0.005 { f64::NAN } else { x - 0.53125 }
+        },
+    ));
+    let err = solver.solve_with_events(&mut y, 0.0, 1.0, Some(1.0), &mut args, None, &mut events).err();
+    assert_eq!(err, Some("event function returned a non-finite value"));
+}
+
+#[test]
+fn final_endpoint_terminal_event_preserves_final_dense_station() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(
+        Event::new(|x: f64, _y: &Vector, _args: &u8| x - 1.0)
+            .with_terminal(true)
+            .with_report_final_endpoint(true),
+    );
+
+    let mut out = Output::new();
+    out.set_step_recording(&[0]);
+    out.set_dense_h_out(0.25).unwrap().set_dense_recording(&[0]);
+
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, Some(0.25), &mut args, Some(&mut out), &mut events)
+        .unwrap();
+    assert_eq!(events.hits().len(), 1);
+    assert!(events.terminated());
+    approx_eq(events.hits()[0].x, 1.0, 1e-12);
+    assert_eq!(out.dense_x().len(), 5);
+    assert_eq!(out.dense_y(0).len(), 5);
+    approx_eq(out.dense_x()[4], 1.0, 1e-12);
+    approx_eq(out.dense_y(0)[4], 1.0, 1e-9);
 }

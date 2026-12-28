@@ -705,10 +705,21 @@ impl<'a, A> Output<'a, A> {
 
     /// Finalizes output after an early stop such as a terminal event
     ///
-    /// Pre-allocated dense stations after the last recorded one are truncated and the
-    /// `*_count.json` files are written when step/dense file writing is enabled.
-    pub(crate) fn finish_early(&mut self) -> Result<(), StrError> {
+    /// If the terminal stop occurs at the final dense station `x1`, the final station is
+    /// finalized through [`Output::last`]. Otherwise, pre-allocated dense stations after the
+    /// last recorded one are truncated and the `*_count.json` files are written when step/dense
+    /// file writing is enabled.
+    pub(crate) fn finish_early(&mut self, work: &Workspace, h: f64, x: f64, y: &Vector, args: &mut A) -> Result<(), StrError> {
         assert!(self.initialized);
+
+        if self.with_dense_output() {
+            let last_idx = self.dense_x.len() - 1;
+            let x_last = self.dense_x[last_idx];
+            let tol = 10.0 * f64::EPSILON * f64::max(1.0, x_last.abs());
+            if self.dense_index == last_idx && x >= x_last - tol {
+                return self.last(work, h, x, y, args);
+            }
+        }
 
         // step output: write count file
         if let Some(fp) = &self.step_file_key {

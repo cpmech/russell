@@ -263,7 +263,7 @@ fn refine_root<A>(
     h: f64,
     args: &A,
     time_tol: f64,
-) -> Result<f64, StrError> {
+) -> Result<f64, (StrError, Option<f64>)> {
     // RootFinder::brent rejects brackets narrower than 10 * EPSILON, while adaptive steps can
     // produce subintervals of width h / 16 below that threshold.
     if (xb - xa).abs() <= (2.0 * time_tol).max(10.0 * f64::EPSILON) {
@@ -283,10 +283,19 @@ fn refine_root<A>(
             -1.0e100
         }
     };
-    let xo = root_finder.brent(xa, xb, &mut (), |x, _| {
-        let value = eval_dense(event, solver, &mut y_buf, x, x_end, y_end, h, args)?;
-        Ok(normalize(value))
-    })?;
+    let mut failed_x: Option<f64> = None;
+    let xo = root_finder
+        .brent(xa, xb, &mut (), |x, _| {
+            let value = match eval_dense(event, solver, &mut y_buf, x, x_end, y_end, h, args) {
+                Ok(v) => v,
+                Err(err) => {
+                    failed_x = Some(x);
+                    return Err(err);
+                }
+            };
+            Ok(normalize(value))
+        })
+        .map_err(|err| (err, failed_x))?;
     Ok(xo)
 }
 
@@ -470,9 +479,10 @@ pub(crate) fn detect_events_in_step<A>(
                             Ok(x_root) => {
                                 push_candidate(&mut candidates, event_index, event, solver, x_root, x_end, y_end, h, effective_tol);
                             }
-                            Err(_) => {
-                                if nonfinite_x.is_none_or(|x0| xj < x0) {
-                                    nonfinite_x = Some(xj);
+                            Err((_, fail_x)) => {
+                                let err_x = fail_x.unwrap_or(xp);
+                                if nonfinite_x.is_none_or(|x0| err_x < x0) {
+                                    nonfinite_x = Some(err_x);
                                 }
                             }
                         }

@@ -207,7 +207,8 @@ impl<'a, A> OdeSolver<'a, A> {
     ///   inside one subinterval and tangencies without a strict sign change may be missed.
     /// * A zero at the initial point `(x0, y0)` is ignored; the event must leave zero and cross again.
     /// * A zero at an accepted step endpoint is resolved on the next accepted step from the outgoing
-    ///   sign. Boundary terminal events roll back the tentative step and count it as rejected.
+    ///   sign. Boundary terminal events roll back the tentative accepted step without counting it as
+    ///   a step-control rejection.
     /// * A zero at the final solve endpoint `x1` is not reported by default. Use
     ///   [`crate::Event::with_report_final_endpoint`] to opt in using the incoming sign (which may report a
     ///   tangency as a crossing).
@@ -254,6 +255,9 @@ impl<'a, A> OdeSolver<'a, A> {
         if is_boundary {
             *x = event_x;
             *y = event_y;
+            if let Some(out) = output {
+                out.finish_early()?;
+            }
             self.work.stats.stop_sw_step();
             self.work.stats.stop_sw_total();
             return Ok(true);
@@ -267,6 +271,7 @@ impl<'a, A> OdeSolver<'a, A> {
         self.work.stats.h_accepted = h_truncated;
         if let Some(out) = output {
             out.execute_with_dense_context(&self.work, h_truncated, *x, y, accepted_x, &accepted_y, h_full, &*self.actual, args)?;
+            out.finish_early()?;
         }
         self.work.stats.stop_sw_step();
         self.work.stats.stop_sw_total();
@@ -367,7 +372,6 @@ impl<'a, A> OdeSolver<'a, A> {
                         let boundary = self.finish_terminal_event(&mut x, y, h, stop, output.as_deref_mut(), args)?;
                         if boundary {
                             self.work.stats.n_accepted -= 1;
-                            self.work.stats.n_rejected += 1;
                         }
                         return Ok(());
                     }
@@ -460,7 +464,6 @@ impl<'a, A> OdeSolver<'a, A> {
                         let boundary = self.finish_terminal_event(&mut x, y, h, stop, output.as_deref_mut(), args)?;
                         if boundary {
                             self.work.stats.n_accepted -= 1;
-                            self.work.stats.n_rejected += 1;
                             self.work.h_prev = prev_h_prev;
                             self.work.rel_error_prev = prev_rel_error_prev;
                             self.work.stats.h_accepted = prev_h_accepted;

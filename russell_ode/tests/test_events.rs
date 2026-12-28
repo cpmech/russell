@@ -272,9 +272,55 @@ fn output_sees_truncated_terminal_event_step_and_dense_values() {
     assert!(!step_x.is_empty());
     approx_eq(*step_x.last().unwrap(), 0.5, 1e-11);
     approx_eq(*step_y.last().unwrap(), 0.5, 1e-11);
+    let dense_x = out.dense_x();
     let dense_y = out.dense_y(0);
+    assert_eq!(dense_x.len(), 3);
+    assert_eq!(dense_y.len(), 3);
+    approx_eq(dense_x[0], 0.0, 1e-12);
+    approx_eq(dense_x[1], 0.25, 1e-12);
+    approx_eq(dense_x[2], 0.5, 1e-12);
+    approx_eq(dense_y[0], 0.0, 1e-9);
     approx_eq(dense_y[1], 0.25, 1e-9);
     approx_eq(dense_y[2], 0.5, 1e-9);
+}
+
+#[test]
+fn output_writes_count_files_on_terminal_event() {
+    let dir = std::env::temp_dir().join("russell_ode_events_count");
+    std::fs::create_dir_all(&dir).unwrap();
+    let key = dir.to_str().unwrap();
+    let step_key = format!("{}/step", key);
+    let dense_key = format!("{}/dense", key);
+    for suffix in ["_count.json", "_0.json", "_1.json", "_2.json"] {
+        let _ = std::fs::remove_file(format!("{}{}", step_key, suffix));
+        let _ = std::fs::remove_file(format!("{}{}", dense_key, suffix));
+    }
+
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.5).with_terminal(true));
+
+    let mut out = Output::new();
+    out.set_step_recording(&[0])
+        .set_step_file_writing(&step_key)
+        .set_dense_h_out(0.25)
+        .unwrap()
+        .set_dense_recording(&[0])
+        .set_dense_file_writing(&dense_key)
+        .unwrap();
+
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, None, &mut args, Some(&mut out), &mut events)
+        .unwrap();
+    assert_eq!(out.dense_x().len(), 3);
+    assert_eq!(out.dense_y(0).len(), 3);
+    assert_eq!(
+        russell_ode::OutCount::read_json(&format!("{}_count.json", step_key)).unwrap().n,
+        out.step_x().len()
+    );
+    assert_eq!(russell_ode::OutCount::read_json(&format!("{}_count.json", dense_key)).unwrap().n, 3);
 }
 
 #[test]
@@ -480,7 +526,7 @@ fn fixed_step_terminal_endpoint_root_is_reported_without_extra_step() {
     approx_eq(events.hits()[0].x, 0.5, 1e-12);
     approx_eq(y[0], 0.5, 1e-12);
     assert_eq!(solver.stats().n_accepted, 2);
-    assert_eq!(solver.stats().n_rejected, 1);
+    assert_eq!(solver.stats().n_rejected, 0);
     assert_eq!(solver.stats().n_steps, 3);
     assert_eq!(out.step_x().len(), 3);
     approx_eq(*out.step_x().last().unwrap(), 0.5, 1e-12);
@@ -527,8 +573,8 @@ fn variable_step_boundary_terminal_event_rolls_back_stats() {
     approx_eq(events.hits()[0].x, first_step_end, 1e-14);
     approx_eq(y[0], first_step_end, 1e-14);
     assert_eq!(solver.stats().n_accepted, 1);
-    assert_eq!(solver.stats().n_rejected, 1);
-    assert_eq!(solver.stats().n_steps, solver.stats().n_accepted + solver.stats().n_rejected);
+    assert_eq!(solver.stats().n_rejected, 0);
+    assert_eq!(solver.stats().n_steps, 2);
     assert!(events.terminated());
 }
 
@@ -685,4 +731,128 @@ fn nonfinite_event_before_terminal_root_still_errors() {
     events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| if x > 0.4 { f64::NAN } else { 1.0 }));
     let err = solver.solve_with_events(&mut y, 0.0, 1.0, Some(1.0), &mut args, None, &mut events).err();
     assert_eq!(err, Some("event function returned a non-finite value"));
+}
+
+#[test]
+fn tiny_step_crossing_does_not_fail_brent_bracket_guard() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    let target = 0.3e-14;
+    events.add(Event::new(move |x: f64, _y: &Vector, _args: &u8| x - target).with_terminal(true));
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0e-14, Some(1.0e-14), &mut args, None, &mut events)
+        .unwrap();
+    assert_eq!(events.hits().len(), 1);
+    let hit_x = events.hits()[0].x;
+    assert!(hit_x >= 0.25e-14 && hit_x <= 0.3125e-14);
+    approx_eq(y[0], hit_x, 1e-18);
+}
+
+#[test]
+fn nonfinite_during_refinement_after_terminal_root_is_ignored() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.3).with_terminal(true));
+    events.add(Event::new(
+        |x: f64, _y: &Vector, _args: &u8| {
+            if (x - 0.53).abs() < 0.005 { f64::NAN } else { x - 0.53 }
+        },
+    ));
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, Some(1.0), &mut args, None, &mut events)
+        .unwrap();
+    assert_eq!(events.hits().len(), 1);
+    assert_eq!(events.hits()[0].index, 0);
+    approx_eq(events.hits()[0].x, 0.3, 1e-11);
+    approx_eq(y[0], 0.3, 1e-11);
+    assert!(events.terminated());
+}
+
+#[test]
+fn valid_hits_before_refinement_nonfinite_error_are_preserved() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.25));
+    events.add(Event::new(
+        |x: f64, _y: &Vector, _args: &u8| {
+            if (x - 0.53).abs() < 0.005 { f64::NAN } else { x - 0.53 }
+        },
+    ));
+    let err = solver.solve_with_events(&mut y, 0.0, 1.0, Some(1.0), &mut args, None, &mut events).err();
+    assert_eq!(err, Some("event function returned a non-finite value"));
+    assert_eq!(events.hits().len(), 1);
+    assert_eq!(events.hits()[0].index, 0);
+    approx_eq(events.hits()[0].x, 0.25, 1e-11);
+}
+
+#[test]
+fn simultaneous_grouping_does_not_chain_through_wide_tolerance() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.25).with_terminal(true).with_tol(0.01));
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.3125).with_tol(0.2).with_name("wide"));
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.375).with_tol(0.01).with_name("far"));
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, Some(1.0), &mut args, None, &mut events)
+        .unwrap();
+    assert_eq!(events.hits().len(), 2);
+    assert_eq!(events.hits()[0].index, 0);
+    assert_eq!(events.hits()[1].index, 1);
+    approx_eq(y[0], 0.25, 1e-11);
+}
+
+#[test]
+fn simultaneous_terminal_group_stops_at_earliest_root() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(
+        Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.5625)
+            .with_terminal(true)
+            .with_tol(0.08),
+    );
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.5).with_terminal(true).with_tol(0.08));
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, Some(1.0), &mut args, None, &mut events)
+        .unwrap();
+    assert_eq!(events.hits().len(), 2);
+    assert_eq!(events.hits()[0].index, 0);
+    assert_eq!(events.hits()[1].index, 1);
+    approx_eq(events.hits()[0].x, 0.5625, 1e-12);
+    approx_eq(events.hits()[1].x, 0.5, 1e-12);
+    approx_eq(y[0], 0.5, 1e-12);
+}
+
+#[test]
+fn output_truncates_dense_values_on_boundary_terminal_event() {
+    let mut solver = new_solver(Method::DoPri5, linear_system());
+    let mut y = Vector::from(&[0.0]);
+    let mut args: u8 = 0;
+    let mut events: Events<u8> = Events::new();
+    events.add(Event::new(|x: f64, _y: &Vector, _args: &u8| x - 0.5).with_terminal(true));
+
+    let mut out = Output::new();
+    out.set_step_recording(&[0]);
+    out.set_dense_h_out(0.25).unwrap().set_dense_recording(&[0]);
+
+    solver
+        .solve_with_events(&mut y, 0.0, 1.0, Some(0.25), &mut args, Some(&mut out), &mut events)
+        .unwrap();
+    assert_eq!(events.hits().len(), 1);
+    approx_eq(y[0], 0.5, 1e-12);
+    assert_eq!(solver.stats().n_accepted, 2);
+    assert_eq!(out.step_x().len(), 3);
+    assert_eq!(out.dense_x().len(), 3);
+    assert_eq!(out.dense_y(0).len(), 3);
+    approx_eq(out.dense_x()[2], 0.5, 1e-12);
+    approx_eq(out.dense_y(0)[2], 0.5, 1e-9);
 }

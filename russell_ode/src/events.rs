@@ -264,6 +264,11 @@ fn refine_root<A>(
     args: &A,
     time_tol: f64,
 ) -> Result<f64, StrError> {
+    // RootFinder::brent rejects brackets narrower than 10 * EPSILON, while adaptive steps can
+    // produce subintervals of width h / 16 below that threshold.
+    if (xb - xa).abs() <= (2.0 * time_tol).max(10.0 * f64::EPSILON) {
+        return Ok(0.5 * (xa + xb));
+    }
     let mut root_finder = RootFinder::new();
     root_finder.brent_tolerance = 2.0 * time_tol;
     let mut y_buf = Vector::new(y_end.dim());
@@ -461,8 +466,16 @@ pub(crate) fn detect_events_in_step<A>(
                 if opposite {
                     let crossing = if gp < 0.0 { EventDirection::Rising } else { EventDirection::Falling };
                     if direction_matches(event.direction, crossing) {
-                        let x_root = refine_root(event, solver, xp, gp, xj, gj, x_end, y_end, h, args, effective_tol)?;
-                        push_candidate(&mut candidates, event_index, event, solver, x_root, x_end, y_end, h, effective_tol);
+                        match refine_root(event, solver, xp, gp, xj, gj, x_end, y_end, h, args, effective_tol) {
+                            Ok(x_root) => {
+                                push_candidate(&mut candidates, event_index, event, solver, x_root, x_end, y_end, h, effective_tol);
+                            }
+                            Err(_) => {
+                                if nonfinite_x.is_none_or(|x0| xj < x0) {
+                                    nonfinite_x = Some(xj);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -497,17 +510,16 @@ pub(crate) fn detect_events_in_step<A>(
         used[i] = true;
         let base_x = candidates[i].hit.x;
         let mut group = vec![i];
-        let mut group_tol = candidates[i].tol;
+        let base_tol = candidates[i].tol;
         for j in (i + 1)..n {
             if used[j] || candidates[j].hit.index == candidates[i].hit.index {
                 continue;
             }
             let dt = (candidates[j].hit.x - base_x).abs();
-            let tol = group_tol.max(candidates[j].tol);
+            let tol = base_tol.max(candidates[j].tol);
             if dt <= tol {
                 used[j] = true;
                 group.push(j);
-                group_tol = tol;
             }
         }
         // Simultaneous hits are recorded in registration order.
@@ -515,7 +527,15 @@ pub(crate) fn detect_events_in_step<A>(
         for &idx in &group {
             new_hits.push(candidates[idx].hit.clone());
         }
-        if let Some(&term_idx) = group.iter().find(|&&idx| candidates[idx].hit.terminal) {
+        let term_idx = group.iter().copied().filter(|&idx| candidates[idx].hit.terminal).min_by(|&a, &b| {
+            candidates[a]
+                .hit
+                .x
+                .partial_cmp(&candidates[b].hit.x)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| candidates[a].hit.index.cmp(&candidates[b].hit.index))
+        });
+        if let Some(term_idx) = term_idx {
             let hit = &candidates[term_idx].hit;
             stop = Some(if candidates[term_idx].boundary {
                 EventStop::Boundary { x: hit.x, y: hit.y.clone() }
@@ -532,6 +552,8 @@ pub(crate) fn detect_events_in_step<A>(
             None => false,
         };
         if !stop_before_error {
+            let valid_hits: Vec<EventHit> = new_hits.into_iter().filter(|hit| hit.x < err_x).collect();
+            events.hits.extend(valid_hits);
             return Err("event function returned a non-finite value");
         }
     }

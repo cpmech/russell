@@ -702,6 +702,35 @@ impl<'a, A> Output<'a, A> {
         }
         Ok(())
     }
+
+    /// Finalizes output after an early stop such as a terminal event
+    ///
+    /// Pre-allocated dense stations after the last recorded one are truncated and the
+    /// `*_count.json` files are written when step/dense file writing is enabled.
+    pub(crate) fn finish_early(&mut self) -> Result<(), StrError> {
+        assert!(self.initialized);
+
+        // step output: write count file
+        if let Some(fp) = &self.step_file_key {
+            let full_path = format!("{}_count.json", fp);
+            let count = OutCount { n: self.step_file_count };
+            count.write_json(&full_path)?;
+        }
+
+        // dense output: truncate to the recorded stations and write count file
+        if self.with_dense_output() {
+            self.dense_x.truncate(self.dense_index);
+            for ym in self.dense_y.values_mut() {
+                ym.truncate(self.dense_index);
+            }
+            if let Some(fp) = &self.dense_file_key {
+                let full_path = format!("{}_count.json", fp);
+                let count = OutCount { n: self.dense_file_count };
+                count.write_json(&full_path)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -61,7 +61,8 @@ Event semantics and limitations:
 - A zero at the initial point `(x0, y0)` is ignored; the event must leave zero and cross again.
 - A zero at an accepted step endpoint is resolved on the next accepted step using the outgoing
   sign. Confirmed boundary crossings are reported with the previous endpoint time/state; boundary
-  terminal events roll back the tentative accepted step and count it as a rejected step.
+  terminal events roll back the tentative accepted step without counting it as a step-control
+  rejection.
 - A zero exactly at the final solve endpoint `x1` is not reported by default because no outgoing
   sign is available to distinguish a crossing from a tangency. Enable
   `Event::with_report_final_endpoint(true)` to report it conservatively using the incoming sign.

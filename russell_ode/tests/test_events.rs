@@ -286,11 +286,11 @@ fn output_sees_truncated_terminal_event_step_and_dense_values() {
 
 #[test]
 fn output_writes_count_files_on_terminal_event() {
-    let dir = std::env::temp_dir().join("russell_ode_events_count");
-    std::fs::create_dir_all(&dir).unwrap();
-    let key = dir.to_str().unwrap();
-    let step_key = format!("{}/step", key);
-    let dense_key = format!("{}/dense", key);
+    // Use a relative directory under the crate root because WASI has no host temp directory.
+    let dir = "target/tmp/russell_ode_events_count";
+    std::fs::create_dir_all(dir).unwrap();
+    let step_key = format!("{}/step", dir);
+    let dense_key = format!("{}/dense", dir);
     for suffix in ["_count.json", "_0.json", "_1.json", "_2.json"] {
         let _ = std::fs::remove_file(format!("{}{}", step_key, suffix));
         let _ = std::fs::remove_file(format!("{}{}", dense_key, suffix));

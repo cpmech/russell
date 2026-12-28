@@ -113,6 +113,7 @@ This project is split into the following crates:
     - Explicit Runge-Kutta (DoPri5, DoPri8, Forward Euler) with stiffness detection and dense output.
     - Gragg-Bulirsch-Stoer (GBS) extrapolation with adaptive order/step size and dense output.
     - Implicit solvers: Backward Euler and Radau5 (supports mass matrices, DAEs, dense output, and concurrent real/complex linear solves).
+    - Event detection (`Events`, `solve_with_events`) for dense-output methods, with direction filters and terminal/non-terminal events.
 5. [![Crates.io](https://img.shields.io/crates/v/russell_pde.svg)](https://crates.io/crates/russell_pde) [russell_pde](https://github.com/cpmech/russell/tree/main/russell_pde) — Partial differential equation tools:
     - 1D/2D Finite Difference Methods (FDM) and Spectral Collocation (SPC) on Chebyshev/Legendre-Lobatto nodes.
     - Transfinite mappings for deformed/curved domains.

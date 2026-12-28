@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `russell_ode`: added scalar event detection (`Events`, `Event`, `solve_with_events`)
+  for dense-output methods (DoPri5, DoPri8, Gbs, Radau5), supporting rising/falling/any
+  crossings, optional names and time tolerances, terminal early stopping, non-terminal
+  event recording, and opt-in final-endpoint zero reporting.
+
 ### Changed
 
 - `russell_ode`: removed the `russell_pde` and `structopt` dependencies from `russell_ode/Cargo.toml`

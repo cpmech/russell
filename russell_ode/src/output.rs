@@ -504,6 +504,24 @@ impl<'a, A> Output<'a, A> {
         solver: &(dyn OdeSolverTrait<A> + 'a),
         args: &mut A,
     ) -> Result<bool, StrError> {
+        self.execute_with_dense_context(work, h, x, y, x, y, h, solver, args)
+    }
+
+    /// Executes the output at an accepted step, using a separate full-step context for dense
+    /// interpolation when a terminal event truncates the accepted step.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn execute_with_dense_context(
+        &mut self,
+        work: &Workspace,
+        h: f64,
+        x: f64,
+        y: &Vector,
+        dense_x: f64,
+        dense_y: &Vector,
+        dense_h: f64,
+        solver: &(dyn OdeSolverTrait<A> + 'a),
+        args: &mut A,
+    ) -> Result<bool, StrError> {
         assert!(self.initialized);
 
         // --- step --------------------------------------------------------------------------------------------
@@ -592,7 +610,7 @@ impl<'a, A> Output<'a, A> {
                     }
 
                     // interpolate y_out
-                    solver.dense_output(y_out, x_out, x, y, h);
+                    solver.dense_output(y_out, x_out, dense_x, dense_y, dense_h);
 
                     // subsequent dense output: callback
                     if let Some(cb) = self.dense_callback.as_ref() {
@@ -680,6 +698,35 @@ impl<'a, A> Output<'a, A> {
                 for (m, ym) in self.dense_y.iter_mut() {
                     ym[self.dense_index] = y[*m];
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// Finalizes output after an early stop such as a terminal event
+    ///
+    /// Pre-allocated dense stations after the last recorded one are truncated and the
+    /// `*_count.json` files are written when step/dense file writing is enabled.
+    pub(crate) fn finish_early(&mut self) -> Result<(), StrError> {
+        assert!(self.initialized);
+
+        // step output: write count file
+        if let Some(fp) = &self.step_file_key {
+            let full_path = format!("{}_count.json", fp);
+            let count = OutCount { n: self.step_file_count };
+            count.write_json(&full_path)?;
+        }
+
+        // dense output: truncate to the recorded stations and write count file
+        if self.with_dense_output() {
+            self.dense_x.truncate(self.dense_index);
+            for ym in self.dense_y.values_mut() {
+                ym.truncate(self.dense_index);
+            }
+            if let Some(fp) = &self.dense_file_key {
+                let full_path = format!("{}_count.json", fp);
+                let count = OutCount { n: self.dense_file_count };
+                count.write_json(&full_path)?;
             }
         }
         Ok(())

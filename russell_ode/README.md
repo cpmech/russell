@@ -48,6 +48,28 @@ The recommended methods are:
 
 Dense output is available for `DoPri5`, `DoPri8`, `Gbs`, and `Radau5`.
 
+Event detection is available for the same four dense-output methods through `Events`,
+`Event`, and `OdeSolver::solve_with_events`. Scalar events `g(x, y) = 0` are scanned inside
+accepted steps using dense output and Brent's method; events may be rising, falling, or any
+direction, and may be terminal (stopping at the event point) or non-terminal (recorded while
+integration continues). See `examples/events_threshold.rs`.
+
+Event semantics and limitations:
+
+- Each accepted step is scanned at 17 nodes (16 fixed equal subintervals). Narrow crossings that
+  occur entirely inside one subinterval, and tangencies with no strict sign change, may be missed.
+- A zero at the initial point `(x0, y0)` is ignored; the event must leave zero and cross again.
+- A zero at an accepted step endpoint is resolved on the next accepted step using the outgoing
+  sign. Confirmed boundary crossings are reported with the previous endpoint time/state; boundary
+  terminal events roll back the tentative accepted step without counting it as a step-control
+  rejection.
+- A zero exactly at the final solve endpoint `x1` is not reported by default because no outgoing
+  sign is available to distinguish a crossing from a tangency. Enable
+  `Event::with_report_final_endpoint(true)` to report it conservatively using the incoming sign.
+- A terminal event truncates the accepted step at the event time, updates `y0` to the event state,
+  and runs `Output` with the truncated state. Non-finite event values return an error unless a
+  terminal root occurs strictly before the failing sample.
+
 The ODE/DAE system can be easily defined using the System data structure; [see the examples below](#-examples).
 
 ### Documentation

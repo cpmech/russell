@@ -256,7 +256,7 @@ impl<'a, A> OdeSolver<'a, A> {
             *x = event_x;
             *y = event_y;
             if let Some(out) = output {
-                out.finish_early()?;
+                out.finish_early(&self.work, h_full, *x, y, args)?;
             }
             self.work.stats.stop_sw_step();
             self.work.stats.stop_sw_total();
@@ -271,7 +271,7 @@ impl<'a, A> OdeSolver<'a, A> {
         self.work.stats.h_accepted = h_truncated;
         if let Some(out) = output {
             out.execute_with_dense_context(&self.work, h_truncated, *x, y, accepted_x, &accepted_y, h_full, &*self.actual, args)?;
-            out.finish_early()?;
+            out.finish_early(&self.work, h_truncated, *x, y, args)?;
         }
         self.work.stats.stop_sw_step();
         self.work.stats.stop_sw_total();

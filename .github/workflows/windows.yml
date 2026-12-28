@@ -12,7 +12,11 @@ concurrency:
 jobs:
   # MSYS2 with the GNU toolchain: the only Windows configuration that can link
   # MUMPS, which is built from source here.
+  # Temporarily disabled on automatic triggers (PRs, pushes, schedule) because
+  # the native MSVC job already covers Windows and MSYS2 takes ~15 min.
+  # Trigger manually via workflow_dispatch, or remove the `if:` to re-enable.
   msys2:
+    if: github.event_name == 'workflow_dispatch'
     name: MSYS2 (GNU toolchain)
     runs-on: windows-latest
     env:

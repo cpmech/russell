@@ -378,10 +378,12 @@ the Rust builds are cached with `Swatinem/rust-cache`.
   coverage threshold shown above. A second job installs the packaged
   `libsuitesparse-dev` and runs `umfpack` with `RUSSELL_LOCAL_PREFIX=/nonexistent`,
   exercising the system fallback; `russell_sparse/src/library_info.rs` asserts which source was linked.
-- **Windows** is a matrix over two toolchains: MSYS2 with the GNU toolchain
-  builds MUMPS from source and runs Iterative, `umfpack`, `mumps` and both; MSVC
-  takes UMFPACK from vcpkg and runs Iterative and `umfpack`, because the Windows
-  MUMPS build is MinGW objects plus gfortran. vcpkg's install tree is cached.
+- **Windows** has two toolchains: MSVC (the native Windows toolchain) takes
+  UMFPACK from vcpkg (cached) and runs Iterative and `umfpack` on every PR, push,
+  and weekly schedule. MSYS2 with the GNU toolchain builds MUMPS from source and
+  runs Iterative, `umfpack`, `mumps`, and both (required for Windows MUMPS, whose
+  objects are MinGW + gfortran); it is temporarily restricted to manual
+  `workflow_dispatch` runs because it takes ~15 minutes.
 - **macOS** runs the default suite and `--features umfpack` against Homebrew's
   SuiteSparse, and a second job compiles MUMPS with Homebrew's gfortran (see
   `zscripts/macos-compile-mumps.bash`) and runs `--features mumps`.

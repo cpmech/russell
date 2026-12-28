@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `russell_ode`: removed the `russell_pde` and `structopt` dependencies from `russell_ode/Cargo.toml`
+  by moving the Brusselator PDE discretization into `tests/test_radau5_brusselator_pde.rs` with a
+  compact, allocation-free 2D finite-difference helper and duplicate-free sparse Jacobian assembly.
+
+### Removed
+
+- `russell_ode`: (**breaking**) removed `Samples::brusselator_pde`, the `examples/brusselator_pde_*`
+  examples, the `src/bin/brusselator_pde.rs` binary, and their helper scripts, legacy logs, and
+  example figures.
+
 ## [6.2.1] - 2026-12-27
 
 Patch release of `russell_lab` and `russell_tensor` (2026-12-24) plus `russell_sparse` and

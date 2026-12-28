@@ -168,7 +168,7 @@ cargo clippy --all-targets
 # monomorphization, so const-generic dimension dispatch reads as uncovered; the
 # `DA:` records of the lcov export are merged per line and are what the gate uses)
 cargo llvm-cov --workspace --features umfpack,mumps \
-  --ignore-filename-regex 'build.rs|mem_check.rs|solve_matrix_market.rs|amplifier1t.rs|brusselator_pde.rs' \
+  --ignore-filename-regex 'build.rs|mem_check.rs|solve_matrix_market.rs|amplifier1t.rs' \
   --lcov --output-path lcov.info
 # then the shared check (CI runs it as the cpmech/rust-cov action):
 curl -sL -o /tmp/check-coverage.bash https://raw.githubusercontent.com/cpmech/rust-cov/v1/check-coverage.bash

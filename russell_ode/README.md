@@ -20,8 +20,6 @@ _This crate is part of [Russell - Rust Scientific Library](https://github.com/cp
     - [Variable step sizes](#variable-step-sizes)
     - [Fixed step sizes](#fixed-step-sizes)
   - [Brusselator PDE](#brusselator-pde)
-    - [First book](#first-book)
-    - [Second book](#second-book)
   - [Arenstorf orbits](#arenstorf-orbits)
   - [Arenstorf orbit with Gbs](#arenstorf-orbit-with-gbs)
   - [Hairer-Wanner Equation (1.1)](#hairer-wanner-equation-11)
@@ -378,16 +376,16 @@ See the code [brusselator_ode_dopri8.rs](https://github.com/cpmech/russell/tree/
 The output looks like this:
 
 ```text
-y_russell     = [0.4986435155366857, 4.596782273713258]
+y_russell     = [0.49874443654368145, 4.597021017699432]
 y_mathematica = [0.49863707126834783, 4.596780349452011]
 DoPri8: Dormand-Prince method (explicit, order 8(5,3), embedded)
-Number of function evaluations   = 647
+Number of function evaluations   = 640
 Number of performed steps        = 45
-Number of accepted steps         = 38
-Number of rejected steps         = 7
-Last accepted/suggested stepsize = 2.1617616186304227
-Max time spent on a step         = 47.643µs
-Total time                       = 898.347µs
+Number of accepted steps         = 36
+Number of rejected steps         = 9
+Last accepted/suggested stepsize = 2.1672336089369812
+Max time spent on a step         = 7.494µs
+Total time                       = 86.789µs
 ```
 
 A plot of the (dense) solution is shown below:
@@ -415,10 +413,10 @@ The results are:
        tol =  1.00E-02  1.00E-04  1.00E-06  1.00E-08
       Method     Error     Error     Error     Error
 ────────────────────────────────────────────────────
-      Radau5   1.9E-03   7.9E-06   1.3E-07   3.2E-09
+      Radau5   6.1E-04   8.2E-06   9.7E-08   3.2E-09
      Merson4   3.8E-02   2.1E-04   9.9E-06   7.1E-08
-      DoPri5   8.0E-03   1.7E-04   1.8E-06   2.0E-08
-      DoPri8   1.4E-02   6.4E-06   2.7E-07   4.2E-09
+      DoPri5   9.1E-03   1.7E-04   1.8E-06   2.0E-08
+      DoPri8   6.4E-03   2.4E-04   2.8E-08   5.2E-09
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
 
@@ -463,21 +461,12 @@ And the convergence plot is:
 
 ### Brusselator PDE
 
-This example corresponds to Fig 10.4(a,b) on pages 250 and 251 of Reference #1.
-The problem is defined in Eqs (10.10-10.14) on pages 248 and 249 of Reference #1.
-
-If `second_book` is true, this example corresponds to Fig 10.7 on page 151 of Reference #2.
-Also, in this case, the problem is defined in Eqs (10.15-10.16) on pages 151 and 152 of Reference #2.
-
-While in the first book the boundary conditions are Neumann-type, in the second book the
-boundary conditions are periodic. Also the initial values in the second book are different
-from those in the first book.
-
-The model is given by:
+This verification test corresponds to Fig 10.4(a,b) on pages 250 and 251 of Reference #1.
+The problem is defined in Eqs (10.10-10.14) on pages 248 and 249 of Reference #1:
 
 ```text
 ∂u                         ⎛ ∂²u   ∂²u ⎞
-——— = 1 - 4.4 u + u² v + α ⎜ ——— + ——— ⎟ + I(t,x,y)
+——— = 1 - 4.4 u + u² v + α ⎜ ——— + ——— ⎟
 ∂t                         ⎝ ∂x²   ∂y² ⎠
 
 ∂v                         ⎛ ∂²v   ∂²v ⎞
@@ -487,162 +476,22 @@ The model is given by:
 with:  t ≥ 0,  0 ≤ x ≤ 1,  0 ≤ y ≤ 1
 ```
 
-where `I(t,x,y)` is the inhomogeneity function (second book) given by:
+subject to homogeneous Neumann boundary conditions:
 
 ```text
-            ⎧ 5  if (x-0.3)²+(y-0.6)² ≤ 0.1² and t ≥ 1.1
-I(t,x,y) =  ⎨
-            ⎩ 0  otherwise
-```
-
-The first book considers the following Neumann boundary conditions:
-
-```text
-∂u          ∂v     
+∂u          ∂v
 ——— = 0     ——— = 0
  →           →
-∂n          ∂n     
+∂n          ∂n
 ```
 
-and the following initial conditions (first book):
+and initial conditions:
 
 ```text
 u(t=0,x,y) = 0.5 + y    v(t=0,x,y) = 1 + 5 x
 ```
 
-The second book considers periodic boundary conditions on `u`.
-However, here we assume periodic on `u` and `v`:
-
-```text
-u(t, 0, y) = u(t, 1, y)
-u(t, x, 0) = u(t, x, 1)
-v(t, 0, y) = v(t, 1, y)   ← Not in the book
-v(t, x, 0) = v(t, x, 1)   ← Not in the book
-```
-
-The second book considers the following initial conditions:
-
-```text
-u(0, x, y) = 22 y pow(1 - y, 1.5)
-v(0, x, y) = 27 x pow(1 - x, 1.5)
-```
-
-The scalar fields u(x, y) and v(x, y) are mapped over a rectangular grid with
-their discrete counterparts represented by:
-
-```text
-pᵢⱼ(t) := u(t, xᵢ, yⱼ)
-qᵢⱼ(t) := v(t, xᵢ, yⱼ)
-```
-
-Thus `ndim = 2 npoint²` with npoint being the number of points along the x or y line.
-
-The second partial derivatives over x and y (Laplacian) are approximated using the
-Finite Differences Method (FDM).
-
-The pᵢⱼ and qᵢⱼ values are mapped onto the vectors `U` and `V` as follows:
-
-```text
-pᵢⱼ → Uₘ
-qᵢⱼ → Vₘ
-
-with m = i + j nx
-```
-
-Then, they are stored in a single vector `Y`:
-
-```text
-    ┌   ┐
-    │ U │
-Y = │   │
-    │ V │
-    └   ┘
-```
-
-Thus:
-
-```text
-Uₘ = Yₘ  and  Vₘ = Yₛ₊ₘ
-
-where  0 ≤ m ≤ s - 1  and (shift)  s = npoint²
-```
-
-In terms of components, we can write:
-
-```text
-      ⎧ Uₐ    if a < s
-Yₐ =  ⎨
-      ⎩ Vₐ₋ₛ  if a ≥ s
-
-where  0 ≤ a ≤ ndim - 1  and  ndim = 2 s
-```
-
-The components of the resulting system of equations are defined by:
-(the prime indicates time-derivative; no summation over repeated indices):
-
-```text
-Uₘ' = 1 - 4.4 Uₘ + Uₘ² Vₘ + Σ Aₘₖ Uₖ
-                           k
-Vₘ' =     3.4 Uₘ - Uₘ² Vₘ + Σ Aₘₖ Vₖ
-                           k
-
-where Aₘₖ are the elements of the discrete Laplacian matrix
-```
-
-The components to build the Jacobian matrix are:
-(no summation over repeated indices):
-
-```text
-∂Uₘ'
-———— = -4.4 δₘₙ + 2 Uₘ δₘₙ Vₘ + Aₘₙ
-∂Uₙ
-
-∂Uₘ'
-———— = Uₘ² δₘₙ
-∂Vₙ
-
-∂Vₘ'
-———— = 3.4 δₘₙ - 2 Uₘ δₘₙ Vₘ
-∂Uₙ
-
-∂Vₘ'
-———— = -Uₘ² δₘₙ + Aₘₙ
-∂Vₙ
-
-where δₘₙ is the Kronecker delta
-```
-
-With `Fₐ := ∂Yₐ/∂t`, the components of the Jacobian matrix can be "assembled" as follows:
-
-```text
-      ⎧  ⎧ ∂Uₐ'/∂Uₑ      if e < s
-      │  ⎨                          if a < s
-∂Fₐ   │  ⎩ ∂Uₐ'/∂Vₑ₋ₛ    if e ≥ s
-——— = ⎨
-∂Yₑ   │  ⎧ ∂Vₐ₋ₛ'/∂Uₑ    if e < s
-      │  ⎨                          if a ≥ s
-      ⎩  ⎩ ∂Vₐ₋ₛ'/∂Vₑ₋ₛ  if e ≥ s
-
-where  0 ≤ a ≤ ndim - 1  and  0 ≤ e ≤ ndim - 1
-```
-
-#### First book
-
-We solve this problem with Radau5. The approximated solution is generated with `npoint = 21` and is implemented in [brusselator_pde_radau5.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_pde_radau5.rs). This code will generate a series of files, one for each (dense) output time with `h_out = 0.5`.
-
-The results can then be plotted with [brusselator_pde_plot.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_pde_plot.rs)
-
-The results are shown below for the `U` field:
-
-![brusselator_pde_radau5_u.svg](data/figures/brusselator_pde_radau5_u.svg)
-
-And below for the `V` field:
-
-![brusselator_pde_radau5_v.svg](data/figures/brusselator_pde_radau5_v.svg)
-
-These figures compare well with the corresponding ones on pages 250 and 251 of Reference #1.
-
-The computations with `russell` are also compared with values obtained with Mathematica. The verification is implemented in [test_radau5_brusselator_pde](https://github.com/cpmech/russell/tree/main/russell_ode/tests/test_radau5_brusselator_pde.rs).
+The spatial Laplacian is discretized with a compact 5-point finite-difference stencil over an `npoint × npoint` uniform grid, yielding a stiff ODE system of dimension `ndim = 2 npoint²` solved with `Radau5`. The verification against Mathematica (`npoint = 9`, `α = 2e-3`, `t₁ = 0.1`) is implemented in [test_radau5_brusselator_pde.rs](https://github.com/cpmech/russell/tree/main/russell_ode/tests/test_radau5_brusselator_pde.rs).
 
 The figure below shows the `russell` (blue lines) and Mathematica (red lines) results for the `U` field:
 
@@ -651,28 +500,6 @@ The figure below shows the `russell` (blue lines) and Mathematica (red lines) re
 The figure below shows the `russell` (blue lines) and Mathematica (red lines) results for the `V` field:
 
 ![test_radau5_brusselator_pde_v.svg](data/figures/test_radau5_brusselator_pde_v.svg)
-
-#### Second book
-
-For the problem in the second book, we run [brusselator_pde_radau5_2nd.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_pde_radau5_2nd.rs) with `npoint = 129` and `h_out = 1.0`.
-
-The results are shown below for the `U` field:
-
-![brusselator_pde_radau5_2nd_u.svg](data/figures/brusselator_pde_radau5_2nd_u.svg)
-
-And below for the `V` field:
-
-![brusselator_pde_radau5_2nd_v.svg](data/figures/brusselator_pde_radau5_2nd_v.svg)
-
-The code [brusselator_pde_2nd_comparison.rs](https://github.com/cpmech/russell/tree/main/russell_ode/examples/brusselator_pde_2nd_comparison.rs) compares `russell` results with Mathematica results.
-
-The figure below shows the `russell` (blue lines) and Mathematica (red lines) results for the `U` field:
-
-![comparison U](data/figures/brusselator_pde_2nd_comparison_t1_u.svg)
-
-The figure below shows the `russell` (blue lines) and Mathematica (red lines) results for the `V` field:
-
-![comparison V](data/figures/brusselator_pde_2nd_comparison_t1_v.svg)
 
 
 

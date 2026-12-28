@@ -43,7 +43,7 @@ fn main() -> Result<(), StrError> {
     let mut ax = Axes::new();
     let markers = [Marker::Circle, Marker::Square, Marker::TriangleUp, Marker::Diamond];
 
-    // run for all explicit Runge-Kutta methods
+    // run for selected variable-step Runge-Kutta methods
     for (idx, method) in [Method::Radau5, Method::Merson4, Method::DoPri5, Method::DoPri8].iter().enumerate() {
         // allocate the solver
         let params = Params::new(*method);
